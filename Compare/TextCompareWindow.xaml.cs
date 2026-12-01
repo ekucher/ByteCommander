@@ -34,12 +34,15 @@ public partial class TextCompareWindow : Window
         /// <summary>Байти файлу, як їх прочитано (поки сторону не змінено) — для перевірки «файли однакові».</summary>
         byte[] original = Array.Empty<byte>();
         public bool Dirty { get; private set; }
+        /// <summary>Стан файлу, коли його читали або востаннє записали.</summary>
+        FileStamp? stamp;
 
         public static Side Load(string path)
         {
+            var stamp = FileStamp.Of(path);
             var bytes = File.ReadAllBytes(path);
             var (text, enc) = TextEncodings.Decode(bytes);
-            return new Side { Path = path, Encoding = enc, Text = TextLines.Parse(text), original = bytes };
+            return new Side { Path = path, Encoding = enc, Text = TextLines.Parse(text), original = bytes, stamp = stamp };
         }
 
         public void MarkDirty() => Dirty = true;
@@ -47,16 +50,14 @@ public partial class TextCompareWindow : Window
         /// <summary>Поточний вміст у байтах: незмінений — як на диску, змінений — як буде збережено.</summary>
         public byte[] CurrentBytes() => Dirty ? TextEncodings.Encode(Text.Join(), Encoding) : original;
 
-        /// <summary>Зберегти; false — користувач скасував (символів немає в кодуванні файлу).</summary>
-        public bool Save(Func<string, bool> confirmUtf8)
+        public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp);
+
+        public void MarkSaved(SavedText saved)
         {
-            var text = Text.Join();
-            if (TextEncodings.EncodingForSave(text, Encoding, confirmUtf8) is not { } enc) return false;
-            TextEncodings.WriteFile(Path, text, enc);
-            Encoding = enc;
+            Encoding = saved.Encoding;
             Dirty = false;
-            original = TextEncodings.Encode(text, enc);
-            return true;
+            stamp = saved.Stamp;
+            original = TextEncodings.Encode(Text.Join(), Encoding);
         }
     }
 
@@ -333,30 +334,35 @@ public partial class TextCompareWindow : Window
 
     bool SaveAll()
     {
-        try
+        var dirty = new[] { left, right }.Where(s => s.Dirty).ToList();
+        var outcome = TextSave.Run(dirty.Select(s => s.Pending()).ToList(),
+            changed => Dialogs.Ask(this, "Файл змінено на диску", TextSave.ChangedOnDiskMessage(changed),
+                new[] { "Перезаписати", "Скасувати" }, 1, 1) == 0,
+            (path, bad) => Dialogs.Ask(this, "Кодування",
+                $"У «{Path.GetFileName(path)}» є символи, яких немає в кодуванні "
+                + $"{TextEncodings.NameOf(dirty.First(s => s.Path == path).Encoding)} (наприклад, «{bad}»): "
+                + "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
+                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0);
+        // Записані файли йдуть у тому самому порядку, що й змінені сторони.
+        for (int i = 0; i < outcome.Saved.Count; i++) dirty[i].MarkSaved(outcome.Saved[i]);
+        UpdateHeaders();
+        UpdateStatus();
+
+        if (outcome.Error != null)
         {
-            bool saved = SaveSide(left) && SaveSide(right);
-            UpdateHeaders();
-            UpdateStatus();
-            if (!saved)
-            {
-                StatusText.Text = "Збереження скасовано.";
-                return false;
-            }
-            StatusText.Text = $"Збережено о {DateTime.Now:HH:mm:ss}";
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Dialogs.Error(this, "Не вдалося зберегти:\n" + ex.Message);
+            var done = outcome.Saved.Count > 0 ? "\n\nУже збережено: " + string.Join(", ", outcome.Saved.Select(s => s.Path)) : "";
+            Dialogs.Error(this, $"Не вдалося зберегти «{outcome.FailedPath}»:\n{outcome.Error}{done}");
+            StatusText.Text = outcome.Saved.Count > 0 ? "Збережено лише один файл із двох." : "Не збережено.";
             return false;
         }
+        if (outcome.Canceled)
+        {
+            StatusText.Text = "Збереження скасовано — жоден файл не змінено.";
+            return false;
+        }
+        StatusText.Text = $"Збережено о {DateTime.Now:HH:mm:ss}";
+        return true;
     }
-
-    bool SaveSide(Side s) => !s.Dirty || s.Save(bad => Dialogs.Ask(this, "Кодування",
-        $"У «{Path.GetFileName(s.Path)}» є символи, яких немає в кодуванні {TextEncodings.NameOf(s.Encoding)} " +
-        $"(наприклад, «{bad}»): збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
-        new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0);
 
     bool ConfirmDiscard()
     {

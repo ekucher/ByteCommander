@@ -150,13 +150,18 @@ public static class NativeMethods
 
     const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000; // без нього не відкрити каталог
 
+    /// <summary>Повний шлях, придатний для прямих викликів WinAPI навіть понад 260 символів.</summary>
+    static string Extended(string path)
+    {
+        var full = Path.GetFullPath(path);
+        if (full.Length < 248 || full.StartsWith(@"\\?\")) return full;
+        return full.StartsWith(@"\\") ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+    }
+
     /// <summary>Дескриптор лише для запиту відомостей: годиться для каталогу й для зайнятого файлу. Іде за посиланнями.</summary>
     static Microsoft.Win32.SafeHandles.SafeFileHandle OpenForQuery(string path)
     {
-        var full = Path.GetFullPath(path);
-        if (full.Length >= 248 && !full.StartsWith(@"\\?\"))
-            full = full.StartsWith(@"\\") ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
-        return CreateFile(full, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open,
+        return CreateFile(Extended(path), 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open,
             FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
     }
 
@@ -188,6 +193,56 @@ public static class NativeMethods
         var s = new string(buf, 0, (int)n);
         if (s.StartsWith(@"\\?\UNC\")) return @"\\" + s[8..];
         return s.StartsWith(@"\\?\") ? s[4..] : s;
+    }
+
+    // ---------- Іменовані потоки NTFS ----------
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct WIN32_FIND_STREAM_DATA
+    {
+        public long StreamSize;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 296)] public string cStreamName;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr FindFirstStreamW(string name, int level, out WIN32_FIND_STREAM_DATA data, uint flags);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool FindNextStreamW(IntPtr find, out WIN32_FIND_STREAM_DATA data);
+
+    [DllImport("kernel32.dll")]
+    static extern bool FindClose(IntPtr find);
+
+    const int ERROR_INVALID_FUNCTION = 1, ERROR_HANDLE_EOF = 38, ERROR_NOT_SUPPORTED = 50, ERROR_INVALID_PARAMETER = 87;
+
+    /// <summary>
+    /// Іменовані потоки файлу у вигляді «:назва:$DATA» (без основного). Порожньо, якщо їх немає або файлова система
+    /// їх не підтримує. Інший збій — виняток: інакше переміщення мовчки втратило б потоки.
+    /// </summary>
+    public static List<string> AlternateStreams(string path)
+    {
+        var result = new List<string>();
+        var find = FindFirstStreamW(Extended(path), 0, out var data, 0);
+        if (find == new IntPtr(-1))
+        {
+            int error = Marshal.GetLastWin32Error();
+            if (error is ERROR_HANDLE_EOF or ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED or ERROR_INVALID_PARAMETER) return result;
+            throw new IOException(new System.ComponentModel.Win32Exception(error).Message);
+        }
+        try
+        {
+            do
+            {
+                if (data.cStreamName != "::$DATA") result.Add(data.cStreamName);
+            }
+            while (FindNextStreamW(find, out data));
+            int error = Marshal.GetLastWin32Error();
+            if (error != ERROR_HANDLE_EOF) throw new IOException(new System.ComponentModel.Win32Exception(error).Message);
+        }
+        finally
+        {
+            FindClose(find);
+        }
+        return result;
     }
 
     // ---------- Темний заголовок вікна ----------
