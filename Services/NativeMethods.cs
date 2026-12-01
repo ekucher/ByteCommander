@@ -139,6 +139,57 @@ public static class NativeMethods
         }
     }
 
+    // ---------- Тотожність об’єктів файлової системи ----------
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, FileShare share,
+        IntPtr security, FileMode disposition, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint GetFinalPathNameByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file,
+        [Out] char[] path, uint length, uint flags);
+
+    const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000; // без нього не відкрити каталог
+
+    /// <summary>Дескриптор лише для запиту відомостей: годиться для каталогу й для зайнятого файлу. Іде за посиланнями.</summary>
+    static Microsoft.Win32.SafeHandles.SafeFileHandle OpenForQuery(string path)
+    {
+        var full = Path.GetFullPath(path);
+        if (full.Length >= 248 && !full.StartsWith(@"\\?\"))
+            full = full.StartsWith(@"\\") ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+        return CreateFile(full, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open,
+            FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+    }
+
+    static (uint Volume, uint High, uint Low)? ObjectId(string path)
+    {
+        using var h = OpenForQuery(path);
+        if (h.IsInvalid || !GetFileInformationByHandle(h, out var i)) return null;
+        // Нульовий ідентифікатор віддають файлові системи, які його не підтримують.
+        if (i.FileIndexHigh == 0 && i.FileIndexLow == 0) return null;
+        return (i.VolumeSerialNumber, i.FileIndexHigh, i.FileIndexLow);
+    }
+
+    /// <summary>
+    /// Чи два шляхи ведуть до того самого файлу або каталогу — через <c>subst</c>, точку з’єднання, посилання,
+    /// мережевий шлях чи жорстке посилання. Порівнювати самі рядки шляхів для цього недостатньо.
+    /// null — з’ясувати не вдалося.
+    /// </summary>
+    public static bool? IsSameObject(string a, string b) =>
+        ObjectId(a) is { } x && ObjectId(b) is { } y ? x == y : null;
+
+    /// <summary>Справжній шлях наявного об’єкта: з розкритими <c>subst</c>, точками з’єднання й посиланнями. null — невідомо.</summary>
+    public static string? FinalPath(string path)
+    {
+        using var h = OpenForQuery(path);
+        if (h.IsInvalid) return null;
+        var buf = new char[32768];
+        uint n = GetFinalPathNameByHandle(h, buf, (uint)buf.Length, 0);
+        if (n == 0 || n >= buf.Length) return null;
+        var s = new string(buf, 0, (int)n);
+        if (s.StartsWith(@"\\?\UNC\")) return @"\\" + s[8..];
+        return s.StartsWith(@"\\?\") ? s[4..] : s;
+    }
+
     // ---------- Темний заголовок вікна ----------
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
