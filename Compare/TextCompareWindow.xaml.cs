@@ -36,13 +36,19 @@ public partial class TextCompareWindow : Window
         public bool Dirty { get; private set; }
         /// <summary>Стан файлу, коли його читали або востаннє записали.</summary>
         FileStamp? stamp;
+        /// <summary>Частину байтів не вдалося прочитати: збереження їх змінило б.</summary>
+        bool lossy;
 
         public static Side Load(string path)
         {
             var stamp = FileStamp.Of(path);
             var bytes = File.ReadAllBytes(path);
             var (text, enc) = TextEncodings.Decode(bytes);
-            return new Side { Path = path, Encoding = enc, Text = TextLines.Parse(text), original = bytes, stamp = stamp };
+            return new Side
+            {
+                Path = path, Encoding = enc, Text = TextLines.Parse(text), original = bytes, stamp = stamp,
+                lossy = !TextEncodings.IsLossless(bytes, enc),
+            };
         }
 
         public void MarkDirty() => Dirty = true;
@@ -50,13 +56,14 @@ public partial class TextCompareWindow : Window
         /// <summary>Поточний вміст у байтах: незмінений — як на диску, змінений — як буде збережено.</summary>
         public byte[] CurrentBytes() => Dirty ? TextEncodings.Encode(Text.Join(), Encoding) : original;
 
-        public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp);
+        public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp, lossy);
 
         public void MarkSaved(SavedText saved)
         {
             Encoding = saved.Encoding;
             Dirty = false;
             stamp = saved.Stamp;
+            lossy = false;
             original = TextEncodings.Encode(Text.Join(), Encoding);
         }
     }
@@ -342,7 +349,9 @@ public partial class TextCompareWindow : Window
                 $"У «{Path.GetFileName(path)}» є символи, яких немає в кодуванні "
                 + $"{TextEncodings.NameOf(dirty.First(s => s.Path == path).Encoding)} (наприклад, «{bad}»): "
                 + "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
-                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0);
+                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0,
+            damaged => Dialogs.Ask(this, "Пошкоджений текст", TextSave.LossyMessage(damaged),
+                new[] { "Зберегти все одно", "Скасувати" }, 1, 1) == 0);
         // Записані файли йдуть у тому самому порядку, що й змінені сторони.
         for (int i = 0; i < outcome.Saved.Count; i++) dirty[i].MarkSaved(outcome.Saved[i]);
         UpdateHeaders();

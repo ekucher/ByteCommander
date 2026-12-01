@@ -50,9 +50,14 @@ public static class NativeMethods
     const uint FO_DELETE = 3;
     const ushort FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_WANTNUKEWARNING = 0x4000;
 
+    /// <summary>Код <see cref="Recycle"/>: кошик не вміє працювати з таким ім’ям; нічого не видалено.</summary>
+    public const int RecycleUnsupportedName = -1;
+
     /// <summary>Переміщує файли/каталоги до кошика. Повертає 0 у разі успіху.</summary>
     public static int Recycle(IReadOnlyList<string> paths)
     {
+        // SHFileOperation відкинув би крапку чи пробіл у кінці й видалив сусідній об’єкт.
+        if (paths.Any(Util.NeedsExact)) return RecycleUnsupportedName;
         var op = new SHFILEOPSTRUCT
         {
             wFunc = FO_DELETE,
@@ -88,6 +93,7 @@ public static class NativeMethods
 
     public static void ShowProperties(string path, IntPtr hwnd)
     {
+        if (Util.NeedsExact(path)) return;   // показала б властивості іншого об’єкта
         var info = new SHELLEXECUTEINFO
         {
             cbSize = Marshal.SizeOf<SHELLEXECUTEINFO>(),
