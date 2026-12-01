@@ -268,7 +268,7 @@ public partial class FolderCompareWindow : Window
             foreach (var g in groups)
             {
                 var sources = g.Select(p => Path.Combine(srcRoot, p.RelativePath)).ToArray();
-                op.Transfer(sources, Util.AsDirTarget(Path.Combine(dstRoot, g.Key)), move: false, ct);
+                op.Transfer(sources, Util.AsDirTarget(Util.Exact(Path.Combine(dstRoot, g.Key))), move: false, ct);
             }
         });
         StatusText.Text = outcome.Canceled ? "Копіювання скасовано" : $"Скопійовано: {outcome.Summary}";

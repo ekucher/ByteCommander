@@ -48,6 +48,8 @@ public sealed class ViewerWindow : Window
     string baseInfo = "";
     /// <summary>Стан файлу, коли редактор читав або востаннє записав його.</summary>
     FileStamp? loadedStamp;
+    /// <summary>Частину байтів не вдалося прочитати: збереження їх змінило б.</summary>
+    bool lossy;
     /// <summary>Під час стеження файл за шляхом зник (видалили; при ротації новий може з’явитися).</summary>
     bool fileMissing;
     /// <summary><see cref="HighlightOffset"/> уже показано (не повторювати при перевідкритті / F4).</summary>
@@ -251,10 +253,12 @@ public sealed class ViewerWindow : Window
         loading = true;
         text.Text = TextEncodings.Decode(bytes, enc);
         loading = false;
+        lossy = edit && !TextEncodings.IsLossless(bytes, enc);
         text.CaretIndex = 0;
         text.ScrollToHome();
         info.Text = $"{Util.FormatSize(fi.Length)}  ·  {TextEncodings.NameOf(enc)}  ·  {Rows(TextEncodings.CountLines(text.Text))}"
-                    + (edit ? "" : FollowHint);
+                    + (edit ? "" : FollowHint)
+                    + (lossy ? "  ·  ⚠ не всі байти прочитано — перевірте кодування" : "");
         text.Focus();
     }
 
@@ -495,19 +499,22 @@ public sealed class ViewerWindow : Window
     bool Save()
     {
         if (!edit) return true;
-        var outcome = TextSave.Run([new PendingText(path, text.Text, enc, loadedStamp)],
+        var outcome = TextSave.Run([new PendingText(path, text.Text, enc, loadedStamp, lossy)],
             changed => Dialogs.Ask(this, "Файл змінено на диску", TextSave.ChangedOnDiskMessage(changed),
                 new[] { "Перезаписати", "Скасувати" }, 1, 1) == 0,
             // Символів немає в кодуванні файлу — не перетворювати їх мовчки на «?», а запропонувати UTF-8.
             (_, bad) => Dialogs.Ask(this, "Кодування",
                 $"У тексті є символи, яких немає в кодуванні {TextEncodings.NameOf(enc)} (наприклад, «{bad}»): " +
                 "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
-                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0);
+                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0,
+            damaged => Dialogs.Ask(this, "Пошкоджений текст", TextSave.LossyMessage(damaged),
+                new[] { "Зберегти все одно", "Скасувати" }, 1, 1) == 0);
         if (outcome.Error != null) Dialogs.Error(this, "Не вдалося зберегти файл:\n" + outcome.Error);
         if (!outcome.Completed) return false;
 
         var saved = outcome.Saved[0];
         loadedStamp = saved.Stamp;
+        lossy = false;
         enc = saved.Encoding;
         encChosen = true;
         dirty = false;

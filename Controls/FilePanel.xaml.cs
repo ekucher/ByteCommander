@@ -177,7 +177,7 @@ public partial class FilePanel : UserControl
             result.Add(new FileItem
             {
                 Name = fsi.Name,
-                FullPath = fsi.FullName,
+                FullPath = Util.Exact(fsi.FullName),
                 IsDirectory = isDir,
                 Size = isDir ? 0 : ((FileInfo)fsi).Length,
                 Modified = fsi.LastWriteTime,
@@ -552,14 +552,14 @@ public partial class FilePanel : UserControl
     void UpdatePathBar()
     {
         var path = CurrentPath;
-        var root = Path.GetPathRoot(path) ?? path;
+        var root = Path.GetPathRoot(Util.Plain(path)) ?? path;
         DriveText.Text = root.TrimEnd('\\');
         DriveIcon.Source = ShellIcons.GetDrive(root);
 
         CrumbPanel.Children.Clear();
         var segs = new List<(string name, string path)>();
         for (var di = new DirectoryInfo(path); di != null; di = di.Parent)
-            segs.Insert(0, (di.Parent == null ? di.FullName.TrimEnd('\\') : di.Name, di.FullName));
+            segs.Insert(0, (di.Parent == null ? Util.Plain(di.FullName).TrimEnd('\\') : di.Name, di.FullName));
 
         for (int i = 0; i < segs.Count; i++)
         {
@@ -1005,6 +1005,12 @@ public partial class FilePanel : UserControl
     void ShowShellMenu(List<FileItem> targets, Point? screenPt)
     {
         if (Owner is not { } w) return;
+        if (targets.Any(t => Util.NeedsExact(t.FullPath)))
+        {
+            // Меню Провідника діяло б на сусідній об’єкт без крапки чи пробілу в кінці.
+            Dialogs.Error(w, "Контекстне меню Windows недоступне для імен, що закінчуються крапкою чи пробілом.");
+            return;
+        }
         var verb = ShellContextMenu.Show(w, targets.Select(t => t.FullPath).ToList(), screenPt);
         if (verb == "rename") RenameRequested?.Invoke(this);
     }

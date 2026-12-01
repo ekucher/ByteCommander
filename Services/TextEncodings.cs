@@ -144,6 +144,19 @@ public static class TextEncodings
     }
 
     /// <summary>
+    /// Чи можна відтворити ці байти з прочитаного тексту. Ні — якщо є послідовності, недійсні в кодуванні
+    /// (вони стають знаками «�»), тож збереження змінило б і те, чого користувач не чіпав.
+    /// </summary>
+    public static bool IsLossless(ReadOnlySpan<byte> bytes, Encoding encoding)
+    {
+        var body = bytes[PreambleLength(bytes, encoding)..];
+        var text = encoding.GetString(body);
+        var back = new byte[encoding.GetByteCount(text)];
+        encoding.GetBytes(text, 0, text.Length, back, 0);
+        return body.SequenceEqual(back);
+    }
+
+    /// <summary>
     /// Записати текст у файл у заданому кодуванні (з його BOM) через тимчасовий файл: збій посеред запису
     /// не знищить оригінал, а атрибути, дата створення, права й жорсткі посилання наявного файлу зберігаються.
     /// </summary>

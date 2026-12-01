@@ -14,7 +14,8 @@ public readonly record struct FileStamp(long Length, DateTime ModifiedUtc)
 }
 
 /// <summary>Текст, який треба зберегти. <paramref name="Loaded"/> — стан файлу, коли його читали.</summary>
-public sealed record PendingText(string Path, string Text, Encoding Encoding, FileStamp? Loaded);
+/// <param name="Lossy">Під час читання частину байтів не вдалося перетворити на текст.</param>
+public sealed record PendingText(string Path, string Text, Encoding Encoding, FileStamp? Loaded, bool Lossy = false);
 
 public sealed record SavedText(string Path, Encoding Encoding, long Size, FileStamp? Stamp);
 
@@ -34,8 +35,9 @@ public static class TextSave
     /// </summary>
     /// <param name="confirmOverwrite">Файл змінено або видалено після читання: перезаписати?</param>
     /// <param name="confirmUtf8">Зберегти в UTF-8? Аргументи — шлях і перший непредставний символ.</param>
+    /// <param name="confirmLossy">Зберегти попри втрату нечитаних байтів? Без відповіді такий файл не зберігається.</param>
     public static SaveOutcome Run(IReadOnlyList<PendingText> items, Func<string, bool> confirmOverwrite,
-        Func<string, string, bool> confirmUtf8)
+        Func<string, string, bool> confirmUtf8, Func<string, bool>? confirmLossy = null)
     {
         var ready = new List<(PendingText item, Encoding encoding)>();
         foreach (var item in items)
@@ -43,6 +45,7 @@ public static class TextSave
             try
             {
                 if (FileStamp.Of(item.Path) != item.Loaded && !confirmOverwrite(item.Path)) return new(true, []);
+                if (item.Lossy && confirmLossy?.Invoke(item.Path) != true) return new(true, []);
                 if (TextEncodings.EncodingForSave(item.Text, item.Encoding, bad => confirmUtf8(item.Path, bad)) is not { } encoding)
                     return new(true, []);
                 ready.Add((item, encoding));
@@ -68,6 +71,10 @@ public static class TextSave
         }
         return new(false, saved);
     }
+
+    public static string LossyMessage(string path) =>
+        $"Під час читання «{System.IO.Path.GetFileName(path)}» частину байтів не вдалося прочитати у вибраному кодуванні.\n\n"
+        + "Якщо зберегти, ці байти буде замінено на знаки «�» — навіть там, де ви нічого не змінювали.";
 
     public static string ChangedOnDiskMessage(string path) =>
         $"Файл «{Path.GetFileName(path)}» змінено або видалено після того, як його відкрили.\n\n"

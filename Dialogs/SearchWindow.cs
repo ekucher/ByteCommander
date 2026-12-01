@@ -214,12 +214,12 @@ public sealed class SearchWindow : Window
             Interlocked.Increment(ref scanned);
             bool isDir = fsi is DirectoryInfo;
             if (!Util.MatchAny(masks, fsi.Name)) continue;
-            if (text.Length > 0 && (isDir || !FileContains(fsi.FullName, text, ct))) continue;
+            if (text.Length > 0 && (isDir || !FileContains(Util.Exact(fsi.FullName), text, ct))) continue;
             pending.Enqueue(new SearchHit
             {
                 Name = fsi.Name,
                 Folder = Path.GetDirectoryName(fsi.FullName) ?? "",
-                FullPath = fsi.FullName,
+                FullPath = Util.Exact(fsi.FullName),
                 IsDirectory = isDir,
                 SizeText = isDir ? "<DIR>" : Util.FormatSize(((FileInfo)fsi).Length),
                 DateText = fsi.LastWriteTime.ToString("dd.MM.yyyy HH:mm"),

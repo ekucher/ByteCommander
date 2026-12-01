@@ -79,10 +79,10 @@ public static class FolderComparer
         {
             bool nested = dir.RelativePath.Length > 0;   // корінь, вибраний користувачем, обходимо навіть якщо це посилання
             if (dir.Left is DirectoryInfo ld && !(nested && IsLink(ld)))
-                foreach (var e in ld.EnumerateFileSystemInfos("*", ShallowListing)) byName[e.Name] = (e, null);
+                foreach (var e in ld.EnumerateFileSystemInfos("*", ShallowListing)) byName[e.Name] = (Util.Exact(e), null);
             if (dir.Right is DirectoryInfo rd && !(nested && IsLink(rd)))
                 foreach (var e in rd.EnumerateFileSystemInfos("*", ShallowListing))
-                    byName[e.Name] = byName.TryGetValue(e.Name, out var x) ? (x.l, e) : (null, e);
+                    byName[e.Name] = byName.TryGetValue(e.Name, out var x) ? (x.l, Util.Exact(e)) : (null, Util.Exact(e));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
