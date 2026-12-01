@@ -180,6 +180,22 @@ public sealed class FileOperation
         foreach (var f in files) ok &= CopyFile(Exact(f.FullName), Exact(Path.Combine(dst, f.Name)), move, ct);
         foreach (var d in dirs) ok &= CopyDir(Exact(d.FullName), Exact(Path.Combine(dst, d.Name)), move, ct, depth + 1);
 
+        // До часових міток: запис потоку змінює дату каталогу.
+        try
+        {
+            var lost = CopyStreams(src, dst, ct);
+            if (lost.Count > 0)
+            {
+                Errors.Add(LostStreamsError(src, lost, move));
+                ok = false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Errors.Add($"{src}: {ex.Message}");
+            ok = false;
+        }
+
         try
         {
             Directory.SetLastWriteTimeUtc(dst, di.LastWriteTimeUtc);
@@ -246,8 +262,7 @@ public sealed class FileOperation
                 File.SetAttributes(dst, File.GetAttributes(src) & CopyableAttrs);
                 if (lost.Count > 0)
                 {
-                    Errors.Add($"{src}: не вдалося перенести іменовані потоки ({string.Join(", ", lost)})"
-                               + (move ? " — джерело не видалено" : ""));
+                    Errors.Add(LostStreamsError(src, lost, move));
                     st.DoneFiles++;
                     return false;
                 }
@@ -278,15 +293,31 @@ public sealed class FileOperation
         output.SetLength(output.Position);
     }
 
-    /// <summary>Перенести іменовані потоки NTFS (позначка «з інтернету», примітки програм тощо).</summary>
+    static string LostStreamsError(string src, List<string> lost, bool move) =>
+        $"{src}: не вдалося перенести іменовані потоки ({string.Join(", ", lost)})" + (move ? " — джерело не видалено" : "");
+
+    /// <summary>
+    /// Перенести іменовані потоки NTFS файлу чи каталогу (позначка «з інтернету», примітки програм тощо).
+    /// Наявний у призначенні потік з іншим вмістом (злиття каталогів) не перезаписується.
+    /// </summary>
     /// <returns>Назви потоків, які перенести не вдалося (наприклад, на FAT32 їх немає куди записати).</returns>
     List<string> CopyStreams(string src, string dst, CancellationToken ct)
     {
         var lost = new List<string>();
-        foreach (var name in NativeMethods.AlternateStreams(src))
+        var names = NativeMethods.AlternateStreams(src);
+        if (names.Count == 0) return lost;
+        var existing = NativeMethods.AlternateStreams(dst).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
         {
+            // Позначку «з інтернету» втрачає й Провідник; через неї переміщення не зриваємо.
+            bool zone = name.StartsWith(":Zone.Identifier:", StringComparison.OrdinalIgnoreCase);
             try
             {
+                if (existing.Contains(name))
+                {
+                    if (!zone && !FilesEqual(src + name, dst + name, ct)) lost.Add(name.Split(':')[1]);
+                    continue;
+                }
                 using var input = OpenShared(src + name);
                 using var output = new FileStream(dst + name, FileMode.Create, FileAccess.Write);
                 var buf = new byte[81920];
@@ -299,8 +330,7 @@ public sealed class FileOperation
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
-                // Позначку «з інтернету» втрачає й Провідник; через неї переміщення не зриваємо.
-                if (!name.StartsWith(":Zone.Identifier:", StringComparison.OrdinalIgnoreCase)) lost.Add(name.Split(':')[1]);
+                if (!zone) lost.Add(name.Split(':')[1]);
             }
         }
         return lost;
