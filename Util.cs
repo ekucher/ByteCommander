@@ -35,8 +35,52 @@ public static class Util
     public static string Describe(IReadOnlyList<string> names) =>
         names.Count == 1 ? $"«{names[0]}»" : Count(names.Count, "об’єкт", "об’єкти", "об’єктів");
 
+    const string DevicePrefix = @"\\?\", UncDevicePrefix = @"\\?\UNC\";
+
+    /// <summary>
+    /// Чи має якась частина шляху крапку або пробіл у кінці. Звичайні виклики Windows такі символи відкидають,
+    /// тож «a.» без префікса <c>\\?\</c> означало б сусідній файл «a».
+    /// </summary>
+    public static bool NeedsExact(string path)
+    {
+        foreach (var part in Plain(path).Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries))
+            if (part is not ("." or "..") && part[^1] is '.' or ' ') return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Шлях, отриманий із файлової системи, у вигляді, який веде саме до цього об’єкта: за потреби з префіксом
+    /// <c>\\?\</c>. Не застосовувати до того, що набрав користувач: там зайва крапка — це описка.
+    /// </summary>
+    public static string Exact(string path)
+    {
+        if (path.StartsWith(DevicePrefix) || !NeedsExact(path) || !Path.IsPathFullyQualified(path)) return path;
+        var p = path.Replace('/', '\\');
+        return p.StartsWith(@"\\") ? UncDevicePrefix + p[2..] : DevicePrefix + p;
+    }
+
+    /// <summary>Той самий шлях без префікса <c>\\?\</c> — для показу й порівняння рядків.</summary>
+    public static string Plain(string path) =>
+        path.StartsWith(UncDevicePrefix) ? @"\\" + path[UncDevicePrefix.Length..]
+        : path.StartsWith(DevicePrefix) ? path[DevicePrefix.Length..]
+        : path;
+
+    /// <summary>Той самий елемент переліку, але з точним шляхом (див. <see cref="Exact(string)"/>).</summary>
+    public static FileSystemInfo Exact(FileSystemInfo item)
+    {
+        var path = Exact(item.FullName);
+        if (path == item.FullName) return item;
+        return item is DirectoryInfo ? new DirectoryInfo(path) : new FileInfo(path);
+    }
+
     public static string NormalizeDir(string path)
     {
+        if (path.StartsWith(DevicePrefix))
+        {
+            // Точний шлях із панелі: пробіл у кінці — частина імені, а не зайвий символ.
+            if (NeedsExact(path)) return path.TrimEnd('\\', '/');
+            path = Plain(path);
+        }
         path = path.Trim().Trim('"');
         if (path.Length == 2 && path[1] == ':') path += "\\";
         var full = Path.GetFullPath(path);
@@ -46,7 +90,7 @@ public static class Util
         return full;
     }
 
-    static string Canon(string p) => Path.GetFullPath(p).TrimEnd('\\', '/');
+    static string Canon(string p) => Plain(Path.GetFullPath(p)).TrimEnd('\\', '/');
 
     public static bool PathEquals(string a, string b) =>
         string.Equals(Canon(a), Canon(b), StringComparison.OrdinalIgnoreCase);
@@ -55,7 +99,7 @@ public static class Util
         (Canon(child) + "\\").StartsWith(Canon(parent) + "\\", StringComparison.OrdinalIgnoreCase);
 
     public static bool SameVolume(string a, string b) =>
-        string.Equals(Path.GetPathRoot(Path.GetFullPath(a)), Path.GetPathRoot(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+        string.Equals(Path.GetPathRoot(Plain(Path.GetFullPath(a))), Path.GetPathRoot(Plain(Path.GetFullPath(b))), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Екранування підкреслень, щоб WPF не робив із них клавіші доступу.</summary>
     public static string EscapeAccess(string s) => s.Replace("_", "__");
@@ -227,6 +271,13 @@ public static class Util
 
     public static void ShellOpen(string path, string? workDir = null)
     {
+        if (NeedsExact(path))
+        {
+            // Оболонка Windows відкрила б (чи запустила) інший файл — з тим самим ім’ям без крапки.
+            Dialogs.Error(null, $"«{Path.GetFileName(path)}»: файли з крапкою чи пробілом у кінці імені не можна відкрити "
+                                + "програмою Windows. Перейменуйте файл (F2).");
+            return;
+        }
         try
         {
             Process.Start(new ProcessStartInfo(path)

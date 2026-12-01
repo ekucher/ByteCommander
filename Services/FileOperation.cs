@@ -53,7 +53,7 @@ public sealed class FileOperation
         var plan = new List<(string src, string dst, bool fast)>();
         foreach (var raw in sources)
         {
-            var full = Path.GetFullPath(raw);
+            var full = Path.GetFullPath(Exact(raw));
             if (string.Equals(Path.GetPathRoot(full), full, StringComparison.OrdinalIgnoreCase))
             {
                 Errors.Add($"{full}: корінь диска не можна {(move ? "перемістити" : "скопіювати")} цілком");
@@ -63,7 +63,7 @@ public sealed class FileOperation
             bool isDir = Directory.Exists(s);
             if (!isDir && !File.Exists(s)) { Errors.Add($"{s}: не знайдено"); continue; }
 
-            var d = destIsDir ? Path.Combine(dest, Path.GetFileName(s)) : dest;
+            var d = destIsDir ? Exact(Path.Combine(dest, Path.GetFileName(s))) : dest;
             if (Util.PathEquals(s, d))
             {
                 if (move) continue;                 // переміщення «на місце» — нічого робити
@@ -177,8 +177,8 @@ public sealed class FileOperation
         }
 
         bool ok = true;
-        foreach (var f in files) ok &= CopyFile(f.FullName, Path.Combine(dst, f.Name), move, ct);
-        foreach (var d in dirs) ok &= CopyDir(d.FullName, Path.Combine(dst, d.Name), move, ct, depth + 1);
+        foreach (var f in files) ok &= CopyFile(Exact(f.FullName), Exact(Path.Combine(dst, f.Name)), move, ct);
+        foreach (var d in dirs) ok &= CopyDir(Exact(d.FullName), Exact(Path.Combine(dst, d.Name)), move, ct, depth + 1);
 
         try
         {
@@ -306,7 +306,7 @@ public sealed class FileOperation
         return lost;
     }
 
-    void Pump(Stream input, Stream output, CancellationToken ct)
+    void Pump(Stream input, Stream output, CancellationToken ct, Crc32? crc = null)
     {
         var buf = ArrayPool<byte>.Shared.Rent(1 << 20);
         try
@@ -316,6 +316,7 @@ public sealed class FileOperation
             {
                 ct.ThrowIfCancellationRequested();
                 output.Write(buf, 0, n);
+                crc?.Append(buf.AsSpan(0, n));
                 st.DoneBytes += n;
             }
         }
@@ -332,6 +333,7 @@ public sealed class FileOperation
     public void DeletePermanent(IReadOnlyList<string> paths, CancellationToken ct)
     {
         st.Phase = "Підрахунок…";
+        paths = paths.Select(Exact).ToList();
         foreach (var p in paths)
         {
             if (File.Exists(p)) st.TotalFiles++;
@@ -378,8 +380,8 @@ public sealed class FileOperation
             // Посилання/з’єднання видаляємо саме як посилання, не заходячи всередину.
             if (!di.Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
-                foreach (var f in di.GetFiles("*", Flat)) DeleteFile(f.FullName);
-                foreach (var d in di.GetDirectories("*", Flat)) DeleteDir(d.FullName, ct);
+                foreach (var f in di.GetFiles("*", Flat)) DeleteFile(Exact(f.FullName));
+                foreach (var d in di.GetDirectories("*", Flat)) DeleteDir(Exact(d.FullName), ct);
             }
             di.Attributes = FileAttributes.Directory;
             di.Delete(false);
@@ -399,36 +401,59 @@ public sealed class FileOperation
     {
         st.Phase = "Підрахунок…";
         var entries = new List<(string full, string rel, bool dir)>();
-        var all = Util.DeepScan;
+        var unread = new List<string>();
         foreach (var raw in sources)
         {
-            var s = Path.GetFullPath(raw).TrimEnd('\\');
-            var baseDir = Path.GetDirectoryName(s)!;
-            string Rel(string p) => Path.GetRelativePath(baseDir, p).Replace('\\', '/');
+            var s = Path.GetFullPath(Exact(raw)).TrimEnd('\\');
+            int baseLength = Plain(Path.GetDirectoryName(s)!).TrimEnd('\\').Length + 1;
+            string Rel(string p) => Plain(p)[baseLength..].Replace('\\', '/');
+
+            void AddFile(FileInfo f)
+            {
+                var full = Exact(f.FullName);
+                entries.Add((full, Rel(full), false));
+                st.TotalBytes += f.Length;
+                st.TotalFiles++;
+            }
+
+            // Власний обхід замість DeepScan: усе, що не вдалося прочитати, має бути названо, а не пропущено мовчки.
+            void Walk(DirectoryInfo dir, int depth)
+            {
+                ct.ThrowIfCancellationRequested();
+                FileInfo[] files;
+                DirectoryInfo[] dirs;
+                try
+                {
+                    files = dir.GetFiles("*", Flat);
+                    dirs = dir.GetDirectories("*", Flat);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    unread.Add($"{dir.FullName}: {ex.Message}");
+                    return;
+                }
+                foreach (var f in files) AddFile(f);
+                foreach (var d in dirs)
+                {
+                    var full = Exact(d.FullName);
+                    entries.Add((full, Rel(full) + "/", true));
+                    if (depth >= DeepScan.MaxRecursionDepth) unread.Add($"{full}: надто глибока вкладеність");
+                    else Walk(new DirectoryInfo(full), depth + 1);
+                }
+            }
+
             if (Directory.Exists(s))
             {
                 entries.Add((s, Rel(s) + "/", true));
-                var di = new DirectoryInfo(s);
-                foreach (var d in di.EnumerateDirectories("*", all)) entries.Add((d.FullName, Rel(d.FullName) + "/", true));
-                foreach (var f in di.EnumerateFiles("*", all))
-                {
-                    entries.Add((f.FullName, Rel(f.FullName), false));
-                    st.TotalBytes += f.Length;
-                    st.TotalFiles++;
-                }
+                Walk(new DirectoryInfo(s), 0);
             }
-            else if (File.Exists(s))
-            {
-                entries.Add((s, Path.GetFileName(s), false));
-                st.TotalBytes += new FileInfo(s).Length;
-                st.TotalFiles++;
-            }
+            else if (File.Exists(s)) AddFile(new FileInfo(s));
+            else unread.Add($"{s}: не знайдено");
         }
 
         if (!ClaimTarget("", ref zipPath, 0)) return;
 
         st.Phase = "Пакування";
-        var unread = new List<string>();
         bool replacing = File.Exists(zipPath);   // після «Перейменувати» ім’я вже вільне
         // Архів пишеться у тимчасовий файл: при збої/скасуванні наявний архів з тим самим ім’ям не втрачається.
         WriteViaTemp(zipPath, tmp =>
@@ -511,8 +536,7 @@ public sealed class FileOperation
                 {
                     ct.ThrowIfCancellationRequested();
                     st.Current = e.FullName;
-                    var target = Path.GetFullPath(Path.Combine(root, e.FullName));
-                    if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    if (EntryTarget(root, e.FullName) is not { } target)
                     {
                         Errors.Add($"{e.FullName}: небезпечний шлях в архіві — пропущено");
                         continue;
@@ -536,9 +560,15 @@ public sealed class FileOperation
                         if (!ClaimTarget(z + " → " + e.FullName, ref target, e.Length)) continue;
                         WriteViaTemp(target, tmp =>
                         {
+                            var crc = new Crc32();
                             using (var input = e.Open())
                             using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write))
-                                Pump(input, output, ct);
+                            {
+                                Pump(input, output, ct, crc);
+                                // .NET сам цього не перевіряє: пошкоджені дані замінили б справний файл.
+                                if (output.Length != e.Length || crc.Value != e.Crc32)
+                                    throw new InvalidDataException("дані в архіві пошкоджені (не збігається контрольна сума)");
+                            }
                             File.SetLastWriteTime(tmp, e.LastWriteTime.DateTime);
                         });
                     }
@@ -559,6 +589,15 @@ public sealed class FileOperation
     // =====================================================================
     // Допоміжне
     // =====================================================================
+
+    /// <summary>Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/>.</summary>
+    static string? EntryTarget(string root, string name)
+    {
+        // Нормалізуємо відносно умовного кореня: так «..» і абсолютні шляхи видно незалежно від виду root.
+        const string Probe = @"C:\bytecommander-unpack-root\";
+        var full = Path.GetFullPath(Path.Combine(Probe, name));
+        return full.StartsWith(Probe, StringComparison.OrdinalIgnoreCase) ? root + full[Probe.Length..] : null;
+    }
 
     static string SameObjectError(string src, string dst) =>
         $"{src}: джерело й призначення «{dst}» — той самий об’єкт, пропущено";
