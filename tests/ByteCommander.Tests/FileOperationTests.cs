@@ -22,7 +22,7 @@ public sealed class FileOperationTests(TestWorkspace ws)
         File.WriteAllText(dst, "OLD");
 
         var op = Op(ConflictChoice.Overwrite);
-        using (new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (LockExclusively(src))
             op.Transfer(new[] { src }, Path.GetDirectoryName(dst) + "\\", false, default);
 
         Assert.Equal("OLD", File.ReadAllText(dst));
