@@ -14,7 +14,7 @@ public readonly record struct FileStamp(long Length, DateTime ModifiedUtc)
 }
 
 /// <summary>Текст, який треба зберегти. <paramref name="Loaded"/> — стан файлу, коли його читали.</summary>
-/// <param name="Lossy">Під час читання частину байтів не вдалося перетворити на текст.</param>
+/// <param name="Lossy">Частину байтів тексту (свого чи перенесеного) не вдалося прочитати.</param>
 public sealed record PendingText(string Path, string Text, Encoding Encoding, FileStamp? Loaded, bool Lossy = false);
 
 public sealed record SavedText(string Path, Encoding Encoding, long Size, FileStamp? Stamp);
@@ -73,8 +73,9 @@ public static class TextSave
     }
 
     public static string LossyMessage(string path) =>
-        $"Під час читання «{System.IO.Path.GetFileName(path)}» частину байтів не вдалося прочитати у вибраному кодуванні.\n\n"
-        + "Якщо зберегти, ці байти буде замінено на знаки «�» — навіть там, де ви нічого не змінювали.";
+        $"У тексті «{System.IO.Path.GetFileName(path)}» є байти, які не вдалося прочитати у вибраному кодуванні "
+        + "(власні або перенесені з іншого файлу).\n\n"
+        + "Якщо зберегти, замість них буде записано знаки «�» — навіть там, де ви нічого не змінювали.";
 
     public static string ChangedOnDiskMessage(string path) =>
         $"Файл «{Path.GetFileName(path)}» змінено або видалено після того, як його відкрили.\n\n"
