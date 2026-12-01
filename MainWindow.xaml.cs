@@ -473,8 +473,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(newName) || newName == it.Name) { active.FocusList(); return; }
         try
         {
-            var parent = Path.GetDirectoryName(it.FullPath)!;
-            var dst = Path.Combine(Util.NeedsExact(parent) ? parent : Util.Plain(parent), newName);
+            var dst = Path.Combine(ExactNames.Parent(it.FullPath), newName);
             if (it.IsDirectory)
             {
                 if (string.Equals(it.Name, newName, StringComparison.OrdinalIgnoreCase))
@@ -547,10 +546,7 @@ public partial class MainWindow : Window
         else
         {
             int rc = await Task.Run(() => NativeMethods.Recycle(paths));
-            if (rc == NativeMethods.RecycleUnsupportedName)
-                Dialogs.Error(this, "Кошик не працює з іменами, що закінчуються крапкою чи пробілом. Нічого не видалено.\n\n"
-                                    + "Видаліть такі об’єкти назавжди (Shift+F8).");
-            else if (rc != 0 && rc != 0x4C7 /* скасовано */) Dialogs.Error(this, $"Не вдалося видалити (код 0x{rc:X}).");
+            if (rc != 0 && rc != 0x4C7 /* скасовано */) ExactNames.RecycleError(this, rc);
             LeftPanel.Refresh();
             RightPanel.Refresh();
         }

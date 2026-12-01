@@ -1004,13 +1004,7 @@ public partial class FilePanel : UserControl
 
     void ShowShellMenu(List<FileItem> targets, Point? screenPt)
     {
-        if (Owner is not { } w) return;
-        if (targets.Any(t => Util.NeedsExact(t.FullPath)))
-        {
-            // Меню Провідника діяло б на сусідній об’єкт без крапки чи пробілу в кінці.
-            Dialogs.Error(w, "Контекстне меню Windows недоступне для імен, що закінчуються крапкою чи пробілом.");
-            return;
-        }
+        if (Owner is not { } w || ExactNames.RefuseShellMenu(w, targets)) return;
         var verb = ShellContextMenu.Show(w, targets.Select(t => t.FullPath).ToList(), screenPt);
         if (verb == "rename") RenameRequested?.Invoke(this);
     }
