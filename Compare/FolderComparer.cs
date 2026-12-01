@@ -56,7 +56,8 @@ public sealed class FolderEntry
 public static class FolderComparer
 {
     static readonly TimeSpan TimeTolerance = TimeSpan.FromSeconds(2);
-    static readonly EnumerationOptions ShallowListing = new() { AttributesToSkip = 0, IgnoreInaccessible = true };
+    // IgnoreInaccessible приховав би відмову в доступі, і недоступні каталоги виглядали б порожніми та «однаковими».
+    static readonly EnumerationOptions ShallowListing = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
     public static FolderEntry Compare(string left, string right, FolderCompareOptions options,
         CancellationToken ct = default, Action<string>? progress = null)
@@ -75,18 +76,30 @@ public static class FolderComparer
         ct.ThrowIfCancellationRequested();
         progress?.Invoke(dir.RelativePath);
         var byName = new Dictionary<string, (FileSystemInfo? l, FileSystemInfo? r)>(StringComparer.OrdinalIgnoreCase);
-        try
+        bool nested = dir.RelativePath.Length > 0;   // корінь, вибраний користувачем, обходимо навіть якщо це посилання
+
+        IEnumerable<FileSystemInfo> List(FileSystemInfo? side)
         {
-            bool nested = dir.RelativePath.Length > 0;   // корінь, вибраний користувачем, обходимо навіть якщо це посилання
-            if (dir.Left is DirectoryInfo ld && !(nested && IsLink(ld)))
-                foreach (var e in ld.EnumerateFileSystemInfos("*", ShallowListing)) byName[e.Name] = (Util.Exact(e), null);
-            if (dir.Right is DirectoryInfo rd && !(nested && IsLink(rd)))
-                foreach (var e in rd.EnumerateFileSystemInfos("*", ShallowListing))
-                    byName[e.Name] = byName.TryGetValue(e.Name, out var x) ? (x.l, Util.Exact(e)) : (null, Util.Exact(e));
+            if (side is not DirectoryInfo d || (nested && IsLink(d))) return [];
+            try
+            {
+                return d.EnumerateFileSystemInfos("*", ShallowListing).Select(e => Util.Exact(e)).ToList();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                dir.Error = dir.Error == null ? ex.Message : dir.Error + "; " + ex.Message;
+                return [];
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+        var leftItems = List(dir.Left);
+        var rightItems = List(dir.Right);
+        // Якщо один бік прочитати не вдалося, вміст другого виглядав би як «лише там» — не показуємо жодного.
+        if (dir.Error == null)
         {
-            dir.Error = ex.Message;
+            foreach (var e in leftItems) byName[e.Name] = (e, null);
+            foreach (var e in rightItems)
+                byName[e.Name] = byName.TryGetValue(e.Name, out var x) ? (x.l, e) : (null, e);
         }
 
         foreach (var (name, (l, r)) in byName)

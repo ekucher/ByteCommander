@@ -171,6 +171,42 @@ public static class NativeMethods
             FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr FindFirstFileNameW(string name, uint flags, ref uint length, [Out] char[] linkName);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool FindNextFileNameW(IntPtr find, ref uint length, [Out] char[] linkName);
+
+    /// <summary>
+    /// Ще одне ім’я (жорстке посилання) того самого файлу, крім <paramref name="path"/>. null — інших імен немає
+    /// або файлова система не дає їх перелічити.
+    /// </summary>
+    public static string? OtherHardLink(string path)
+    {
+        var own = FinalPath(path);
+        if (own == null || Path.GetPathRoot(own) is not { } root) return null;
+        var buf = new char[32768];
+        uint length = (uint)buf.Length;
+        var find = FindFirstFileNameW(Extended(path), 0, ref length, buf);
+        if (find == new IntPtr(-1)) return null;
+        try
+        {
+            do
+            {
+                // Імена повертаються відносно кореня тому: «\каталог\файл».
+                var name = root.TrimEnd('\\') + new string(buf, 0, Array.IndexOf(buf, '\0'));
+                if (!string.Equals(name, own, StringComparison.OrdinalIgnoreCase)) return Util.Exact(name);
+                length = (uint)buf.Length;
+            }
+            while (FindNextFileNameW(find, ref length, buf));
+            return null;
+        }
+        finally
+        {
+            FindClose(find);
+        }
+    }
+
     static (uint Volume, uint High, uint Low)? ObjectId(string path)
     {
         using var h = OpenForQuery(path);
