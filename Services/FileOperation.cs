@@ -69,7 +69,15 @@ public sealed class FileOperation
                 if (move) continue;                 // переміщення «на місце» — нічого робити
                 d = UniqueName(d, " - копія");      // копія в той самий каталог
             }
-            if (isDir && Util.IsSubPathOf(d, s))
+            else if (NativeMethods.IsSameObject(s, d) == true)
+            {
+                // Той самий об’єкт під іншим шляхом: «перемістити» означало б видалити єдину копію.
+                if (move) { Errors.Add(SameObjectError(s, d)); continue; }
+                d = UniqueName(d, " - копія");
+            }
+            // Переміщення посилання в межах тому переносить лише саме посилання, тож його ціль тут не важить.
+            bool movesLinkOnly = isDir && move && Util.SameVolume(s, d) && File.GetAttributes(s).HasFlag(FileAttributes.ReparsePoint);
+            if (isDir && (Util.IsSubPathOf(d, s) || (!movesLinkOnly && IsInside(d, s))))
                 throw new IOException($"Неможливо {(move ? "перемістити" : "скопіювати")} каталог «{Path.GetFileName(s)}» сам у себе.");
 
             bool fast = move && Util.SameVolume(s, d) && !File.Exists(d) && !Directory.Exists(d);
@@ -145,6 +153,9 @@ public sealed class FileOperation
             return false;
         }
 
+        // Вкладений каталог призначення може бути тим самим, що й джерело (точка з’єднання всередині цілі).
+        if (Directory.Exists(dst) && IsUnsafeTarget(src, dst, move)) return false;
+
         FileInfo[] files;
         DirectoryInfo[] dirs;
         try
@@ -197,6 +208,11 @@ public sealed class FileOperation
         if (Directory.Exists(dst))
         {
             Errors.Add($"{dst}: вже існує каталог з таким ім’ям");
+            SkipProgress(len);
+            return false;
+        }
+        if (File.Exists(dst) && IsUnsafeTarget(src, dst, move))
+        {
             SkipProgress(len);
             return false;
         }
@@ -486,6 +502,37 @@ public sealed class FileOperation
     // =====================================================================
     // Допоміжне
     // =====================================================================
+
+    static string SameObjectError(string src, string dst) =>
+        $"{src}: джерело й призначення «{dst}» — той самий об’єкт, пропущено";
+
+    /// <summary>
+    /// Чи небезпечно писати з <paramref name="src"/> в наявний <paramref name="dst"/>: це той самий об’єкт або —
+    /// під час переміщення, яке видаляє джерело, — перевірити це не вдалося. Причину додає до <see cref="Errors"/>.
+    /// </summary>
+    bool IsUnsafeTarget(string src, string dst, bool move)
+    {
+        bool? same = NativeMethods.IsSameObject(src, dst);
+        if (same == false || (same == null && !move)) return false;
+        Errors.Add(same == true
+            ? SameObjectError(src, dst)
+            : $"{src}: не вдалося перевірити, що «{dst}» — інший об’єкт, тому не переміщено");
+        return true;
+    }
+
+    /// <summary>
+    /// Чи лежить <paramref name="path"/> (можливо, ще не створений) усередині каталогу <paramref name="dir"/>,
+    /// хоч би яким шляхом до нього дісталися.
+    /// </summary>
+    static bool IsInside(string path, string dir)
+    {
+        var existing = Path.GetDirectoryName(path);
+        while (existing != null && !Directory.Exists(existing)) existing = Path.GetDirectoryName(existing);
+        if (existing == null) return false;
+        for (var p = NativeMethods.FinalPath(existing) ?? existing; p != null; p = Path.GetDirectoryName(p))
+            if (NativeMethods.IsSameObject(p, dir) == true) return true;
+        return false;
+    }
 
     ConflictChoice Resolve(string src, string dst)
     {
