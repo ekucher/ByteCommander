@@ -46,7 +46,11 @@ public partial class TextCompareWindow : Window
             var (text, enc) = TextEncodings.Decode(bytes);
             return new Side
             {
-                Path = path, Encoding = enc, Text = TextLines.Parse(text), original = bytes, stamp = stamp,
+                Path = path,
+                Encoding = enc,
+                Text = TextLines.Parse(text),
+                original = bytes,
+                stamp = stamp,
                 Lossy = !TextEncodings.IsLossless(bytes, enc),
             };
         }
@@ -345,40 +349,6 @@ public partial class TextCompareWindow : Window
         await RecomputeAsync(keepHunk: hunk);
     }
 
-    bool SaveAll()
-    {
-        var dirty = new[] { left, right }.Where(s => s.Dirty).ToList();
-        var outcome = TextSave.Run(dirty.Select(s => s.Pending()).ToList(),
-            changed => Dialogs.Ask(this, "Файл змінено на диску", TextSave.ChangedOnDiskMessage(changed),
-                new[] { "Перезаписати", "Скасувати" }, 1, 1) == 0,
-            (path, bad) => Dialogs.Ask(this, "Кодування",
-                $"У «{Path.GetFileName(path)}» є символи, яких немає в кодуванні "
-                + $"{TextEncodings.NameOf(dirty.First(s => s.Path == path).Encoding)} (наприклад, «{bad}»): "
-                + "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
-                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0,
-            damaged => Dialogs.Ask(this, "Пошкоджений текст", TextSave.LossyMessage(damaged),
-                new[] { "Зберегти все одно", "Скасувати" }, 1, 1) == 0);
-        // Записані файли йдуть у тому самому порядку, що й змінені сторони.
-        for (int i = 0; i < outcome.Saved.Count; i++) dirty[i].MarkSaved(outcome.Saved[i]);
-        UpdateHeaders();
-        UpdateStatus();
-
-        if (outcome.Error != null)
-        {
-            var done = outcome.Saved.Count > 0 ? "\n\nУже збережено: " + string.Join(", ", outcome.Saved.Select(s => s.Path)) : "";
-            Dialogs.Error(this, $"Не вдалося зберегти «{outcome.FailedPath}»:\n{outcome.Error}{done}");
-            StatusText.Text = outcome.Saved.Count > 0 ? "Збережено лише один файл із двох." : "Не збережено.";
-            return false;
-        }
-        if (outcome.Canceled)
-        {
-            StatusText.Text = "Збереження скасовано — жоден файл не змінено.";
-            return false;
-        }
-        StatusText.Text = $"Збережено о {DateTime.Now:HH:mm:ss}";
-        return true;
-    }
-
     bool ConfirmDiscard()
     {
         if (!left.Dirty && !right.Dirty) return true;
@@ -398,14 +368,14 @@ public partial class TextCompareWindow : Window
 
     void Window_PreviewKeyDown(object sender, KeyEventArgs e) => HotkeyDispatch.Handle(e, hk => (hk.Key, hk.Modifiers) switch
     {
-            (Key.F8, ModifierKeys.None) or (Key.N, ModifierKeys.Control) or (Key.Down, ModifierKeys.Alt) => () => Step(1),
-            (Key.F8, ModifierKeys.Shift) or (Key.P, ModifierKeys.Control) or (Key.Up, ModifierKeys.Alt) => () => Step(-1),
-            (Key.Right, ModifierKeys.Alt) => () => _ = CopyBlockAsync(toRight: true),
-            (Key.Left, ModifierKeys.Alt) => () => _ = CopyBlockAsync(toRight: false),
-            (Key.S, ModifierKeys.Control) => () => SaveAll(),
-            (Key.F5, ModifierKeys.None) => () => Reload_Click(this, new RoutedEventArgs()),
-            (Key.Escape, ModifierKeys.None) => Close,
-            _ => (Action?)null,
+        (Key.F8, ModifierKeys.None) or (Key.N, ModifierKeys.Control) or (Key.Down, ModifierKeys.Alt) => () => Step(1),
+        (Key.F8, ModifierKeys.Shift) or (Key.P, ModifierKeys.Control) or (Key.Up, ModifierKeys.Alt) => () => Step(-1),
+        (Key.Right, ModifierKeys.Alt) => () => _ = CopyBlockAsync(toRight: true),
+        (Key.Left, ModifierKeys.Alt) => () => _ = CopyBlockAsync(toRight: false),
+        (Key.S, ModifierKeys.Control) => () => SaveAll(),
+        (Key.F5, ModifierKeys.None) => () => Reload_Click(this, new RoutedEventArgs()),
+        (Key.Escape, ModifierKeys.None) => Close,
+        _ => (Action?)null,
     });
 
     void Next_Click(object sender, RoutedEventArgs e) => Step(1);

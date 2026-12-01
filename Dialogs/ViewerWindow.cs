@@ -499,16 +499,7 @@ public sealed class ViewerWindow : Window
     bool Save()
     {
         if (!edit) return true;
-        var outcome = TextSave.Run([new PendingText(path, text.Text, enc, loadedStamp, lossy)],
-            changed => Dialogs.Ask(this, "Файл змінено на диску", TextSave.ChangedOnDiskMessage(changed),
-                new[] { "Перезаписати", "Скасувати" }, 1, 1) == 0,
-            // Символів немає в кодуванні файлу — не перетворювати їх мовчки на «?», а запропонувати UTF-8.
-            (_, bad) => Dialogs.Ask(this, "Кодування",
-                $"У тексті є символи, яких немає в кодуванні {TextEncodings.NameOf(enc)} (наприклад, «{bad}»): " +
-                "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
-                new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0,
-            damaged => Dialogs.Ask(this, "Пошкоджений текст", TextSave.LossyMessage(damaged),
-                new[] { "Зберегти все одно", "Скасувати" }, 1, 1) == 0);
+        var outcome = TextSaveDialogs.Run(this, [new PendingText(path, text.Text, enc, loadedStamp, lossy)]);
         if (outcome.Error != null) Dialogs.Error(this, "Не вдалося зберегти файл:\n" + outcome.Error);
         if (!outcome.Completed) return false;
 
