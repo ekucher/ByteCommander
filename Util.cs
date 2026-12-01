@@ -248,17 +248,27 @@ public static class Util
     public static void WithoutReadOnly(string path, Action action)
     {
         bool wasReadOnly = File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly);
+        // Атрибути спільні для всіх жорстких посилань файлу. Інше ім’я треба дізнатися заздалегідь: через нього
+        // атрибут повертається, коли це ім’я вже видалено чи замінено. Відкритий дескриптор тут не годиться —
+        // він не дав би замінити файл.
+        var otherName = wasReadOnly ? Services.NativeMethods.OtherHardLink(path) : null;
         if (wasReadOnly) ClearReadOnly(path);
         try
         {
             action();
+            if (otherName != null) SetReadOnly(otherName);
         }
         catch when (wasReadOnly)
         {
-            try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly); }
-            catch { /* важливіша помилка самої дії */ }
+            SetReadOnly(path);
             throw;
         }
+    }
+
+    static void SetReadOnly(string path)
+    {
+        try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly); }
+        catch { /* дію вже виконано або важливіша її власна помилка */ }
     }
 
     public static void TryDelete(string path)

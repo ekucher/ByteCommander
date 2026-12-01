@@ -36,8 +36,8 @@ public partial class TextCompareWindow : Window
         public bool Dirty { get; private set; }
         /// <summary>Стан файлу, коли його читали або востаннє записали.</summary>
         FileStamp? stamp;
-        /// <summary>Частину байтів не вдалося прочитати: збереження їх змінило б.</summary>
-        bool lossy;
+        /// <summary>Частину байтів (своїх чи перенесених) не вдалося прочитати: збереження записало б не їх.</summary>
+        public bool Lossy { get; private set; }
 
         public static Side Load(string path)
         {
@@ -47,7 +47,7 @@ public partial class TextCompareWindow : Window
             return new Side
             {
                 Path = path, Encoding = enc, Text = TextLines.Parse(text), original = bytes, stamp = stamp,
-                lossy = !TextEncodings.IsLossless(bytes, enc),
+                Lossy = !TextEncodings.IsLossless(bytes, enc),
             };
         }
 
@@ -56,14 +56,16 @@ public partial class TextCompareWindow : Window
         /// <summary>Поточний вміст у байтах: незмінений — як на диску, змінений — як буде збережено.</summary>
         public byte[] CurrentBytes() => Dirty ? TextEncodings.Encode(Text.Join(), Encoding) : original;
 
-        public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp, lossy);
+        public void MarkLossy() => Lossy = true;
+
+        public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp, Lossy);
 
         public void MarkSaved(SavedText saved)
         {
             Encoding = saved.Encoding;
             Dirty = false;
             stamp = saved.Stamp;
-            lossy = false;
+            Lossy = false;
             original = TextEncodings.Encode(Text.Join(), Encoding);
         }
     }
@@ -333,8 +335,12 @@ public partial class TextCompareWindow : Window
             StatusText.Text = "Спершу перейдіть до відмінності (F8), яку треба перенести.";
             return;
         }
+        var (from, to) = toRight ? (left, right) : (right, left);
+        // Перевірити до перенесення, поки diff відповідає рядкам.
+        bool carries = from.Lossy && TextDiff.HunkCarriesUnreadable(diff, hunk, toRight);
         TextDiff.CopyHunk(diff, hunk, left.Text, right.Text, toRight);
-        (toRight ? right : left).MarkDirty();
+        to.MarkDirty();
+        if (carries) to.MarkLossy();
         version++;
         await RecomputeAsync(keepHunk: hunk);
     }
