@@ -35,8 +35,8 @@
 | Етап | Що дозволено виконувати | Умова переходу далі |
 |---|---|---|
 | **0** | `dotnet test`; нові тести цілісності на рівні сервісів у тестовому корені; CLI-перевірки без збереження | запобіжники етапу 1 реалізовано |
-| **1** | Реалізація `--test-root`, `--settings`, `AutomationId` (окреме завдання зі зміною коду) | негативні тести `P0-SAFE-*` пройдено |
-| **2** | FlaUI-драйвер `tests/ByteCommander.UiTests` і всі UI-сценарії | — |
+| **1** | Реалізація `--test-root`, `--settings`, `AutomationId` (окреме завдання зі зміною коду) | `P0-SAFE-001`…`003` пройдено |
+| **2** | FlaUI-драйвер `tests/ByteCommander.UiTests` і всі UI-сценарії | `P0-SAFE-004` пройдено до першого руйнівного UI-сценарію |
 
 Сценарій, чий етап ще не досягнуто, отримує `SKIPPED`. Тестувати його «іншими засобами» заборонено.
 
@@ -80,27 +80,33 @@ dotnet test tests\ByteCommander.Tests -c Release --logger "trx;LogFileName=resul
 
 1. Створити `data\` (робочі файли) та `outside\` (canary-файли поза зоною операції, на які ведуть junction і symlink).
 2. Зняти маніфести **обох** дерев (для міжтомних сценаріїв також дерева на E:).
-3. Виконати операцію.
-4. Зняти маніфести знову й порівняти з **наперед записаною** очікуваною різницею.
-5. `PASS` лише за повного збігу, відсутності `*.bctmp` і очікуваного списку помилок операції.
+3. **До операції** записати очікуваний маніфест: маніфест «до» з очікуваними змінами. Копії будує
+   `Copy-ManifestEntry`; для нового вмісту `SHA256` і `Length` обчислюються з наперед записаних очікуваних байтів.
+4. Виконати операцію й зняти маніфести знову.
+5. `PASS` лише якщо `Compare-TreeManifest <очікуваний> <фактичний>` нічого не вивів, немає `*.bctmp`, а список помилок
+   операції збігається з очікуваним.
 
 Правила:
 
-- Очікувану різницю записати **до** операції. Підганяти її під результат заборонено.
-- Неочікувана різниця означає `FAIL`. Якщо незрозуміло, чи це дефект, `NEEDS-HUMAN`. Статус `PASS` у такому разі
-  заборонений.
+- Порівнюються **значення** (хеші вмісту й потоків, розміри, атрибути, часові мітки), а не лише перелік змінених шляхів.
+- Очікуваний маніфест не переписувати після операції. Підганяти його під результат заборонено.
+- `*` замість значення дозволено лише для того, що неможливо передбачити (наприклад, `Modified` щойно збереженого
+  файлу), і записується до операції. Для вмісту файлу `*` скрипт відхиляє.
+- Будь-який рядок `MISSING`, `EXTRA` чи `DIFF` означає `FAIL`. Якщо незрозуміло, чи це дефект, `NEEDS-HUMAN`.
+  Статус `PASS` у такому разі заборонений.
 - `outside\` не змінюється ніколи, крім сценаріїв, де це прямо очікується.
-- Очікувана норма копіювання файлу: ті самі SHA-256, `Created`, `Modified`, атрибути з набору
-  ReadOnly / Hidden / System / Archive / NotContentIndexed. Втрата іменованих потоків (`Streams`) є знахідкою.
-- `Modified` каталогу, вміст якого змінювався, є очікуваною різницею.
+- Очікувана норма копіювання файлу: ті самі SHA-256, `Streams`, `Created`, `Modified`; атрибути з набору
+  ReadOnly / Hidden / System / Archive / NotContentIndexed.
+- Для каталогів порівнюються лише тип, атрибути й ціль посилання: їхні часові мітки змінюються разом із вмістом.
 - Жорсткі посилання маніфест не бачить: перевіряти `fsutil hardlink list <файл>`.
 
-Скрипт маніфесту (перевірено в Windows PowerShell 5.1). Файли `.ps1` з кирилицею зберігати як **UTF-8 з BOM**, інакше
-PowerShell 5.1 читає їх як ANSI й ламає розбір.
+Скрипт нижче перевірено в Windows PowerShell 5.1, зокрема на пошкодженому вмісті й потоці того самого розміру. Файли
+`.ps1` з кирилицею зберігати як **UTF-8 з BOM**, інакше PowerShell 5.1 читає їх як ANSI й ламає розбір.
 
 ```powershell
 function Get-TreeManifest([string]$Root) {
     $ErrorActionPreference = 'Stop'    # неповний маніфест гірший за зупинку
+    $sha = [Security.Cryptography.SHA256]::Create()
     $Root = (Get-Item -LiteralPath $Root -Force).FullName.TrimEnd('\')
     $queue = New-Object System.Collections.Queue
     $queue.Enqueue($Root)
@@ -111,8 +117,11 @@ function Get-TreeManifest([string]$Root) {
             if (-not $i.PSIsContainer -and -not $link) {
                 $hash = (Get-FileHash -LiteralPath $i.FullName -Algorithm SHA256).Hash
                 $streams = (Get-Item -LiteralPath $i.FullName -Force -Stream * |
-                    Where-Object Stream -ne ':$DATA' | Sort-Object Stream |
-                    ForEach-Object { "$($_.Stream)=$($_.Length)" }) -join ';'
+                    Where-Object Stream -ne ':$DATA' | Sort-Object Stream | ForEach-Object {
+                        [byte[]]$bytes = Get-Content -LiteralPath $i.FullName -Stream $_.Stream -Encoding Byte -ReadCount 0
+                        if ($null -eq $bytes) { $bytes = New-Object byte[] 0 }
+                        "$($_.Stream)=" + [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '')
+                    }) -join ';'
             }
             [pscustomobject]@{
                 Path     = $i.FullName.Substring($Root.Length + 1)
@@ -132,17 +141,48 @@ function Get-TreeManifest([string]$Root) {
     }
 }
 
-function Compare-TreeManifest($Before, $After) {
-    $b = @{}; foreach ($e in $Before) { $b[$e.Path] = $e }
-    $a = @{}; foreach ($e in $After)  { $a[$e.Path] = $e }
-    foreach ($p in (@($b.Keys) + @($a.Keys) | Sort-Object -Unique)) {
-        if (-not $a.ContainsKey($p)) { "REMOVED $p"; continue }
-        if (-not $b.ContainsKey($p)) { "ADDED   $p"; continue }
-        $fields = 'Type', 'Length', 'SHA256', 'Attr', 'Created', 'Modified', 'Target', 'Streams' |
-            Where-Object { [string]$b[$p].$_ -cne [string]$a[$p].$_ }
-        if ($fields) { "CHANGED $p : $($fields -join ', ')" }
+# Копії записів під іншим префіксом: так з маніфесту «до» будується очікуваний маніфест.
+function Copy-ManifestEntry($Entries, [string]$From, [string]$To) {
+    foreach ($e in $Entries) {
+        if ($e.Path -eq $From -or $e.Path.StartsWith("$From\", [StringComparison]::OrdinalIgnoreCase)) {
+            $c = $e.PSObject.Copy()
+            $c.Path = $To + $e.Path.Substring($From.Length)
+            $c
+        }
     }
 }
+
+# Порожній результат означає, що фактичний стан збігається з очікуваним. «*» в очікуваному значенні — не перевіряти.
+function Compare-TreeManifest($Expected, $Actual) {
+    $x = @{}; foreach ($e in $Expected) {
+        if ($x.ContainsKey($e.Path)) { throw "Очікуваний маніфест містить двічі: $($e.Path)" }
+        $x[$e.Path] = $e
+    }
+    $a = @{}; foreach ($e in $Actual) { $a[$e.Path] = $e }
+    foreach ($p in (@($x.Keys) + @($a.Keys) | Sort-Object -Unique)) {
+        if (-not $a.ContainsKey($p)) { "MISSING $p"; continue }
+        if (-not $x.ContainsKey($p)) { "EXTRA   $p"; continue }
+        if ($x[$p].Type -eq 'file' -and ($x[$p].SHA256 -eq '*' -or $x[$p].Length -eq '*')) {
+            throw "Вміст файлу не можна не перевіряти: $p"
+        }
+        # Часові мітки каталогів змінюються разом із їхнім вмістом.
+        $fields = if ($x[$p].Type -eq 'dir') { 'Type', 'Attr', 'Target' }
+                  else { 'Type', 'Length', 'SHA256', 'Attr', 'Created', 'Modified', 'Target', 'Streams' }
+        foreach ($f in $fields) {
+            $want = [string]$x[$p].$f; $got = [string]$a[$p].$f
+            if ($want -ne '*' -and $want -cne $got) { "DIFF    $p : $f очікувано '$want', фактично '$got'" }
+        }
+    }
+}
+```
+
+Приклад для копіювання `data\src` у `data\dst`:
+
+```powershell
+$before   = @(Get-TreeManifest "$root\data")
+$expected = $before + @(Copy-ManifestEntry $before 'src' 'dst\src')
+# ... операція ...
+$diff = @(Compare-TreeManifest $expected @(Get-TreeManifest "$root\data"))
 ```
 
 ## 5. Каталог сценаріїв
@@ -238,7 +278,12 @@ $exe = (Resolve-Path .\bin\Release\net10.0-windows\ByteCommander.exe).Path
 Set-Content "$root\data\a.txt" 'a'; Set-Content "$root\data\b.txt" 'b'
 $p = Start-Process $exe -ArgumentList '--diff', "`"$root\data\a.txt`"", "`"$root\data\b.txt`"" -PassThru
 $p.WaitForInputIdle(15000) | Out-Null
-do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowTitle -or $p.HasExited)
+$deadline = (Get-Date).AddSeconds(30)
+do { Start-Sleep -Milliseconds 200; $p.Refresh() } until ($p.MainWindowTitle -or $p.HasExited -or (Get-Date) -gt $deadline)
+if (-not $p.MainWindowTitle) {
+    if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+    throw "FAIL: вікна не було 30 секунд"
+}
 $p.MainWindowTitle                       # очікується: Порівняння: a.txt ↔ b.txt
 $p.CloseMainWindow() | Out-Null
 if (-not $p.WaitForExit(10000)) { Stop-Process -Id $p.Id }   # і це FAIL
@@ -391,16 +436,19 @@ P1-UI-002 і сценарії зміненого модуля) і запуска
 | № | Дефект | Стан на `bb3ae2c` | Виправлення | Сценарій і тести |
 |---|---|---|---|---|
 | H1 | Переміщення на себе через `subst` видаляє єдину копію; через `subst` чи junction зникають порожні підкаталоги | підтверджено | `fix/self-alias-data-loss`, PR #2 | P0-OPS-005, `SelfAliasTests` |
-| H2 | Недоступний файл лишає в архіві порожній запис, а неповний архів замінює наявний | підтверджено | `fix/data-safety-h2-h7` | P0-ZIP-004, `DataSafetyTests` |
-| H3 | Редактор і порівняння мовчки перетирають зміни, зроблені іншою програмою | за кодом; тести лише на нову логіку | `fix/data-safety-h2-h7` | P0-SAVE-005, `TextSaveTests` |
-| H4 | Копіювання губить іменовані потоки NTFS | підтверджено | `fix/data-safety-h2-h7` | P0-OPS-009, `DataSafetyTests` |
-| H5 | Junction у призначенні виводить запис за його межі | підтверджено | `fix/data-safety-h2-h7` | P0-OPS-007, `DataSafetyTests` |
-| H6 | Після невдалої заміни чи видалення зникає ReadOnly | підтверджено | `fix/data-safety-h2-h7` | P0-FAULT-003, `DataSafetyTests` |
-| H7 | Із двох змінених сторін порівняння одна зберігається, друга ні, без чіткого повідомлення | за кодом; тести лише на нову логіку | `fix/data-safety-h2-h7` | P0-SAVE-007, `TextSaveTests` |
+| H2 | Недоступний файл лишає в архіві порожній запис, а неповний архів замінює наявний | підтверджено | `fix/data-safety-h2-h7`, PR #5 | P0-ZIP-004, `DataSafetyTests` |
+| H3 | Редактор і порівняння мовчки перетирають зміни, зроблені іншою програмою | за кодом; тести лише на нову логіку | `fix/data-safety-h2-h7`, PR #5 | P0-SAVE-005, `TextSaveTests` |
+| H4 | Копіювання губить іменовані потоки NTFS | підтверджено | `fix/data-safety-h2-h7`, PR #5 | P0-OPS-009, `DataSafetyTests` |
+| H5 | Junction у призначенні виводить запис за його межі | підтверджено | `fix/data-safety-h2-h7`, PR #5 | P0-OPS-007, `DataSafetyTests` |
+| H6 | Після невдалої заміни чи видалення зникає ReadOnly | підтверджено | `fix/data-safety-h2-h7`, PR #5 | P0-FAULT-003, `DataSafetyTests` |
+| H7 | Із двох змінених сторін порівняння одна зберігається, друга ні, без чіткого повідомлення | за кодом; тести лише на нову логіку | `fix/data-safety-h2-h7`, PR #5 | P0-SAVE-007, `TextSaveTests` |
 | H8 | `Overwrite_WhenSourceIsLocked_KeepsExistingDestination` випадково падає з `IOException` під час власної підготовки | спостережено; причину падіння (хто тримає файл) не встановлено | `fix/flaky-locked-source-test`, PR #3 | стабільність набору |
 
 Доки PR #3 не злито: одне падіння саме тесту H8 з цією помилкою допускає один повторний прогін. Обидва результати
 записати у звіт.
+
+H1 відтворено також в інтерфейсі на `bb3ae2c` (F6 на `subst`-диск, «Замінити всі»); на `cf8f4b7` дані лишаються цілими.
+Діалоги з виправлень H3 і H7 в інтерфейсі не перевірялися.
 
 Відомі прогалини, ще не оформлені в сценарії-тести: пакування мовчки пропускає недоступні **каталоги**
 (`Util.DeepScan` з `IgnoreInaccessible`) і все, що глибше за 64 рівні; іменовані потоки каталогів під час міжтомного
