@@ -590,13 +590,18 @@ public sealed class FileOperation
     // Допоміжне
     // =====================================================================
 
-    /// <summary>Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/>.</summary>
+    /// <summary>
+    /// Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/> або в іменований потік.
+    /// </summary>
     static string? EntryTarget(string root, string name)
     {
         // Нормалізуємо відносно умовного кореня: так «..» і абсолютні шляхи видно незалежно від виду root.
         const string Probe = @"C:\bytecommander-unpack-root\";
         var full = Path.GetFullPath(Path.Combine(Probe, name));
-        return full.StartsWith(Probe, StringComparison.OrdinalIgnoreCase) ? root + full[Probe.Length..] : null;
+        if (!full.StartsWith(Probe, StringComparison.OrdinalIgnoreCase)) return null;
+        var relative = full[Probe.Length..];
+        // «файл:назва» — це іменований потік NTFS, а не файл: запис лишив би сторонні дані.
+        return relative.Contains(':') ? null : root + relative;
     }
 
     static string SameObjectError(string src, string dst) =>
