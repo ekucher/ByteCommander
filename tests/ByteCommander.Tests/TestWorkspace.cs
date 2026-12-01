@@ -58,6 +58,20 @@ public sealed class TestWorkspace : IDisposable
 
     public static FileOperation Op(ConflictChoice answer) => new(new ProgressState(), (_, _) => answer);
 
+    /// <summary>
+    /// Відкрити файл так, щоб ніхто інший не міг його прочитати. Щойно записаний файл на мить може тримати сторонній
+    /// процес (антивірус, індексатор), тому монопольний доступ запитується повторно, доки не вдасться.
+    /// </summary>
+    public static FileStream LockExclusively(string path)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (true)
+        {
+            try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None); }
+            catch (IOException) when (deadline.Elapsed < TimeSpan.FromSeconds(10)) { Thread.Sleep(20); }
+        }
+    }
+
     public static void CreateJunction(string link, string target)
     {
         using var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
