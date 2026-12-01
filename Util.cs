@@ -151,8 +151,7 @@ public static class Util
                 else File.Replace(tmp, dst, null, ignoreMetadataErrors: true);
                 return;
             }
-            if (File.Exists(dst)) ClearReadOnly(dst);
-            File.Move(tmp, dst, overwrite: true);
+            WithoutReadOnly(dst, () => File.Move(tmp, dst, overwrite: true));
         }
         finally
         {
@@ -195,6 +194,26 @@ public static class Util
         catch
         {
             // якщо не вдалося — наступна операція повідомить про справжню причину
+        }
+    }
+
+    /// <summary>
+    /// Виконати <paramref name="action"/> над файлом, тимчасово знявши ReadOnly. Якщо дія не вдалася, атрибут
+    /// повертається: невдала заміна чи видалення не повинні залишати файл незахищеним.
+    /// </summary>
+    public static void WithoutReadOnly(string path, Action action)
+    {
+        bool wasReadOnly = File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly);
+        if (wasReadOnly) ClearReadOnly(path);
+        try
+        {
+            action();
+        }
+        catch when (wasReadOnly)
+        {
+            try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly); }
+            catch { /* важливіша помилка самої дії */ }
+            throw;
         }
     }
 

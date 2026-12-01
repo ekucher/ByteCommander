@@ -155,6 +155,12 @@ public sealed class FileOperation
 
         // Вкладений каталог призначення може бути тим самим, що й джерело (точка з’єднання всередині цілі).
         if (Directory.Exists(dst) && IsUnsafeTarget(src, dst, move)) return false;
+        // Запис «крізь» посилання змінив би файли в зовсім іншому місці, ніж бачить користувач.
+        if (IsLink(dst))
+        {
+            Errors.Add($"{dst}: це посилання / точка з’єднання — {src} пропущено, щоб не писати в її ціль");
+            return false;
+        }
 
         FileInfo[] files;
         DirectoryInfo[] dirs;
@@ -224,24 +230,28 @@ public sealed class FileOperation
             if (move && Util.SameVolume(src, dst))
             {
                 // MoveFileEx атомарний: при збої наявний файл призначення лишається цілим.
-                if (File.Exists(dst)) ClearReadOnly(dst);
-                File.Move(src, dst, overwrite: true);
+                WithoutReadOnly(dst, () => File.Move(src, dst, overwrite: true));
                 st.DoneBytes += len;
             }
             else
             {
+                var lost = new List<string>();
                 WriteViaTemp(dst, tmp =>
                 {
                     CopyContent(src, tmp, ct);
+                    lost = CopyStreams(src, tmp, ct);
                     File.SetCreationTimeUtc(tmp, File.GetCreationTimeUtc(src));
                     File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(src));
                 });
                 File.SetAttributes(dst, File.GetAttributes(src) & CopyableAttrs);
-                if (move)
+                if (lost.Count > 0)
                 {
-                    ClearReadOnly(src);
-                    File.Delete(src);
+                    Errors.Add($"{src}: не вдалося перенести іменовані потоки ({string.Join(", ", lost)})"
+                               + (move ? " — джерело не видалено" : ""));
+                    st.DoneFiles++;
+                    return false;
                 }
+                if (move) WithoutReadOnly(src, () => File.Delete(src));
             }
             st.DoneFiles++;
             return true;
@@ -266,6 +276,34 @@ public sealed class FileOperation
         try { output.SetLength(input.Length); } catch { }
         Pump(input, output, ct);
         output.SetLength(output.Position);
+    }
+
+    /// <summary>Перенести іменовані потоки NTFS (позначка «з інтернету», примітки програм тощо).</summary>
+    /// <returns>Назви потоків, які перенести не вдалося (наприклад, на FAT32 їх немає куди записати).</returns>
+    List<string> CopyStreams(string src, string dst, CancellationToken ct)
+    {
+        var lost = new List<string>();
+        foreach (var name in NativeMethods.AlternateStreams(src))
+        {
+            try
+            {
+                using var input = OpenShared(src + name);
+                using var output = new FileStream(dst + name, FileMode.Create, FileAccess.Write);
+                var buf = new byte[81920];
+                int n;
+                while ((n = input.Read(buf, 0, buf.Length)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    output.Write(buf, 0, n);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Позначку «з інтернету» втрачає й Провідник; через неї переміщення не зриваємо.
+                if (!name.StartsWith(":Zone.Identifier:", StringComparison.OrdinalIgnoreCase)) lost.Add(name.Split(':')[1]);
+            }
+        }
+        return lost;
     }
 
     void Pump(Stream input, Stream output, CancellationToken ct)
@@ -322,8 +360,7 @@ public sealed class FileOperation
         st.Current = p;
         try
         {
-            ClearReadOnly(p);
-            File.Delete(p);
+            WithoutReadOnly(p, () => File.Delete(p));
         }
         catch (Exception ex)
         {
@@ -391,6 +428,8 @@ public sealed class FileOperation
         if (!ClaimTarget("", ref zipPath, 0)) return;
 
         st.Phase = "Пакування";
+        var unread = new List<string>();
+        bool replacing = File.Exists(zipPath);   // після «Перейменувати» ім’я вже вільне
         // Архів пишеться у тимчасовий файл: при збої/скасуванні наявний архів з тим самим ім’ям не втрачається.
         WriteViaTemp(zipPath, tmp =>
         {
@@ -406,24 +445,35 @@ public sealed class FileOperation
                         zip.CreateEntry(e.rel);
                         continue;
                     }
+                    // Спершу відкрити джерело: інакше в архіві лишився б порожній запис замість файлу.
+                    FileStream input;
                     try
+                    {
+                        input = OpenShared(e.full, FileOptions.SequentialScan);
+                    }
+                    catch (Exception ex)
+                    {
+                        unread.Add($"{e.full}: {ex.Message}");
+                        st.DoneFiles++;
+                        continue;
+                    }
+                    // Збій посеред читання зриває все пакування: обрізаний запис з архіву вже не прибрати.
+                    using (input)
                     {
                         var entry = zip.CreateEntry(e.rel, CompressionLevel.Optimal);
                         var t = File.GetLastWriteTime(e.full);
                         if (t.Year >= 1980 && t.Year <= 2107) entry.LastWriteTime = t;
-                        using var input = OpenShared(e.full, FileOptions.SequentialScan);
                         using var output = entry.Open();
                         Pump(input, output, ct);
-                    }
-                    catch (OperationCanceledException) { throw; }
-                    catch (Exception ex)
-                    {
-                        Errors.Add($"{e.full}: {ex.Message}");
                     }
                     st.DoneFiles++;
                 }
             }
+            if (replacing && unread.Count > 0)
+                throw new IOException("Архів не замінено, бо не всі файли вдалося прочитати. Попередній архів залишено.\n\n"
+                                      + string.Join("\n", unread.Take(15)));
         });
+        Errors.AddRange(unread);
     }
 
     public void Unpack(IReadOnlyList<string> zips, string destDir, CancellationToken ct)
@@ -467,9 +517,16 @@ public sealed class FileOperation
                         Errors.Add($"{e.FullName}: небезпечний шлях в архіві — пропущено");
                         continue;
                     }
+                    bool isDirEntry = e.FullName.EndsWith('/') || e.FullName.EndsWith('\\') || e.Name.Length == 0;
+                    if (LinkOnPath(root, isDirEntry ? target : Path.GetDirectoryName(target)!) is { } link)
+                    {
+                        Errors.Add($"{e.FullName}: «{link}» — посилання / точка з’єднання, пропущено, щоб не писати в її ціль");
+                        st.DoneFiles++;
+                        continue;
+                    }
                     try
                     {
-                        if (e.FullName.EndsWith('/') || e.FullName.EndsWith('\\') || e.Name.Length == 0)
+                        if (isDirEntry)
                         {
                             Directory.CreateDirectory(target);
                             st.DoneFiles++;
@@ -532,6 +589,23 @@ public sealed class FileOperation
         for (var p = NativeMethods.FinalPath(existing) ?? existing; p != null; p = Path.GetDirectoryName(p))
             if (NativeMethods.IsSameObject(p, dir) == true) return true;
         return false;
+    }
+
+    /// <summary>Чи є каталог символьним посиланням або точкою з’єднання (хмарні заглушки OneDrive сюди не входять).</summary>
+    static bool IsLink(string dir) => new DirectoryInfo(dir) is { Exists: true, LinkTarget: not null };
+
+    /// <summary>Перше посилання на шляху від <paramref name="root"/> (не включно) до <paramref name="dir"/>; null — немає.</summary>
+    static string? LinkOnPath(string root, string dir)
+    {
+        var current = root.TrimEnd('\\');
+        var relative = Path.GetRelativePath(root, dir);
+        if (relative == ".") return null;
+        foreach (var part in relative.Split('\\', StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = current + "\\" + part;
+            if (IsLink(current)) return current;
+        }
+        return null;
     }
 
     ConflictChoice Resolve(string src, string dst)

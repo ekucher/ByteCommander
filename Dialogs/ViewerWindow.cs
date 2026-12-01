@@ -46,6 +46,8 @@ public sealed class ViewerWindow : Window
     Display display;
     CancellationTokenSource? findCts;
     string baseInfo = "";
+    /// <summary>Стан файлу, коли редактор читав або востаннє записав його.</summary>
+    FileStamp? loadedStamp;
     /// <summary>Під час стеження файл за шляхом зник (видалили; при ротації новий може з’явитися).</summary>
     bool fileMissing;
     /// <summary><see cref="HighlightOffset"/> уже показано (не повторювати при перевідкритті / F4).</summary>
@@ -243,6 +245,8 @@ public sealed class ViewerWindow : Window
     void ShowSmallText(FileInfo fi)
     {
         SetContent(Display.Text, text);
+        // До читання: зміна, що трапиться посеред нього, теж буде помічена під час збереження.
+        loadedStamp = FileStamp.Of(path);
         var bytes = ReadHead((int)fi.Length);
         loading = true;
         text.Text = TextEncodings.Decode(bytes, enc);
@@ -491,29 +495,25 @@ public sealed class ViewerWindow : Window
     bool Save()
     {
         if (!edit) return true;
-        try
-        {
-            var content = text.Text;
+        var outcome = TextSave.Run([new PendingText(path, text.Text, enc, loadedStamp)],
+            changed => Dialogs.Ask(this, "Файл змінено на диску", TextSave.ChangedOnDiskMessage(changed),
+                new[] { "Перезаписати", "Скасувати" }, 1, 1) == 0,
             // Символів немає в кодуванні файлу — не перетворювати їх мовчки на «?», а запропонувати UTF-8.
-            var target = TextEncodings.EncodingForSave(content, enc, bad => Dialogs.Ask(this, "Кодування",
+            (_, bad) => Dialogs.Ask(this, "Кодування",
                 $"У тексті є символи, яких немає в кодуванні {TextEncodings.NameOf(enc)} (наприклад, «{bad}»): " +
                 "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
                 new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0);
-            if (target == null) return false;
-            // Через тимчасовий файл: збій посеред запису не знищить оригінал; атрибути й права зберігаються.
-            long size = TextEncodings.WriteFile(path, content, target);
-            enc = target;
-            encChosen = true;
-            dirty = false;
-            UpdateTitle();
-            info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(enc)}  ·  {Util.FormatSize(size)}";
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Dialogs.Error(this, "Не вдалося зберегти файл:\n" + ex.Message);
-            return false;
-        }
+        if (outcome.Error != null) Dialogs.Error(this, "Не вдалося зберегти файл:\n" + outcome.Error);
+        if (!outcome.Completed) return false;
+
+        var saved = outcome.Saved[0];
+        loadedStamp = saved.Stamp;
+        enc = saved.Encoding;
+        encChosen = true;
+        dirty = false;
+        UpdateTitle();
+        info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(enc)}  ·  {Util.FormatSize(saved.Size)}";
+        return true;
     }
 
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
