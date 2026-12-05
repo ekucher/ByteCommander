@@ -25,28 +25,22 @@ public static class GitStatusParser
             switch (r[0])
             {
                 case '1': // 1 XY sub mH mI mW hH hI path
-                {
-                    var f = r.Split(' ', 9);
-                    if (f.Length == 9) entries.Add(new GitEntry(f[8], Classify(f[1])));
+                    var f1 = r.Split(' ', 9);
+                    if (f1.Length == 9) entries.Add(new GitEntry(f1[8], Classify(f1[1])));
                     break;
-                }
                 case '2': // 2 XY sub mH mI mW hH hI Xscore path, далі окремий запис — початкова назва
-                {
-                    var f = r.Split(' ', 10);
-                    if (f.Length == 10) entries.Add(new GitEntry(f[9], GitFileState.Renamed));
+                    var f2 = r.Split(' ', 10);
+                    if (f2.Length == 10) entries.Add(new GitEntry(f2[9], GitFileState.Renamed));
                     i++;
                     break;
-                }
                 case 'u': // u XY sub m1 m2 m3 mW h1 h2 h3 path
-                {
-                    var f = r.Split(' ', 11);
-                    if (f.Length == 11) entries.Add(new GitEntry(f[10], GitFileState.Conflict));
+                    var fu = r.Split(' ', 11);
+                    if (fu.Length == 11) entries.Add(new GitEntry(fu[10], GitFileState.Conflict));
                     break;
-                }
                 case '?':
                     entries.Add(new GitEntry(r[2..], GitFileState.Untracked));
                     break;
-                // '!' (ігноровані) не запитуємо; невідомі записи пропускаємо.
+                    // '!' (ігноровані) не запитуємо; невідомі записи пропускаємо.
             }
         }
         return new GitStatus(head, oid, upstream, ahead, behind, entries);
