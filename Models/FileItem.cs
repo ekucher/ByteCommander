@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ByteCommander.Core.Git;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 
@@ -48,6 +49,46 @@ public sealed class FileItem : INotifyPropertyChanged
             Raise(nameof(SizeText));
         }
     }
+
+    GitFileState gitState;
+
+    /// <summary>Стан файла в git; <see cref="GitFileState.None"/> — без змін або поза репозиторієм.</summary>
+    public GitFileState GitState
+    {
+        get => gitState;
+        set
+        {
+            if (gitState == value) return;
+            gitState = value;
+            Raise();
+            Raise(nameof(GitText));
+            Raise(nameof(GitToolTip));
+        }
+    }
+
+    public string GitText => gitState switch
+    {
+        GitFileState.Modified => "M",
+        GitFileState.Added => "A",
+        GitFileState.Deleted => "D",
+        GitFileState.Renamed => "R",
+        GitFileState.Untracked => "?",
+        GitFileState.Conflict => "!",
+        GitFileState.ContainsChanges => "●",
+        _ => "",
+    };
+
+    public string? GitToolTip => gitState switch
+    {
+        GitFileState.Modified => "Змінено",
+        GitFileState.Added => "Додано до індексу",
+        GitFileState.Deleted => "Видалено",
+        GitFileState.Renamed => "Перейменовано",
+        GitFileState.Untracked => "Не відстежується git",
+        GitFileState.Conflict => "Конфлікт злиття",
+        GitFileState.ContainsChanges => "Усередині є зміни",
+        _ => null,
+    };
 
     public bool IsHidden => !IsParent && (Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
 

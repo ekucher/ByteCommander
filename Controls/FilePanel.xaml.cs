@@ -1061,7 +1061,7 @@ public partial class FilePanel : UserControl
 
     void List_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        double others = ColExt.ActualWidth + ColSize.ActualWidth + ColDate.ActualWidth + ColAttr.ActualWidth;
+        double others = ColExt.ActualWidth + ColSize.ActualWidth + ColDate.ActualWidth + ColAttr.ActualWidth + ColGit.ActualWidth;
         ColName.Width = Math.Max(140, List.ActualWidth - others - 24);
     }
 }
