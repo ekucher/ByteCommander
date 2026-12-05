@@ -31,3 +31,4 @@
 | 18 | Composition root і впровадження залежностей | Proposed |
 | 19 | Публічний API і версіонування | Proposed |
 | 20 | AGENTS.md — єдине джерело правил розробки | Proposed |
+| 21 | Мережеві шари (SMB/NAS) через клієнт Windows | Proposed |

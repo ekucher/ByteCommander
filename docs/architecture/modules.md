@@ -168,7 +168,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 | Поле | Контракт |
 |---|---|
-| Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Реалізує порти Core. |
+| Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), мережеві шари SMB (`NetShareEnum`, `WNet*`, ADR-21), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Реалізує порти Core. |
 | Залежності | Common, Vfs (порти) |
 | Безпека | аргументи процесів лише через `ArgumentList`; COM-ресурси звільняються у `finally` (як зараз) |
 | Тести | адаптерні тести на Windows |

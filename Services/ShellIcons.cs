@@ -29,6 +29,15 @@ public static class ShellIcons
 
     public static ImageSource? GetDrive(string root) => Cached("drive:" + root, () => Load(root, 0, false));
 
+    /// <summary>Стандартна іконка мережевого диска: не звертається до диска, тож не чекає офлайн-шару.</summary>
+    public static ImageSource? GetNetworkDrive() => Cached("<netdrive>", () =>
+    {
+        var info = new NativeMethods.SHSTOCKICONINFO { cbSize = (uint)Marshal.SizeOf<NativeMethods.SHSTOCKICONINFO>() };
+        int hr = NativeMethods.SHGetStockIconInfo(NativeMethods.SIID_DRIVENET,
+            NativeMethods.SHGSI_ICON | NativeMethods.SHGSI_SMALLICON, ref info);
+        return hr == 0 ? ToImage(info.hIcon) : null;
+    });
+
     const uint FILE_DIR = NativeMethods.FILE_ATTRIBUTE_DIRECTORY, FILE_NORMAL = NativeMethods.FILE_ATTRIBUTE_NORMAL;
 
     static ImageSource? Cached(string key, Func<ImageSource?> factory)
@@ -45,10 +54,16 @@ public static class ShellIcons
         uint flags = NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_SMALLICON;
         if (useAttributes) flags |= NativeMethods.SHGFI_USEFILEATTRIBUTES;
         var res = NativeMethods.SHGetFileInfo(path, attrs, ref info, (uint)Marshal.SizeOf(info), flags);
-        if (res == IntPtr.Zero || info.hIcon == IntPtr.Zero) return null;
+        return res == IntPtr.Zero ? null : ToImage(info.hIcon);
+    }
+
+    /// <summary>Перетворює HICON на заморожене зображення і звільняє іконку.</summary>
+    static ImageSource? ToImage(IntPtr hIcon)
+    {
+        if (hIcon == IntPtr.Zero) return null;
         try
         {
-            var src = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            var src = Imaging.CreateBitmapSourceFromHIcon(hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             src.Freeze();
             return src;
         }
@@ -58,7 +73,7 @@ public static class ShellIcons
         }
         finally
         {
-            NativeMethods.DestroyIcon(info.hIcon);
+            NativeMethods.DestroyIcon(hIcon);
         }
     }
 }

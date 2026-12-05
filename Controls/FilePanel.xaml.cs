@@ -117,8 +117,8 @@ public partial class FilePanel : UserControl
         List<FileItem> list;
         try
         {
-            full = Util.NormalizeDir(path);
-            list = LoadItems(full);
+            full = UncPath.ServerOf(path) is { } server ? @"\\" + server : Util.NormalizeDir(path);
+            list = NetworkLogon.Run(Owner, full, LoadItems);
         }
         catch (Exception ex)
         {
@@ -158,15 +158,17 @@ public partial class FilePanel : UserControl
 
     List<FileItem> LoadItems(string path)
     {
+        if (UncPath.ServerOf(path) is { } server) return ShareList.Load(server, ShowHidden);
         var di = new DirectoryInfo(path);
-        if (!di.Exists) throw new DirectoryNotFoundException("Каталог не існує.");
+        // Для UNC справжню помилку (зокрема «потрібен вхід») дасть перевірка доступу нижче, а не Exists.
+        if (!di.Exists && UncPath.ShareRootOf(path) is null) throw new DirectoryNotFoundException("Каталог не існує.");
 
         // Перевірка доступу (EnumerationOptions.IgnoreInaccessible приховав би помилку для самого каталогу).
         using (var probe = Directory.EnumerateFileSystemEntries(path).GetEnumerator()) probe.MoveNext();
 
         var result = new List<FileItem>();
-        if (di.Parent != null)
-            result.Add(new FileItem { Name = "..", FullPath = di.Parent.FullName, IsDirectory = true, IsParent = true, Icon = ShellIcons.Get("", true) });
+        if ((di.Parent?.FullName ?? UncPath.ServerRootOf(path)) is { } parentPath)
+            result.Add(new FileItem { Name = "..", FullPath = parentPath, IsDirectory = true, IsParent = true, Icon = ShellIcons.Get("", true) });
 
         var opts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0, RecurseSubdirectories = false };
         foreach (var fsi in di.EnumerateFileSystemInfos("*", opts))
@@ -308,6 +310,12 @@ public partial class FilePanel : UserControl
 
     public void GoUp()
     {
+        if (UncPath.ServerOf(CurrentPath) is not null) return;
+        if (UncPath.SplitShareRoot(CurrentPath) is { } share)
+        {
+            Navigate(@"\\" + share.Server, share.Share);
+            return;
+        }
         var parent = Directory.GetParent(CurrentPath);
         if (parent == null) return;
         Navigate(parent.FullName, new DirectoryInfo(CurrentPath).Name);
@@ -454,6 +462,7 @@ public partial class FilePanel : UserControl
     /// <summary>Позначені елементи, а якщо їх немає — елемент під курсором.</summary>
     public List<FileItem> GetTargets()
     {
+        if (UncPath.ServerOf(CurrentPath) is not null) return new();   // шари сервера — лише для переходу
         var marked = items.Where(i => i.IsMarked).ToList();
         if (marked.Count > 0) return marked;
         var c = CurrentItem;
@@ -674,72 +683,11 @@ public partial class FilePanel : UserControl
 
     void DriveButton_Click(object sender, RoutedEventArgs e) => ShowDriveMenu();
 
-    public void ShowDriveMenu()
+    public void ShowDriveMenu() => DriveMenu.Show(DriveButton, path =>
     {
-        var menu = new ContextMenu();
-        foreach (var d in DriveInfo.GetDrives())
-        {
-            var root = d.Name;
-            string label, extra = "";
-            try
-            {
-                if (d.IsReady)
-                {
-                    label = string.IsNullOrEmpty(d.VolumeLabel) ? DriveTypeName(d.DriveType) : d.VolumeLabel;
-                    extra = $"{Util.FormatSize(d.AvailableFreeSpace)} з {Util.FormatSize(d.TotalSize)}";
-                }
-                else label = DriveTypeName(d.DriveType) + " — не готовий";
-            }
-            catch
-            {
-                label = DriveTypeName(d.DriveType);
-            }
-            var mi = new MenuItem
-            {
-                Header = $"_{root[0]}:   {Util.EscapeAccess(label)}",
-                InputGestureText = extra,
-                Icon = new Image { Source = ShellIcons.GetDrive(root), Width = 16, Height = 16 },
-            };
-            mi.Click += (_, _) =>
-            {
-                Navigate(root);
-                FocusList();
-            };
-            menu.Items.Add(mi);
-        }
-        menu.Items.Add(new Separator());
-        void Place(string glyph, string title, string? path)
-        {
-            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return;
-            menu.Items.Add(Util.MakeMenuItem(glyph, title, null, () =>
-            {
-                Navigate(path);
-                FocusList();
-            }));
-        }
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        Place("", "Домашній каталог", home);
-        Place("", "Робочий стіл", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-        Place("", "Документи", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-        Place("", "Завантаження", Path.Combine(home, "Downloads"));
-        Place("", "Зображення", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
-        Place("", "OneDrive", Environment.GetEnvironmentVariable("OneDrive"));
-        Place("", "Тимчасові файли", Path.GetTempPath());
-
-        menu.PlacementTarget = DriveButton;
-        menu.Placement = PlacementMode.Bottom;
-        menu.IsOpen = true;
-    }
-
-    static string DriveTypeName(DriveType t) => t switch
-    {
-        DriveType.Fixed => "Локальний диск",
-        DriveType.Removable => "Знімний диск",
-        DriveType.Network => "Мережевий диск",
-        DriveType.CDRom => "Оптичний привід",
-        DriveType.Ram => "RAM-диск",
-        _ => "Диск",
-    };
+        Navigate(path);
+        FocusList();
+    });
 
     // =====================================================================
     // Фільтр і швидкий пошук
