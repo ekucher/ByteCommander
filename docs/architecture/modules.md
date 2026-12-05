@@ -174,8 +174,20 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | адаптерні тести на Windows |
 | Версіонування | внутрішній |
 
+## Git (ADR-8, етап 1 — лише читання)
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Стан репозиторію для перегляданого каталогу: гілка, ahead/behind, стан файлів. Розбір `git status --porcelain=v2 --branch -z`. |
+| Звідки | `Core/Git/` (`GitStatusParser`, `GitStatusService`, `GitStatusExtensions.ForDirectory`, моделі) |
+| Публічний API | `GitStatusService.QueryAsync(dir, ct) → GitRepoStatus?`; порт `IGitCommandRunner` (реалізація — `Platform/Windows/GitProcessRunner`) |
+| Залежності | лише BCL; процес запускається через порт |
+| Помилки | не репозиторій, помилка чи тайм-аут git → `null`; git не встановлено → `GitUnavailableException`; скасування → `OperationCanceledException` |
+| Безпека | аргументи лише через `ArgumentList`; `--no-optional-locks`, `GIT_TERMINAL_PROMPT=0`; жодних дій, що змінюють репозиторій |
+| Тести | розбір, `ForDirectory`, сервіс із підміненим runner, інтеграційні з реальним git |
+
 ## Майбутні модулі (створюються лише за ADR відповідної фази)
 
 Security (CredentialStore, KnownHosts, LogRedactor — ADR-5), Sync (SyncPlanner, стан — ADR-3),
-Providers.Sftp (ADR-4), Archive provider (ADR-7), Plugin.Abstractions + хост (ADR-6), Git (ADR-8).
+Providers.Sftp (ADR-4), Archive provider (ADR-7), Plugin.Abstractions + хост (ADR-6).
 Кожен отримує картку за цим шаблоном до першого PR з кодом.
