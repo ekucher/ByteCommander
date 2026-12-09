@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Windows.Input;
 using ByteCommander.Core.Common;
 using ByteCommander.Core.Search;
-using ByteCommander.Dialogs;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
