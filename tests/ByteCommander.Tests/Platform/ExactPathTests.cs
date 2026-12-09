@@ -85,8 +85,18 @@ public sealed class ExactPathTests
     public void NeedsExact_Exact_Plain_Null_Kyda()
     {
         Assert.ThrowsAny<Exception>(() => ExactPath.NeedsExact(null!));
-        Assert.ThrowsAny<Exception>(() => ExactPath.Exact(null!));
+        Assert.ThrowsAny<Exception>(() => ExactPath.Exact((string)null!));
         Assert.ThrowsAny<Exception>(() => ExactPath.Plain(null!));
+    }
+
+    [Fact]
+    public void Exact_FileSystemInfo_без_змін_повертає_той_самий_об_єкт()
+    {
+        var dir = new DirectoryInfo(Path.GetTempPath());
+        var file = new FileInfo(Path.Combine(Path.GetTempPath(), "a.txt"));
+
+        Assert.Same(dir, ExactPath.Exact(dir));
+        Assert.Same(file, ExactPath.Exact(file));
     }
 
     // ----- AsDirTarget / NormalizeDir -----
