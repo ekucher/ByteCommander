@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -21,7 +19,7 @@ public partial class MainWindow : Window
     readonly PanelOptions panelOptions = new();
     readonly DispatcherTimer toastTimer;
     FilePanel active;
-    int historyIndex;
+    readonly CommandHistory history;
 
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
@@ -32,7 +30,7 @@ public partial class MainWindow : Window
         this.settings = settings;
         panelOptions.ShowHidden = settings.ShowHidden;
         active = LeftPanel;
-        historyIndex = settings.CommandHistory.Count;
+        history = new CommandHistory(settings.CommandHistory);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -106,8 +104,7 @@ public partial class MainWindow : Window
         settings.Maximized = WindowState == WindowState.Maximized;
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         settings.Window = new WindowBounds { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height };
-        if (settings.CommandHistory.Count > 100)
-            settings.CommandHistory = settings.CommandHistory.Skip(settings.CommandHistory.Count - 100).ToList();
+        settings.CommandHistory = CommandHistory.Trim(settings.CommandHistory, 100);
         settings.Save();
     }
 
@@ -273,15 +270,12 @@ public partial class MainWindow : Window
     void PutNameToCommandLine()
     {
         if (active.CurrentItem is not { IsParent: false } it) return;
-        var name = it.Name.Contains(' ') ? $"\"{it.Name}\"" : it.Name;
-        if (CommandLine.Text.Length > 0 && !CommandLine.Text.EndsWith(' ')) CommandLine.Text += " ";
-        CommandLine.Text += name + " ";
+        CommandLine.Text = CommandLineParser.AppendName(CommandLine.Text, it.Name);
         FocusCommandLine();
     }
 
     void CommandLine_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var hist = settings.CommandHistory;
         switch (e.Key)
         {
             case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
@@ -299,16 +293,14 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 active.FocusList();
                 break;
-            case Key.Up when hist.Count > 0:
+            case Key.Up when history.Count > 0:
                 e.Handled = true;
-                historyIndex = Math.Max(0, historyIndex - 1);
-                CommandLine.Text = hist[historyIndex];
+                CommandLine.Text = history.Older();
                 CommandLine.CaretIndex = CommandLine.Text.Length;
                 break;
-            case Key.Down when hist.Count > 0:
+            case Key.Down when history.Count > 0:
                 e.Handled = true;
-                historyIndex = Math.Min(hist.Count, historyIndex + 1);
-                CommandLine.Text = historyIndex < hist.Count ? hist[historyIndex] : "";
+                CommandLine.Text = history.Newer();
                 CommandLine.CaretIndex = CommandLine.Text.Length;
                 break;
         }
@@ -318,47 +310,40 @@ public partial class MainWindow : Window
     {
         cmd = cmd.Trim();
         if (cmd.Length == 0) return;
-        var hist = settings.CommandHistory;
-        hist.Remove(cmd);
-        hist.Add(cmd);
-        historyIndex = hist.Count;
+        history.Add(cmd);
         var dir = active.CurrentPath;
 
-        if (Regex.IsMatch(cmd, @"^[a-zA-Z]:$"))
+        switch (CommandLineParser.Parse(cmd))
         {
-            active.Navigate(cmd + "\\");
-            return;
-        }
-        var cd = Regex.Match(cmd, @"^cd(?:\s+/d)?(?:\s+|(?=[\\./]))(.+)$", RegexOptions.IgnoreCase);
-        if (cd.Success)
-        {
-            var arg = Environment.ExpandEnvironmentVariables(cd.Groups[1].Value.Trim().Trim('"'));
-            active.Navigate(Path.Combine(dir, arg));
-            return;
+            case CommandLineIntent.Drive d:
+                active.Navigate(d.Root);
+                return;
+            case CommandLineIntent.ChangeDir cd:
+                active.Navigate(Path.Combine(dir, UserInput.Expand(cd.RawArg)));
+                return;
         }
 
+        var target = UserInput.ResolveCommandTarget(dir, cmd);
         try
         {
-            var candidate = Path.Combine(dir, cmd.Trim('"'));
-            if (Directory.Exists(candidate))
+            switch (target.Kind)
             {
-                active.Navigate(candidate);
-                return;
-            }
-            if (File.Exists(candidate))
-            {
-                ShellLauncher.ShellOpen(candidate, dir);
-                return;
+                case CommandTargetKind.Navigate:
+                    active.Navigate(target.Path);
+                    return;
+                case CommandTargetKind.Open:
+                    ShellLauncher.ShellOpen(target.Path, dir);
+                    return;
             }
         }
         catch
         {
-            // не шлях — виконуємо як команду
+            // не вдалося перейти чи відкрити — виконуємо як команду (як і раніше)
         }
 
         try
         {
-            Process.Start(new ProcessStartInfo("cmd.exe", "/k " + cmd) { WorkingDirectory = dir, UseShellExecute = true });
+            ShellProcesses.RunInCmd(cmd, dir);
         }
         catch (Exception ex)
         {
@@ -455,7 +440,7 @@ public partial class MainWindow : Window
     string? ResolveInputPath(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var text = Environment.ExpandEnvironmentVariables(input.Trim().Trim('"'));
+        var text = UserInput.Expand(input);
         try
         {
             var full = Path.Combine(active.CurrentPath, text);
@@ -642,29 +627,20 @@ public partial class MainWindow : Window
 
     void OpenTerminal()
     {
-        var dir = active.CurrentPath;
         try
         {
-            Process.Start(new ProcessStartInfo("wt.exe", $"-d \"{(dir.EndsWith('\\') ? dir + "." : dir)}\"") { UseShellExecute = true });
+            ShellProcesses.OpenTerminal(active.CurrentPath);
         }
-        catch
+        catch (Exception ex)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir, UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                Prompts.Error(this, ex.Message);
-            }
+            Prompts.Error(this, ex.Message);
         }
     }
 
     void OpenExplorer()
     {
         var it = active.CurrentItem;
-        if (it == null || it.IsParent) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{active.CurrentPath}\"") { UseShellExecute = true });
-        else Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{it.FullPath}\"") { UseShellExecute = true });
+        ShellProcesses.OpenExplorer(active.CurrentPath, it == null || it.IsParent ? null : it.FullPath);
     }
 
     void ShowSearch() => new SearchWindow(this, active.CurrentPath, GoToFile).Show();
