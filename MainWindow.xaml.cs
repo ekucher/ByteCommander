@@ -52,31 +52,12 @@ public partial class MainWindow : Window
         foreach (var (id, label) in AppCommandTable.FKeyBar)
             FKeyBar.Children.Add(UiKit.MakeFKeyButton(commands.Get(id), label));
         UpdateHiddenButton();
-        RestoreWindowBounds();
+        WindowPlacement.Restore(this, settings);
     }
 
     // =====================================================================
     // Запуск / завершення
     // =====================================================================
-
-    void RestoreWindowBounds()
-    {
-        if (settings.Window is { } b)
-        {
-            var vs = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
-                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-            if (vs.IntersectsWith(new Rect(b.X, b.Y, b.Width, b.Height)) && b.Width > 400 && b.Height > 300)
-            {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Left = b.X;
-                Top = b.Y;
-                Width = b.Width;
-                Height = b.Height;
-            }
-        }
-        else WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        if (settings.Maximized) WindowState = WindowState.Maximized;
-    }
 
     void Window_Loaded(object sender, RoutedEventArgs e)
     {
@@ -101,9 +82,7 @@ public partial class MainWindow : Window
         settings.RightPanelActive = active == RightPanel;
         settings.ShowHidden = panelOptions.ShowHidden;
         settings.Theme = ThemeManager.Current;
-        settings.Maximized = WindowState == WindowState.Maximized;
-        var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-        settings.Window = new WindowBounds { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height };
+        WindowPlacement.Capture(this, settings);
         settings.CommandHistory = CommandHistory.Trim(settings.CommandHistory, 100);
         settings.Save();
     }
