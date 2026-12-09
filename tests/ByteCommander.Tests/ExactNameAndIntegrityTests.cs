@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using ByteCommander.Compare;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
 
@@ -43,7 +44,7 @@ public sealed class ExactNameAndIntegrityTests(TestWorkspace ws)
         var (d, src, listed) = Pair($"odd-del-{odd.Length}-{(int)odd[1]}-{viaPanelPath}", odd);
         var op = Op(ConflictChoice.Cancel);
 
-        op.DeletePermanent([viaPanelPath ? Util.Exact(listed) : listed], default);
+        op.DeletePermanent([viaPanelPath ? ExactPath.Exact(listed) : listed], default);
 
         Assert.Empty(op.Errors);
         Assert.Equal("NEIGHBOUR", File.ReadAllText(Path.Combine(src, "a")));
@@ -64,7 +65,7 @@ public sealed class ExactNameAndIntegrityTests(TestWorkspace ws)
         var dst = Path.Combine(d, "dst");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer([listed], Util.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dst) : dst), move, default);
+        op.Transfer([listed], ExactPath.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dst) : dst), move, default);
 
         Assert.Empty(op.Errors);
         Assert.Equal("NEIGHBOUR", File.ReadAllText(Path.Combine(src, "a")));
@@ -90,7 +91,7 @@ public sealed class ExactNameAndIntegrityTests(TestWorkspace ws)
         var dst = Path.Combine(d, "dst");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer([listed], Util.AsDirTarget(dst), move, default);
+        op.Transfer([listed], ExactPath.AsDirTarget(dst), move, default);
 
         Assert.Empty(op.Errors);
         Assert.Equal("ODD", File.ReadAllText(Raw(Path.Combine(dst, "box.") + @"\a.")));
@@ -140,7 +141,7 @@ public sealed class ExactNameAndIntegrityTests(TestWorkspace ws)
     {
         var (d, src, listed) = Pair("odd-recycle", "a.");
 
-        var rc = NativeMethods.Recycle([Util.Exact(listed)]);
+        var rc = NativeMethods.Recycle([ExactPath.Exact(listed)]);
 
         Assert.Equal(NativeMethods.RecycleUnsupportedName, rc);
         Assert.True(File.Exists(Path.Combine(src, "a")));
@@ -156,18 +157,18 @@ public sealed class ExactNameAndIntegrityTests(TestWorkspace ws)
     [InlineData(@"\\server\share\x.", true)]
     public void Exact_AddsPrefixOnlyWhenNeeded(string path, bool needed)
     {
-        var exact = Util.Exact(path);
+        var exact = ExactPath.Exact(path);
 
         Assert.Equal(needed, exact.StartsWith(@"\\?\"));
-        Assert.Equal(path, Util.Plain(exact));
+        Assert.Equal(path, ExactPath.Plain(exact));
     }
 
     [Fact]
     public void NormalizeDir_KeepsOddDirectory_AndDropsNeedlessPrefix()
     {
-        Assert.Equal(@"\\?\C:\a\b ", Util.NormalizeDir(@"\\?\C:\a\b "));
-        Assert.Equal(@"C:\a", Util.NormalizeDir(@"\\?\C:\a"));
-        Assert.Equal(@"C:\a", Util.NormalizeDir("  C:\\a  "));
+        Assert.Equal(@"\\?\C:\a\b ", ExactPath.NormalizeDir(@"\\?\C:\a\b "));
+        Assert.Equal(@"C:\a", ExactPath.NormalizeDir(@"\\?\C:\a"));
+        Assert.Equal(@"C:\a", ExactPath.NormalizeDir("  C:\\a  "));
     }
 
     // ------------------------------------------------------------------ пошкоджений текст
