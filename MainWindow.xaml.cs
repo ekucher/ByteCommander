@@ -514,7 +514,7 @@ public partial class MainWindow : Window
         else
         {
             int rc = await Task.Run(() => FileOperation.Recycle(paths));
-            if (rc != 0 && rc != 0x4C7 /* скасовано */) ExactNames.RecycleError(this, rc);
+            if (rc != 0 && rc != FileOperation.RecycleCanceled /* скасовано */) ExactNames.RecycleError(this, rc);
             LeftPanel.Refresh();
             RightPanel.Refresh();
         }
