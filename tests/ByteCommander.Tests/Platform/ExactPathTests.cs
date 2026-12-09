@@ -10,6 +10,22 @@ public sealed class ExactPathTests
 {
     static string R(char c, int count) => new(c, count);
 
+    // ----- ParentForNewName -----
+
+    [Theory]
+    [InlineData(@"C:\a\b.txt", @"C:\a")]
+    [InlineData(@"\\?\C:\a\b", @"C:\a")]
+    [InlineData(@"\\?\C:\a.\b", @"\\?\C:\a.")]
+    [InlineData(@"\\?\C:\a\b.", @"C:\a")]
+    [InlineData(@"C:\a", @"C:\")]
+    [InlineData(@"\\?\UNC\server\share\d\f", @"\\server\share\d")]
+    public void ParentForNewName_KeepsExactOnlyWhenParentNeedsIt(string path, string expected) =>
+        Assert.Equal(expected, ExactPath.ParentForNewName(path));
+
+    [Fact]
+    public void ParentForNewName_DriveRoot_Throws() =>
+        Assert.ThrowsAny<Exception>(() => ExactPath.ParentForNewName(@"C:\"));
+
     // ----- NeedsExact / Exact / Plain -----
 
     [Theory]
