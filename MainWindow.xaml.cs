@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer toastTimer;
     FilePanel active;
     readonly CommandHistory history;
+    readonly FileCommands fileCmd;
 
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
@@ -35,14 +36,17 @@ public partial class MainWindow : Window
         this.bookmarks = bookmarks;
         this.history = history;
         active = LeftPanel;
+        fileCmd = new FileCommands(this, () => active, () => Other,
+            () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
+            path => new ViewerWindow(path, ViewerMode.Edit) { Owner = this }.Show());
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
             p.Activated += (s, _) => SetActive((FilePanel)s!);
             p.PathChanged += (s, _) => { if (s == active) UpdatePrompt(); };
             p.BackgroundMenuRequested += ShowBackgroundMenu;
-            p.RenameRequested += panel => { SetActive(panel); Rename(); };
-            p.FilesDropped += (_, files, dir, move) => { var _t = Transfer(files, ExactPath.AsDirTarget(dir), move); };
+            p.RenameRequested += panel => { SetActive(panel); fileCmd.Rename(); };
+            p.FilesDropped += (_, files, dir, move) => { var _t = fileCmd.Transfer(files, ExactPath.AsDirTarget(dir), move); };
         }
 
         toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.2) };
@@ -126,18 +130,18 @@ public partial class MainWindow : Window
         {
             ["file.view"] = View,
             ["file.edit"] = Edit,
-            ["file.new"] = NewFile,
-            ["file.copy"] = () => CopyMove(false),
-            ["file.move"] = () => CopyMove(true),
-            ["file.rename"] = Rename,
-            ["file.mkdir"] = MakeDir,
-            ["file.delete"] = () => Delete(false),
-            ["file.delete.permanent"] = () => Delete(true),
+            ["file.new"] = fileCmd.NewFile,
+            ["file.copy"] = () => fileCmd.CopyMove(false),
+            ["file.move"] = () => fileCmd.CopyMove(true),
+            ["file.rename"] = fileCmd.Rename,
+            ["file.mkdir"] = fileCmd.MakeDir,
+            ["file.delete"] = () => fileCmd.Delete(false),
+            ["file.delete.permanent"] = () => fileCmd.Delete(true),
             ["search.files"] = ShowSearch,
             ["compare.files"] = CompareFiles,
             ["compare.folders"] = CompareFolders,
-            ["archive.pack"] = Pack,
-            ["archive.unpack"] = Unpack,
+            ["archive.pack"] = fileCmd.Pack,
+            ["archive.unpack"] = fileCmd.Unpack,
             ["file.properties"] = Properties,
             ["panel.folder.properties"] = () => NativeMethods.ShowProperties(active.CurrentPath, Hwnd),
             ["panel.context.menu"] = () => active.ShowContextMenuForCurrent(),
@@ -174,10 +178,10 @@ public partial class MainWindow : Window
             ["select.mask.add"] = () => MarkByMask(true),
             ["select.mask.remove"] = () => MarkByMask(false),
             ["select.invert"] = () => active.InvertMarks(),
-            ["clipboard.copy"] = () => ClipboardCopy(false),
-            ["clipboard.cut"] = () => ClipboardCopy(true),
-            ["clipboard.paste"] = ClipboardPaste,
-            ["clipboard.copypath"] = CopyPath,
+            ["clipboard.copy"] = () => fileCmd.ClipboardCopy(false),
+            ["clipboard.cut"] = () => fileCmd.ClipboardCopy(true),
+            ["clipboard.paste"] = fileCmd.ClipboardPaste,
+            ["clipboard.copypath"] = fileCmd.CopyPath,
             ["cmdline.focus"] = FocusCommandLine,
             ["cmdline.insertname"] = PutNameToCommandLine,
             ["terminal.open"] = OpenTerminal,
@@ -355,161 +359,6 @@ public partial class MainWindow : Window
         new ViewerWindow(it.FullPath, ViewerMode.Edit) { Owner = this }.Show();
     }
 
-    void NewFile()
-    {
-        var name = Prompts.Input(this, "Новий файл", "Ім’я нового файлу:", "новий.txt", selectStem: true)?.Trim();
-        if (string.IsNullOrEmpty(name)) { active.FocusList(); return; }
-        try
-        {
-            var full = FileOperation.CreateEmptyFile(active.CurrentPath, name);
-            active.Refresh();
-            active.SelectByName(Path.GetFileName(full));
-            new ViewerWindow(full, ViewerMode.Edit) { Owner = this }.Show();
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(this, ex.Message);
-        }
-    }
-
-    void MakeDir()
-    {
-        var suggestion = active.CurrentItem is { IsParent: false } cur && !cur.IsDirectory ? Path.GetFileNameWithoutExtension(cur.Name) : "";
-        var name = Prompts.Input(this, "Новий каталог", "Ім’я нового каталогу (можна вкладені: a\\b\\c):", suggestion)?.Trim();
-        if (string.IsNullOrEmpty(name)) { active.FocusList(); return; }
-        try
-        {
-            FileOperation.CreateDirectory(active.CurrentPath, name);
-            active.Refresh();
-            active.SelectByName(name.Split('\\', '/')[0]);
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(this, ex.Message);
-        }
-    }
-
-    void Rename()
-    {
-        if (active.CurrentItem is not { IsParent: false } it) return;
-        var newName = Prompts.Input(this, "Перейменування", $"Нове ім’я для «{it.Name}»:", it.Name, selectStem: !it.IsDirectory)?.Trim();
-        if (string.IsNullOrEmpty(newName) || newName == it.Name) { active.FocusList(); return; }
-        try
-        {
-            var dst = FileOperation.Rename(it.FullPath, newName);
-            active.Refresh();
-            active.SelectByName(Path.GetFileName(dst));
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(this, ex.Message);
-        }
-    }
-
-    void CopyMove(bool move)
-    {
-        var targets = active.GetTargets();
-        if (targets.Count == 0) return;
-        var verb = move ? "Перемістити" : "Копіювати";
-        var input = Prompts.Input(this, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(Other.CurrentPath));
-        if (ResolveInputPath(input) is not { } full) { active.FocusList(); return; }
-        _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
-    }
-
-    /// <summary>
-    /// Шлях, введений у діалозі, відносно активної панелі: розкриває %ЗМІННІ%, знімає лапки,
-    /// зберігає кінцевий «\» (ознака каталогу). null — скасовано, порожньо або некоректний шлях.
-    /// </summary>
-    string? ResolveInputPath(string? input)
-    {
-        if (string.IsNullOrWhiteSpace(input)) return null;
-        var text = UserInput.Expand(input);
-        try
-        {
-            var full = Path.Combine(active.CurrentPath, text);
-            return text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(this, ex.Message);
-            return null;
-        }
-    }
-
-    Task<bool> Transfer(string[] sources, string dest, bool move) =>
-        RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) => op.Transfer(sources, dest, move, ct));
-
-    async void Delete(bool permanent)
-    {
-        var targets = active.GetTargets();
-        if (targets.Count == 0) return;
-        var what = SizeFormat.Describe(targets.Select(t => t.Name).ToList());
-        var ok = permanent
-            ? Prompts.Confirm(this, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди")
-            : Prompts.Confirm(this, "Видалення", $"Перемістити {what} до кошика?", "До кошика");
-        if (!ok) { active.FocusList(); return; }
-
-        var paths = targets.Select(t => t.FullPath).ToList();
-        var panel = active;
-        if (permanent)
-        {
-            await RunOperation("Видалення", (op, ct) => op.DeletePermanent(paths, ct));
-        }
-        else
-        {
-            int rc = await Task.Run(() => FileOperation.Recycle(paths));
-            if (rc != 0 && rc != FileOperation.RecycleCanceled /* скасовано */) ExactNames.RecycleError(this, rc);
-            LeftPanel.Refresh();
-            RightPanel.Refresh();
-        }
-        panel.FocusList();
-    }
-
-    /// <returns>true — операцію завершено повністю: без скасування, без фатальної помилки й без помилок по файлах.</returns>
-    async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work)
-    {
-        var outcome = await new OperationRunner(new ProgressPresenter(this)).RunAsync(title, AskConflict, work);
-        if (outcome.Canceled) ShowToast("Операцію скасовано");
-        else if (outcome.Completed) ShowToast($"{title}: готово  ·  {outcome.Summary}");
-        LeftPanel.Refresh();
-        RightPanel.Refresh();
-        active.FocusList();
-        return outcome.Completed;
-    }
-
-    ConflictChoice AskConflict(string src, string dst) => Dispatcher.Invoke(() => ConflictPrompt.Ask(this, src, dst));
-
-    void Pack()
-    {
-        var targets = active.GetTargets();
-        if (targets.Count == 0) return;
-        var baseName = ArchiveNaming.SuggestBaseName(targets.Select(t => (t.Name, t.IsDirectory)).ToList(),
-            ExactPath.DirectoryName(active.CurrentPath));
-        var dest = Prompts.Input(this, "Пакування", $"Запакувати {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} в архів:",
-            Path.Combine(Other.CurrentPath, baseName + ".zip"), selectStem: true);
-        if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
-        full = ArchiveNaming.WithZipExtension(full);
-        var paths = targets.Select(t => t.FullPath).ToList();
-        _ = RunOperation("Пакування", (op, ct) => op.Pack(paths, full, ct));
-    }
-
-    void Unpack()
-    {
-        var zips = active.GetTargets().Where(t => !t.IsDirectory && ArchiveNaming.IsZip(t.Name))
-                         .Select(t => t.FullPath).ToList();
-        if (zips.Count == 0)
-        {
-            ShowToast("Виберіть ZIP-архів(и) для розпакування");
-            return;
-        }
-        var suggested = ExactPath.AsDirTarget(zips.Count == 1
-            ? Path.Combine(Other.CurrentPath, Path.GetFileNameWithoutExtension(zips[0]))
-            : Other.CurrentPath);
-        var dest = Prompts.Input(this, "Розпакування", $"Розпакувати {SizeFormat.Describe(zips.Select(Path.GetFileName).ToList()!)} до:", suggested);
-        if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
-        _ = RunOperation("Розпакування", (op, ct) => op.Unpack(zips, full, ct));
-    }
-
     void Properties()
     {
         var it = active.CurrentItem;
@@ -522,49 +371,6 @@ public partial class MainWindow : Window
             mark ? "Виділити файли за маскою (наприклад *.jpg; *.png):" : "Зняти виділення за маскою:", "*.*");
         if (!string.IsNullOrWhiteSpace(mask)) active.MarkByMask(mask, mark);
         active.FocusList();
-    }
-
-    // =====================================================================
-    // Буфер обміну
-    // =====================================================================
-
-    void ClipboardCopy(bool cut)
-    {
-        var targets = active.GetTargets();
-        if (targets.Count == 0) return;
-        try
-        {
-            FileClipboard.SetFiles(targets.Select(t => t.FullPath).ToList(), cut);
-            ShowToast($"{(cut ? "Вирізано" : "Скопійовано")} у буфер: {SizeFormat.Describe(targets.Select(t => t.Name).ToList())}");
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(this, "Буфер обміну зайнятий: " + ex.Message);
-        }
-    }
-
-    void ClipboardPaste()
-    {
-        if (FileClipboard.TryGetFiles() is not var (files, move) || files.Length == 0) return;
-        _ = PasteAsync(files, move);
-    }
-
-    async Task PasteAsync(string[] files, bool move)
-    {
-        bool completed = await Transfer(files, ExactPath.AsDirTarget(active.CurrentPath), move);
-        // «Вирізати» знімаємо з буфера лише після повного успіху — інакше користувач може повторити вставку.
-        if (move && completed)
-        {
-            FileClipboard.TryClear();
-        }
-    }
-
-    void CopyPath()
-    {
-        var targets = active.GetTargets();
-        var text = targets.Count == 0 ? active.CurrentPath : string.Join(Environment.NewLine, targets.Select(t => t.FullPath));
-        if (FileClipboard.TrySetText(text))
-            ShowToast(targets.Count > 1 ? $"Скопійовано {targets.Count} шляхів" : "Шлях скопійовано: " + text);
     }
 
     // =====================================================================
@@ -648,7 +454,7 @@ public partial class MainWindow : Window
                 break;
             case CompareRequest.AskFile ask:
                 var input = Prompts.Input(this, "Порівняти з…", $"Порівняти «{active.CurrentItem!.Name}» з файлом:", ask.Suggested);
-                if (ResolveInputPath(input) is not { } path) { active.FocusList(); return; }
+                if (fileCmd.ResolveInputPath(input) is not { } path) { active.FocusList(); return; }
                 if (!LocalPaths.FileExists(path)) { Prompts.Error(this, $"Файл не знайдено:\n{path}"); return; }
                 var pair = ask.Complete(path);
                 OpenFileCompare(pair.Left, pair.Right);

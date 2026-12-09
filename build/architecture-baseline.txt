@@ -15,7 +15,7 @@ AR-04 | ByteCommander.Compare.FolderRow
 # AR-10: стелі розміру файлів (рядків); ціль — < 400
 AR-10 | Controls/FilePanel.xaml.cs | 722
 AR-10 | Dialogs/ViewerWindow.cs | 508
-AR-10 | MainWindow.xaml.cs | 703
+AR-10 | MainWindow.xaml.cs | 509
 AR-10 | Services/FileOperation.cs | 562
 AR-10 | Viewer/RowSources.cs | 602
 
