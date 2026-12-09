@@ -31,3 +31,11 @@ G2 (прибрати статичний стан), G3 (контейнер).
 
 ## Перевірка
 AR-11 (статичний mutable-стан), рев'ю.
+
+## Реалізація (G3)
+`CompositionRoot.Build(AppSettings)` (`CompositionRoot.cs` у корені застосунку: це складання, а не фіча й не платформа) будує `ServiceProvider`
+із `ValidateOnBuild`/`ValidateScopes`. Зареєстровано лише наявні екземплярні залежності головного вікна (singleton): `AppSettings`, `PanelOptions`,
+`BookmarkList`, `CommandHistory`. `App.OnStartup` резолвить їх і передає в конструктор `MainWindow`; провайдер — поле екземпляра `App`,
+звільняється в `OnExit`. Service locator і статичні поля відсутні; Core на пакет не посилається (пакет лише в `FileManager.csproj`,
+`Microsoft.Extensions.DependencyInjection` 10.0.16; тест `CompositionRootTests` це перевіряє). Режими `--view`/`--diff` контейнер не створюють.
+`OperationRunner` і `CommandRegistry` залежать від самого вікна (презентер, дії) — їх буде зареєстровано після виділення портів платформи.

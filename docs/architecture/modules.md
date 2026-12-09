@@ -227,3 +227,5 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 Security (CredentialStore, KnownHosts, LogRedactor — ADR-5), Sync (SyncPlanner, стан — ADR-3),
 Providers.Sftp (ADR-4), Archive provider (ADR-7), Plugin.Abstractions + хост (ADR-6), Git (ADR-8).
 Кожен отримує картку за цим шаблоном до першого PR з кодом.
+
+> **G3 (composition root):** `CompositionRoot` у застосунку реєструє `AppSettings`, `PanelOptions`, `BookmarkList`, `CommandHistory` (ADR-0018, розділ «Реалізація (G3)»).

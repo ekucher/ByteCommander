@@ -18,7 +18,7 @@ public partial class MainWindow : Window
 {
     readonly AppSettings settings;
     CommandRegistry<Hotkey> commands = null!;
-    readonly PanelOptions panelOptions = new();
+    readonly PanelOptions panelOptions;
     readonly BookmarkList bookmarks;
     readonly DispatcherTimer toastTimer;
     FilePanel active;
@@ -27,14 +27,14 @@ public partial class MainWindow : Window
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
-    public MainWindow(AppSettings settings)
+    public MainWindow(AppSettings settings, PanelOptions panelOptions, BookmarkList bookmarks, CommandHistory history)
     {
         InitializeComponent();
         this.settings = settings;
-        panelOptions.ShowHidden = settings.ShowHidden;
+        this.panelOptions = panelOptions;
+        this.bookmarks = bookmarks;
+        this.history = history;
         active = LeftPanel;
-        history = new CommandHistory(settings.CommandHistory);
-        bookmarks = new BookmarkList(settings.Bookmarks);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
