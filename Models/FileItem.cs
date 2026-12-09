@@ -81,8 +81,15 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
 
 public sealed class PanelTab : INotifyPropertyChanged
 {
-    string location = "";
+    string location;
     bool isActive;
+
+    /// <summary>Нова вкладка; непорожній каталог одразу стає поточним в історії (без запису «назад»).</summary>
+    public PanelTab(string location = "")
+    {
+        this.location = location;
+        if (location.Length > 0) History.Replace(location);
+    }
 
     public string Location
     {
@@ -106,8 +113,8 @@ public sealed class PanelTab : INotifyPropertyChanged
         set { isActive = value; Raise(); }
     }
 
-    public Stack<string> Back { get; } = new();
-    public Stack<string> Forward { get; } = new();
+    /// <summary>Історія переходів вкладки; <c>Current</c> збігається з <see cref="Location"/>.</summary>
+    public Core.Navigation.NavigationHistory History { get; } = new();
     public string? SelectedName { get; set; }
 
     public event PropertyChangedEventHandler? PropertyChanged;

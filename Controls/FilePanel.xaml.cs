@@ -90,8 +90,8 @@ public partial class FilePanel : UserControl
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
             if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
-                Tabs.Add(new PanelTab { Location = p });
-        if (Tabs.Count == 0) Tabs.Add(new PanelTab { Location = fallback });
+                Tabs.Add(new PanelTab(p));
+        if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
         ActivateTab(Tabs[Math.Clamp(state.ActiveTab, 0, Tabs.Count - 1)]);
     }
@@ -108,7 +108,12 @@ public partial class FilePanel : UserControl
     // Навігація
     // =====================================================================
 
-    public bool Navigate(string path, string? selectName = null, bool addHistory = true)
+    /// <summary>Перехід користувача (addHistory) або без запису «назад» (фолбеки); поточний каталог історії оновлюється в обох випадках.</summary>
+    public bool Navigate(string path, string? selectName = null, bool addHistory = true) =>
+        NavigateCore(path, selectName, addHistory ? ActiveTab.History.Visit : ActiveTab.History.Replace);
+
+    /// <param name="recordHistory">Викликається після успішного завантаження; null — історією керує викликач (крок назад/вперед).</param>
+    bool NavigateCore(string path, string? selectName, Action<string>? recordHistory)
     {
         string full;
         List<FileItem> list;
@@ -124,12 +129,7 @@ public partial class FilePanel : UserControl
         }
 
         bool focus = IsKeyboardFocusWithin;
-        var oldTabPath = ActiveTab.Location;
-        if (addHistory && oldTabPath.Length > 0 && !string.Equals(oldTabPath, full, StringComparison.OrdinalIgnoreCase))
-        {
-            ActiveTab.Back.Push(oldTabPath);
-            ActiveTab.Forward.Clear();
-        }
+        recordHistory?.Invoke(full);
         bool changed = !string.Equals(displayedPath, full, StringComparison.OrdinalIgnoreCase);
         ActiveTab.Location = full;
         displayedPath = full;
@@ -298,22 +298,19 @@ public partial class FilePanel : UserControl
         if (r != null) Navigate(r);
     }
 
-    public void GoBack() => HistoryStep(ActiveTab.Back, ActiveTab.Forward);
-    public void GoForward() => HistoryStep(ActiveTab.Forward, ActiveTab.Back);
+    public void GoBack() => HistoryStep(ActiveTab.History.Back);
+    public void GoForward() => HistoryStep(ActiveTab.History.Forward);
 
-    void HistoryStep(Stack<string> from, Stack<string> to)
+    void HistoryStep(Func<Func<string, bool>, string?> step)
     {
-        while (from.Count > 0)
-        {
-            var target = from.Pop();
-            var cur = CurrentPath;
-            string? sel = ExactPath.PathEquals(Path.GetDirectoryName(cur) ?? "", target) ? Path.GetFileName(cur) : null;
-            if (Navigate(target, sel, addHistory: false))
-            {
-                to.Push(cur);
-                return;
-            }
-        }
+        if (step(StepTo) != null) ActiveTab.History.Replace(CurrentPath);
+    }
+
+    bool StepTo(string target)
+    {
+        var cur = CurrentPath;
+        string? sel = ExactPath.PathEquals(Path.GetDirectoryName(cur) ?? "", target) ? Path.GetFileName(cur) : null;
+        return NavigateCore(target, sel, null);
     }
 
     // =====================================================================
@@ -331,7 +328,7 @@ public partial class FilePanel : UserControl
 
     public void NewTab(string? path = null, bool activate = true)
     {
-        var t = new PanelTab { Location = path ?? CurrentPath };
+        var t = new PanelTab(path ?? CurrentPath);
         Tabs.Insert(Tabs.IndexOf(ActiveTab) + 1, t);
         if (activate) ActivateTab(t);
     }
