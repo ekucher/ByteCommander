@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ByteCommander.Core.Common;
+using ByteCommander.Platform.Windows;
 
 namespace ByteCommander;
 

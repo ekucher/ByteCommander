@@ -1,4 +1,4 @@
-namespace ByteCommander.Core.Common;
+namespace ByteCommander.Platform.Windows;
 
 /// <summary>Рядкові операції зі шляхами: точні шляхи (<c>\\?\</c>), нормалізація, порівняння.</summary>
 public static class ExactPath
