@@ -54,6 +54,9 @@ public partial class FilePanel : UserControl
         Filter.FilterChanged += FilterChanged;
         Filter.CloseRequested += CloseFilter;
         Filter.FocusListRequested += FocusList;
+        PathBar.CurrentPath = () => CurrentPath;
+        PathBar.NavigateRequested += (path, selectName) => Navigate(path, selectName);
+        PathBar.FocusListRequested += FocusList;
         sortColumns = new()
         {
             [SortKey.Name] = (ColName, "Ім’я"),
@@ -153,7 +156,7 @@ public partial class FilePanel : UserControl
         allItems = list;
         view.SetItems(list);
         Apply(selectName, focus);
-        UpdatePathBar();
+        PathBar.Update();
         UpdateStatus();
         PathChanged?.Invoke(this, EventArgs.Empty);
         return true;
@@ -197,7 +200,7 @@ public partial class FilePanel : UserControl
         allItems = list;
         view.SetItems(list);
         Apply(curName, focus, curIdx);
-        UpdateFree();
+        PathBar.UpdateFree();
         UpdateStatus();
     }
 
@@ -428,56 +431,8 @@ public partial class FilePanel : UserControl
     }
 
     // =====================================================================
-    // Хлібні крихти, шлях, диски, статус
+    // Статус і смуга шляху
     // =====================================================================
-
-    void UpdatePathBar()
-    {
-        var path = CurrentPath;
-        var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
-        DriveText.Text = root.TrimEnd('\\');
-        DriveIcon.Source = ShellIcons.GetDrive(root);
-
-        CrumbPanel.Children.Clear();
-        var segs = ExactPath.Segments(path);
-
-        for (int i = 0; i < segs.Count; i++)
-        {
-            if (i > 0)
-            {
-                var sep = UiKit.Glyph("", 9);
-                sep.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
-                sep.Margin = new Thickness(1, 1, 1, 0);
-                CrumbPanel.Children.Add(sep);
-            }
-            var target = segs[i].Path;
-            var b = new Button { Content = new TextBlock { Text = segs[i].Name }, Style = (Style)FindResource(StyleKeys.CrumbButton) };
-            if (i == segs.Count - 1) b.FontWeight = FontWeights.SemiBold;
-            b.Click += (_, _) =>
-            {
-                Navigate(target);
-                FocusList();
-            };
-            CrumbPanel.Children.Add(b);
-        }
-        CrumbScroll.UpdateLayout();
-        CrumbScroll.ScrollToRightEnd();
-        UpdateFree();
-    }
-
-    void UpdateFree()
-    {
-        if (Drives.Free(CurrentPath) is var (label, free, total))
-        {
-            FreeText.Text = $"{SizeFormat.FormatSize(free)} вільно";
-            FreeText.ToolTip = $"{label}  ·  вільно {SizeFormat.FormatSize(free)} з {SizeFormat.FormatSize(total)}";
-        }
-        else
-        {
-            FreeText.Text = "";
-            FreeText.ToolTip = null;
-        }
-    }
 
     void UpdateStatus()
     {
@@ -485,87 +440,9 @@ public partial class FilePanel : UserControl
         StatusRight.Text = view.FilterStatus();
     }
 
-    public void BeginEditPath()
-    {
-        PathBox.Text = CurrentPath;
-        PathBox.Visibility = Visibility.Visible;
-        CrumbScroll.Visibility = Visibility.Hidden;
-        PathBox.Focus();
-        PathBox.SelectAll();
-    }
+    public void BeginEditPath() => PathBar.BeginEditPath();
 
-    void EndEditPath()
-    {
-        PathBox.Visibility = Visibility.Collapsed;
-        CrumbScroll.Visibility = Visibility.Visible;
-    }
-
-    void PathBorder_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        BeginEditPath();
-        e.Handled = true;
-    }
-
-    void PathBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            var t = UserInput.Expand(PathBox.Text);
-            EndEditPath();
-            if (t.Length == 0) { FocusList(); return; }
-            string full;
-            try { full = Path.Combine(CurrentPath, t); }
-            catch { full = t; }
-            if (LocalPaths.FileExists(full)) Navigate(Path.GetDirectoryName(full)!, Path.GetFileName(full));
-            else Navigate(full);
-            FocusList();
-        }
-        else if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            EndEditPath();
-            FocusList();
-        }
-    }
-
-    void PathBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => EndEditPath();
-
-    void DriveButton_Click(object sender, RoutedEventArgs e) => ShowDriveMenu();
-
-    public void ShowDriveMenu()
-    {
-        var menu = new ContextMenu();
-        foreach (var d in Drives.List())
-        {
-            var root = d.Root;
-            var mi = new MenuItem
-            {
-                Header = $"_{root[0]}:   {UiKit.EscapeAccess(d.Label)}",
-                InputGestureText = d.Extra,
-                Icon = new Image { Source = ShellIcons.GetDrive(root), Width = 16, Height = 16 },
-            };
-            mi.Click += (_, _) =>
-            {
-                Navigate(root);
-                FocusList();
-            };
-            menu.Items.Add(mi);
-        }
-        menu.Items.Add(new Separator());
-        foreach (var (glyph, title, path) in Drives.Places())
-        {
-            menu.Items.Add(UiKit.MakeMenuItem(glyph, title, null, () =>
-            {
-                Navigate(path);
-                FocusList();
-            }));
-        }
-
-        menu.PlacementTarget = DriveButton;
-        menu.Placement = PlacementMode.Bottom;
-        menu.IsOpen = true;
-    }
+    public void ShowDriveMenu() => PathBar.ShowDriveMenu();
 
     // =====================================================================
     // Фільтр і швидкий пошук

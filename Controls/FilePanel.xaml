@@ -16,38 +16,8 @@
             <!-- Вкладки -->
             <local:TabStrip Grid.Row="0" x:Name="Strip" Margin="6,6,6,0"/>
 
-            <!-- Диск + хлібні крихти + вільне місце -->
-            <Grid Grid.Row="1" Margin="6,6,6,6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Button x:Name="DriveButton" Padding="8,4" Click="DriveButton_Click" Focusable="False"
-                        ToolTip="Вибір диска (Alt+F1 / Alt+F2)">
-                    <StackPanel Orientation="Horizontal">
-                        <Image x:Name="DriveIcon" Width="16" Height="16" Margin="0,0,6,0"/>
-                        <TextBlock x:Name="DriveText" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="7,1,0,0"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
-                    </StackPanel>
-                </Button>
-                <Border Grid.Column="1" x:Name="PathBorder" Margin="6,0" CornerRadius="6" Background="{DynamicResource InputBrush}"
-                        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Cursor="IBeam"
-                        MouseLeftButtonDown="PathBorder_MouseLeftButtonDown" ToolTip="Клацніть, щоб ввести шлях (Ctrl+L)">
-                    <Grid>
-                        <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                      Focusable="False" Margin="2,0">
-                            <StackPanel x:Name="CrumbPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
-                        </ScrollViewer>
-                        <TextBox x:Name="PathBox" Visibility="Collapsed" BorderThickness="0" Background="Transparent"
-                                 VerticalContentAlignment="Center" Padding="6,3"
-                                 KeyDown="PathBox_KeyDown" LostKeyboardFocus="PathBox_LostKeyboardFocus"/>
-                    </Grid>
-                </Border>
-                <TextBlock Grid.Column="2" x:Name="FreeText" VerticalAlignment="Center" FontSize="12" Margin="2,0,4,0"
-                           Foreground="{DynamicResource TextDimBrush}"/>
-            </Grid>
+            <!-- Диск, хлібні крихти, шлях, вільне місце -->
+            <local:PathBar Grid.Row="1" x:Name="PathBar" Margin="6,6,6,6"/>
 
             <!-- Фільтр (Ctrl+F) -->
             <local:FilterBar Grid.Row="2" x:Name="Filter" Visibility="Collapsed" Margin="6,0,6,6"/>
