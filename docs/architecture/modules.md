@@ -2,6 +2,10 @@
 
 > Назви типів — цільові; поточні джерела вказано в «Звідки».
 > Спільні правила для всіх модулів: `README.md`, розділ 4. Дозволені залежності: `dependency-rules.md`.
+>
+> **G3-1:** проєкт Core виділено: код лежить у `src/ByteCommander.Core` (net10.0, збірка `ByteCommander.Core`), тести — у
+> `tests/ByteCommander.Core.Tests`. Простори імен `ByteCommander.Core.*` не змінилися, тож шляхи `Core/…` у колонках «Є в коді»
+> нижче читаються як `src/ByteCommander.Core/…`. Порти платформи, composition root (DI) і PublicApi — наступні кроки G3.
 
 ## Спільна модель помилок
 

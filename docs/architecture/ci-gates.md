@@ -13,12 +13,12 @@
 | Розмір файлів, стан, catch (AR-10…AR-12) | тести за вихідним кодом | 5 стель AR-10 (було 6); 3 записи static mutable (було 5); 5 порожніх catch у 3 файлах (було 9), станом після G2b | ratchet | стелі знижуються з кожним кроком G2 |
 | Статичний аналіз | .NET analyzers `latest-recommended` → SARIF; `build/Compare-AnalyzerBaseline.ps1` | невідомо, запише перший прогін | report | правило з 0 порушень — одразу `error`; інші — коли дійдуть до 0 |
 | Форматування | `dotnet format --verify-no-changes` | невідомо | лише змінені файли | весь код після одного PR «лише форматування» |
-| Unit та integration | xUnit (наявний `CI / build-test`) | усі наявні тести зелені (452 на кроці G1) | blocking (як зараз) | + Core.Tests на Windows і Linux |
+| Unit та integration | xUnit (наявний `CI / build-test`) | усі наявні тести зелені (452 на кроці G1) | blocking (як зараз) | + Core.Tests на Windows і Linux (G3-1: `ByteCommander.Core.Tests`, 268 тестів; крок у `build-test` і job `core-linux`) |
 | Contract-тести провайдерів | `FileProviderContractTests<T>` | — | з G5 | кожен новий провайдер проходить той самий набір |
 | Сумісність API | PublicApiAnalyzers; ApiCompat для Plugin SDK | — | з G3 | ApiCompat з фази 6 |
 | Вразливості залежностей | `dotnet list package --vulnerable --include-transitive`, NuGetAudit (G0b), Dependabot | невідомо | High/Critical — падає | Moderate — report |
 | Секрети | gitleaks + GitHub secret scanning / push protection (налаштування — за дозволом) | повна історія в першому прогоні | неблокуюче до G0b | blocking |
-| Кросплатформна збірка | job `core-linux` (ubuntu-latest); компіляція WPF з `EnableWindowsTargeting=true` | Core ще немає | з G3 | macOS — лише з CLI |
+| Кросплатформна збірка | job `core-linux` (ubuntu-latest); компіляція WPF з `EnableWindowsTargeting=true` | G3-1: проєкт Core є, job `core-linux` збирає й тестує його | з G3 | macOS — лише з CLI |
 | Покриття | coverlet `XPlat Code Coverage` | невідомо | report | «покриття змінених файлів Core не падає» після 2 релізів |
 
 ## Ratchet

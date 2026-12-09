@@ -52,7 +52,8 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 - Core → `System.Windows*`, `Microsoft.Win32*`, P/Invoke, COM, `System.Diagnostics.Process` — заборонено.
 - `ByteCommander.Core.*` → будь-який простір імен `ByteCommander.*` поза `Core` (Services, Platform, Models, Compare, Dialogs…) —
   заборонено (AR-13, baseline порожній). Платформні можливості Core отримує через делегати й порти, які передає застосунок;
-  це умова перенесення Core в окремий проєкт (G3).
+  це умова перенесення Core в окремий проєкт (G3). Проєкт `src/ByteCommander.Core` виділено (G3-1): `ProjectReference`
+  застосунок → Core, зворотної залежності немає; ArchUnit завантажує `ByteCommander.Core.dll` у `Arch`, тож AR-01/02/03/13 діють проти нього.
 - Presentation (Shell, Panels, FeatureUI, Themes) → `System.IO.File`, `Directory`, `FileInfo`, `DirectoryInfo`,
   `DriveInfo`, `FileStream`, `FileSystemWatcher` — заборонено (baseline для наявного коду).
 
