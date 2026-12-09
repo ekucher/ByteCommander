@@ -778,7 +778,7 @@ public partial class MainWindow : Window
         else Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{it.FullPath}\"") { UseShellExecute = true });
     }
 
-    void ShowSearch() => new SearchWindow(this, active.CurrentPath).Show();
+    void ShowSearch() => new SearchWindow(this, active.CurrentPath, GoToFile).Show();
 
     // =====================================================================
     // Порівняння
