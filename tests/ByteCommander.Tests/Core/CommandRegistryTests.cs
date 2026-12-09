@@ -36,6 +36,32 @@ public sealed class CommandRegistryTests
     }
 
     [Fact]
+    public void Add_DuplicateKey_MessageMatchesLegacyFormat()
+    {
+        var r = new CommandRegistry<K>();
+        r.Add("file.copy", "Копіювати", "g", Noop, null, K.F5);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => r.Add("file.move", "Перемістити", "g", Noop, null, K.F5));
+
+        Assert.Equal("Комбінацію F5 призначено двічі: «Копіювати» і «Перемістити».", ex.Message);
+    }
+
+    [Fact]
+    public void Keys_AreIndependentFromSourceArray_AndNotCastableToArray()
+    {
+        var source = new[] { K.CtrlT, K.CtrlN };
+        var r = new CommandRegistry<K>();
+        var added = r.Add("panel.tab.new", "Нова вкладка", "g", Noop, null, source);
+
+        source[0] = K.F6;
+
+        Assert.Equal(new[] { K.CtrlT, K.CtrlN }, added.Keys);
+        Assert.False(added.Keys is K[]);
+        Assert.True(r.TryGetByKey(K.CtrlT, out _));
+        Assert.False(r.TryGetByKey(K.F6, out _));
+    }
+
+    [Fact]
     public void Add_SameKeyTwiceInOneCommand_Throws()
     {
         var r = new CommandRegistry<K>();

@@ -4,15 +4,34 @@ namespace ByteCommander.Core.Commands;
 /// Команда застосунку: єдине джерело правди для обробника клавіш, панелі F-клавіш, меню й палітри.
 /// Тип клавіші узагальнений, бо Core не знає про WPF; текст жесту й прив'язка до WPF-клавіш лишаються в UI.
 /// </summary>
-/// <param name="Id">Стабільний ідентифікатор, напр. <c>file.copy</c>, <c>panel.tab.new</c>.</param>
-/// <param name="PanelKeys">Клавіші, які обробляє сама панель (Space, Backspace…) — лише для підпису.</param>
-/// <param name="Keys">Комбінації головного вікна; для панелі F-клавіш береться Keys[0].</param>
-public sealed record Command<TKey>(
-    string Id, string Title, string Glyph, Action Run, string? PanelKeys, IReadOnlyList<TKey> Keys)
-    where TKey : struct;
+/// <remarks>Створюється лише реєстром (конструктор internal), щоб не оминути перевірки унікальності.</remarks>
+public sealed record Command<TKey> where TKey : notnull
+{
+    internal Command(string id, string title, string glyph, Action run, string? panelKeys, IReadOnlyList<TKey> keys)
+    {
+        Id = id;
+        Title = title;
+        Glyph = glyph;
+        Run = run;
+        PanelKeys = panelKeys;
+        Keys = keys;
+    }
+
+    /// <summary>Стабільний ідентифікатор, напр. <c>file.copy</c>, <c>panel.tab.new</c>.</summary>
+    public string Id { get; }
+    public string Title { get; }
+    public string Glyph { get; }
+    public Action Run { get; }
+
+    /// <summary>Клавіші, які обробляє сама панель (Space, Backspace…) — лише для підпису.</summary>
+    public string? PanelKeys { get; }
+
+    /// <summary>Комбінації головного вікна; для панелі F-клавіш береться Keys[0]. Незмінний знімок.</summary>
+    public IReadOnlyList<TKey> Keys { get; }
+}
 
 /// <summary>Реєстр команд зі збереженим порядком реєстрації та унікальністю Id і клавіш.</summary>
-public sealed class CommandRegistry<TKey> where TKey : struct
+public sealed class CommandRegistry<TKey> where TKey : notnull
 {
     readonly List<Command<TKey>> commands = new();
     readonly Dictionary<string, Command<TKey>> byId = new(StringComparer.Ordinal);
@@ -37,7 +56,7 @@ public sealed class CommandRegistry<TKey> where TKey : struct
                 throw new InvalidOperationException($"Комбінацію {k} вказано двічі в команді «{title}».");
         }
 
-        var command = new Command<TKey>(id, title, glyph, run, panelKeys, keys.ToArray());
+        var command = new Command<TKey>(id, title, glyph, run, panelKeys, Array.AsReadOnly(keys.ToArray()));
         commands.Add(command);
         byId.Add(id, command);
         foreach (var k in keys) byKey.Add(k, command);
