@@ -1,6 +1,3 @@
-using System.Collections.Specialized;
-using System.Diagnostics;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -22,7 +19,7 @@ public partial class MainWindow : Window
     readonly PanelOptions panelOptions = new();
     readonly DispatcherTimer toastTimer;
     FilePanel active;
-    int historyIndex;
+    readonly CommandHistory history;
 
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
@@ -33,7 +30,7 @@ public partial class MainWindow : Window
         this.settings = settings;
         panelOptions.ShowHidden = settings.ShowHidden;
         active = LeftPanel;
-        historyIndex = settings.CommandHistory.Count;
+        history = new CommandHistory(settings.CommandHistory);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -52,7 +49,8 @@ public partial class MainWindow : Window
         };
 
         BuildCommands();
-        BuildFKeyBar();
+        foreach (var (id, label) in AppCommandTable.FKeyBar)
+            FKeyBar.Children.Add(UiKit.MakeFKeyButton(commands.Get(id), label));
         UpdateHiddenButton();
         RestoreWindowBounds();
     }
@@ -106,8 +104,7 @@ public partial class MainWindow : Window
         settings.Maximized = WindowState == WindowState.Maximized;
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         settings.Window = new WindowBounds { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height };
-        if (settings.CommandHistory.Count > 100)
-            settings.CommandHistory = settings.CommandHistory.Skip(settings.CommandHistory.Count - 100).ToList();
+        settings.CommandHistory = CommandHistory.Trim(settings.CommandHistory, 100);
         settings.Save();
     }
 
@@ -210,29 +207,6 @@ public partial class MainWindow : Window
         commands = AppCommandTable.Build(actions);
     }
 
-    void BuildFKeyBar()
-    {
-        (Command<Hotkey> cmd, string label)[] bar =
-        {
-            (commands.Get("app.palette"), "Команди"), (commands.Get("file.rename"), "Перейм."), (commands.Get("file.view"), "Перегляд"), (commands.Get("file.edit"), "Редагув."),
-            (commands.Get("file.copy"), "Копіювати"), (commands.Get("file.move"), "Перемістити"), (commands.Get("file.mkdir"), "Каталог"), (commands.Get("file.delete"), "Видалити"),
-            (commands.Get("search.files"), "Пошук"), (commands.Get("bookmarks.show"), "Закладки"),
-        };
-        foreach (var (cmd, label) in bar)
-        {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var keyText = new TextBlock { Text = cmd.Keys[0].ToString(), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 6, 0) };
-            keyText.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.AccentBrush);
-            sp.Children.Add(keyText);
-            var labelText = new TextBlock { Text = label };
-            labelText.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
-            sp.Children.Add(labelText);
-            var b = new Button { Content = sp, Style = (Style)FindResource(StyleKeys.FKeyButton), ToolTip = cmd.Title };
-            b.Click += (_, _) => cmd.Run();
-            FKeyBar.Children.Add(b);
-        }
-    }
-
     MenuItem MenuItemFor(string id, bool enabled = true)
     {
         var c = commands.Get(id);
@@ -243,8 +217,7 @@ public partial class MainWindow : Window
     void ShowBackgroundMenu(FilePanel panel)
     {
         SetActive(panel);
-        bool canPaste;
-        try { canPaste = Clipboard.ContainsFileDropList(); } catch { canPaste = false; }
+        bool canPaste = FileClipboard.CanPaste();
         var m = new ContextMenu();
         m.Items.Add(MenuItemFor("file.mkdir"));
         m.Items.Add(MenuItemFor("file.new"));
@@ -297,15 +270,12 @@ public partial class MainWindow : Window
     void PutNameToCommandLine()
     {
         if (active.CurrentItem is not { IsParent: false } it) return;
-        var name = it.Name.Contains(' ') ? $"\"{it.Name}\"" : it.Name;
-        if (CommandLine.Text.Length > 0 && !CommandLine.Text.EndsWith(' ')) CommandLine.Text += " ";
-        CommandLine.Text += name + " ";
+        CommandLine.Text = CommandLineParser.AppendName(CommandLine.Text, it.Name);
         FocusCommandLine();
     }
 
     void CommandLine_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var hist = settings.CommandHistory;
         switch (e.Key)
         {
             case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
@@ -323,16 +293,14 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 active.FocusList();
                 break;
-            case Key.Up when hist.Count > 0:
+            case Key.Up when history.Count > 0:
                 e.Handled = true;
-                historyIndex = Math.Max(0, historyIndex - 1);
-                CommandLine.Text = hist[historyIndex];
+                CommandLine.Text = history.Older();
                 CommandLine.CaretIndex = CommandLine.Text.Length;
                 break;
-            case Key.Down when hist.Count > 0:
+            case Key.Down when history.Count > 0:
                 e.Handled = true;
-                historyIndex = Math.Min(hist.Count, historyIndex + 1);
-                CommandLine.Text = historyIndex < hist.Count ? hist[historyIndex] : "";
+                CommandLine.Text = history.Newer();
                 CommandLine.CaretIndex = CommandLine.Text.Length;
                 break;
         }
@@ -342,47 +310,40 @@ public partial class MainWindow : Window
     {
         cmd = cmd.Trim();
         if (cmd.Length == 0) return;
-        var hist = settings.CommandHistory;
-        hist.Remove(cmd);
-        hist.Add(cmd);
-        historyIndex = hist.Count;
+        history.Add(cmd);
         var dir = active.CurrentPath;
 
-        if (Regex.IsMatch(cmd, @"^[a-zA-Z]:$"))
+        switch (CommandLineParser.Parse(cmd))
         {
-            active.Navigate(cmd + "\\");
-            return;
-        }
-        var cd = Regex.Match(cmd, @"^cd(?:\s+/d)?(?:\s+|(?=[\\./]))(.+)$", RegexOptions.IgnoreCase);
-        if (cd.Success)
-        {
-            var arg = Environment.ExpandEnvironmentVariables(cd.Groups[1].Value.Trim().Trim('"'));
-            active.Navigate(Path.Combine(dir, arg));
-            return;
+            case CommandLineIntent.Drive d:
+                active.Navigate(d.Root);
+                return;
+            case CommandLineIntent.ChangeDir cd:
+                active.Navigate(Path.Combine(dir, UserInput.Expand(cd.RawArg)));
+                return;
         }
 
+        var target = UserInput.ResolveCommandTarget(dir, cmd);
         try
         {
-            var candidate = Path.Combine(dir, cmd.Trim('"'));
-            if (Directory.Exists(candidate))
+            switch (target.Kind)
             {
-                active.Navigate(candidate);
-                return;
-            }
-            if (File.Exists(candidate))
-            {
-                ShellLauncher.ShellOpen(candidate, dir);
-                return;
+                case CommandTargetKind.Navigate:
+                    active.Navigate(target.Path);
+                    return;
+                case CommandTargetKind.Open:
+                    ShellLauncher.ShellOpen(target.Path, dir);
+                    return;
             }
         }
         catch
         {
-            // не шлях — виконуємо як команду
+            // не вдалося перейти чи відкрити — виконуємо як команду (як і раніше)
         }
 
         try
         {
-            Process.Start(new ProcessStartInfo("cmd.exe", "/k " + cmd) { WorkingDirectory = dir, UseShellExecute = true });
+            ShellProcesses.RunInCmd(cmd, dir);
         }
         catch (Exception ex)
         {
@@ -479,7 +440,7 @@ public partial class MainWindow : Window
     string? ResolveInputPath(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var text = Environment.ExpandEnvironmentVariables(input.Trim().Trim('"'));
+        var text = UserInput.Expand(input);
         try
         {
             var full = Path.Combine(active.CurrentPath, text);
@@ -533,36 +494,7 @@ public partial class MainWindow : Window
         return outcome.Completed;
     }
 
-    ConflictChoice AskConflict(string src, string dst) => Dispatcher.Invoke(() =>
-    {
-        static string Info(string p)
-        {
-            try
-            {
-                var fi = new FileInfo(p);
-                return fi.Exists ? $"{SizeFormat.FormatSize(fi.Length)},  {fi.LastWriteTime:dd.MM.yyyy HH:mm:ss}" : "";
-            }
-            catch
-            {
-                return "";
-            }
-        }
-        var srcInfo = Info(src);
-        var msg = $"Файл уже існує:\n{dst}\n\n" +
-                  (srcInfo.Length > 0 ? $"Новий:        {srcInfo}\n" : "") +
-                  $"Існуючий:   {Info(dst)}";
-        int r = Prompts.Ask(this, "Конфлікт імен", msg,
-            new[] { "Замінити", "Замінити всі", "Пропустити", "Пропустити всі", "Перейменувати", "Скасувати" }, 0, 5);
-        return r switch
-        {
-            0 => ConflictChoice.Overwrite,
-            1 => ConflictChoice.OverwriteAll,
-            2 => ConflictChoice.Skip,
-            3 => ConflictChoice.SkipAll,
-            4 => ConflictChoice.Rename,
-            _ => ConflictChoice.Cancel,
-        };
-    });
+    ConflictChoice AskConflict(string src, string dst) => Dispatcher.Invoke(() => ConflictPrompt.Ask(this, src, dst));
 
     void Pack()
     {
@@ -619,14 +551,9 @@ public partial class MainWindow : Window
     {
         var targets = active.GetTargets();
         if (targets.Count == 0) return;
-        var sc = new StringCollection();
-        sc.AddRange(targets.Select(t => t.FullPath).ToArray());
-        var data = new DataObject();
-        data.SetFileDropList(sc);
-        data.SetData("Preferred DropEffect", new MemoryStream(BitConverter.GetBytes(cut ? 2 : 5)));
         try
         {
-            Clipboard.SetDataObject(data, true);
+            FileClipboard.SetFiles(targets.Select(t => t.FullPath).ToList(), cut);
             ShowToast($"{(cut ? "Вирізано" : "Скопійовано")} у буфер: {SizeFormat.Describe(targets.Select(t => t.Name).ToList())}");
         }
         catch (Exception ex)
@@ -637,24 +564,7 @@ public partial class MainWindow : Window
 
     void ClipboardPaste()
     {
-        string[] files;
-        bool move = false;
-        try
-        {
-            if (!Clipboard.ContainsFileDropList()) return;
-            files = Clipboard.GetFileDropList().Cast<string>().ToArray();
-            if (Clipboard.GetData("Preferred DropEffect") is MemoryStream ms && ms.Length >= 4)
-            {
-                var b = new byte[4];
-                ms.Read(b, 0, 4);
-                move = (BitConverter.ToInt32(b, 0) & 2) != 0;
-            }
-        }
-        catch
-        {
-            return;
-        }
-        if (files.Length == 0) return;
+        if (FileClipboard.TryGetFiles() is not var (files, move) || files.Length == 0) return;
         _ = PasteAsync(files, move);
     }
 
@@ -664,7 +574,7 @@ public partial class MainWindow : Window
         // «Вирізати» знімаємо з буфера лише після повного успіху — інакше користувач може повторити вставку.
         if (move && completed)
         {
-            try { Clipboard.Clear(); } catch { }
+            FileClipboard.TryClear();
         }
     }
 
@@ -672,12 +582,8 @@ public partial class MainWindow : Window
     {
         var targets = active.GetTargets();
         var text = targets.Count == 0 ? active.CurrentPath : string.Join(Environment.NewLine, targets.Select(t => t.FullPath));
-        try
-        {
-            Clipboard.SetText(text);
+        if (FileClipboard.TrySetText(text))
             ShowToast(targets.Count > 1 ? $"Скопійовано {targets.Count} шляхів" : "Шлях скопійовано: " + text);
-        }
-        catch { }
     }
 
     // =====================================================================
@@ -721,29 +627,20 @@ public partial class MainWindow : Window
 
     void OpenTerminal()
     {
-        var dir = active.CurrentPath;
         try
         {
-            Process.Start(new ProcessStartInfo("wt.exe", $"-d \"{(dir.EndsWith('\\') ? dir + "." : dir)}\"") { UseShellExecute = true });
+            ShellProcesses.OpenTerminal(active.CurrentPath);
         }
-        catch
+        catch (Exception ex)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir, UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                Prompts.Error(this, ex.Message);
-            }
+            Prompts.Error(this, ex.Message);
         }
     }
 
     void OpenExplorer()
     {
         var it = active.CurrentItem;
-        if (it == null || it.IsParent) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{active.CurrentPath}\"") { UseShellExecute = true });
-        else Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{it.FullPath}\"") { UseShellExecute = true });
+        ShellProcesses.OpenExplorer(active.CurrentPath, it == null || it.IsParent ? null : it.FullPath);
     }
 
     void ShowSearch() => new SearchWindow(this, active.CurrentPath, GoToFile).Show();
@@ -872,22 +769,6 @@ public partial class MainWindow : Window
     }
 
     // ---------- Кнопки панелі інструментів ----------
-    void Back_Click(object s, RoutedEventArgs e) => active.GoBack();
-    void Forward_Click(object s, RoutedEventArgs e) => active.GoForward();
-    void Up_Click(object s, RoutedEventArgs e) => active.GoUp();
-    void Refresh_Click(object s, RoutedEventArgs e) => active.Refresh();
-    void MkDir_Click(object s, RoutedEventArgs e) => MakeDir();
-    void Copy_Click(object s, RoutedEventArgs e) => CopyMove(false);
-    void Move_Click(object s, RoutedEventArgs e) => CopyMove(true);
-    void Rename_Click(object s, RoutedEventArgs e) => Rename();
-    void Delete_Click(object s, RoutedEventArgs e) => Delete(false);
-    void Search_Click(object s, RoutedEventArgs e) => ShowSearch();
-    void Bookmarks_Click(object s, RoutedEventArgs e) => ShowBookmarks();
-    void Pack_Click(object s, RoutedEventArgs e) => Pack();
-    void Swap_Click(object s, RoutedEventArgs e) => SwapPanels();
-    void Hidden_Click(object s, RoutedEventArgs e) => ToggleHidden();
-    void Terminal_Click(object s, RoutedEventArgs e) => OpenTerminal();
-    void Palette_Click(object s, RoutedEventArgs e) => ShowPalette();
-    void Compare_Click(object s, RoutedEventArgs e) => CompareFiles();
+    void Toolbar_Click(object s, RoutedEventArgs e) => commands.Get((string)((FrameworkElement)s).Tag).Run();
     void Theme_Click(object s, RoutedEventArgs e) => CycleTheme();
 }

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using ByteCommander.Core.Commands;
 
 namespace ByteCommander.Themes;
 
@@ -49,5 +50,20 @@ public static class UiKit
         };
         mi.Click += (_, _) => action();
         return mi;
+    }
+
+    /// <summary>Кнопка нижньої F-панелі: «клавіша  підпис»; клік виконує команду, підказка — її заголовок.</summary>
+    public static Button MakeFKeyButton(Command<Hotkey> cmd, string label)
+    {
+        var sp = new StackPanel { Orientation = Orientation.Horizontal };
+        var keyText = new TextBlock { Text = cmd.Keys[0].ToString(), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 6, 0) };
+        keyText.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.AccentBrush);
+        sp.Children.Add(keyText);
+        var labelText = new TextBlock { Text = label };
+        labelText.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
+        sp.Children.Add(labelText);
+        var b = new Button { Content = sp, Style = Resource<Style>(StyleKeys.FKeyButton), ToolTip = cmd.Title };
+        b.Click += (_, _) => cmd.Run();
+        return b;
     }
 }

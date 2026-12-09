@@ -70,6 +70,14 @@ public static class CommandGesture
 /// </summary>
 public static class AppCommandTable
 {
+    /// <summary>Кнопки нижньої F-панелі: (Id команди, підпис) у порядку показу. Клавіша береться з <c>Keys[0]</c> команди.</summary>
+    public static readonly IReadOnlyList<(string Id, string Label)> FKeyBar = Array.AsReadOnly(new[]
+    {
+        ("app.palette", "Команди"), ("file.rename", "Перейм."), ("file.view", "Перегляд"), ("file.edit", "Редагув."),
+        ("file.copy", "Копіювати"), ("file.move", "Перемістити"), ("file.mkdir", "Каталог"), ("file.delete", "Видалити"),
+        ("search.files", "Пошук"), ("bookmarks.show", "Закладки"),
+    });
+
     public static string ThemeId(AppTheme theme) => "view.theme." + theme.ToString().ToLowerInvariant();
 
     const ModifierKeys Ctrl = ModifierKeys.Control, Alt = ModifierKeys.Alt, Shift = ModifierKeys.Shift,
