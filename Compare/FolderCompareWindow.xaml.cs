@@ -263,7 +263,7 @@ public partial class FolderCompareWindow : Window
             return;
 
         var groups = picked.GroupBy(p => Path.GetDirectoryName(p.RelativePath) ?? "");
-        var outcome = await OperationRunner.RunAsync(this, "Копіювання", (_, _) => ConflictChoice.Overwrite, (op, ct) =>
+        var outcome = await new OperationRunner(new ProgressPresenter(this)).RunAsync("Копіювання", (_, _) => ConflictChoice.Overwrite, (op, ct) =>
         {
             foreach (var g in groups)
             {

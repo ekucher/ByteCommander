@@ -556,7 +556,7 @@ public partial class MainWindow : Window
     /// <returns>true — операцію завершено повністю: без скасування, без фатальної помилки й без помилок по файлах.</returns>
     async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work)
     {
-        var outcome = await OperationRunner.RunAsync(this, title, AskConflict, work);
+        var outcome = await new OperationRunner(new ProgressPresenter(this)).RunAsync(title, AskConflict, work);
         if (outcome.Canceled) ShowToast("Операцію скасовано");
         else if (outcome.Completed) ShowToast($"{title}: готово  ·  {outcome.Summary}");
         LeftPanel.Refresh();
