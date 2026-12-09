@@ -531,36 +531,7 @@ public partial class MainWindow : Window
         return outcome.Completed;
     }
 
-    ConflictChoice AskConflict(string src, string dst) => Dispatcher.Invoke(() =>
-    {
-        static string Info(string p)
-        {
-            try
-            {
-                var fi = new FileInfo(p);
-                return fi.Exists ? $"{SizeFormat.FormatSize(fi.Length)},  {fi.LastWriteTime:dd.MM.yyyy HH:mm:ss}" : "";
-            }
-            catch
-            {
-                return "";
-            }
-        }
-        var srcInfo = Info(src);
-        var msg = $"Файл уже існує:\n{dst}\n\n" +
-                  (srcInfo.Length > 0 ? $"Новий:        {srcInfo}\n" : "") +
-                  $"Існуючий:   {Info(dst)}";
-        int r = Prompts.Ask(this, "Конфлікт імен", msg,
-            new[] { "Замінити", "Замінити всі", "Пропустити", "Пропустити всі", "Перейменувати", "Скасувати" }, 0, 5);
-        return r switch
-        {
-            0 => ConflictChoice.Overwrite,
-            1 => ConflictChoice.OverwriteAll,
-            2 => ConflictChoice.Skip,
-            3 => ConflictChoice.SkipAll,
-            4 => ConflictChoice.Rename,
-            _ => ConflictChoice.Cancel,
-        };
-    });
+    ConflictChoice AskConflict(string src, string dst) => Dispatcher.Invoke(() => ConflictPrompt.Ask(this, src, dst));
 
     void Pack()
     {
