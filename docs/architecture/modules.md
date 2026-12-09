@@ -38,8 +38,8 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Найменші спільні типи без I/O: форматування розміру, плюралізація, маски імен, `ItemError`, `OperationResult`, порти платформи (`INaturalStringComparer`, `IClock`). |
 | Межі | Не містить I/O, WPF, бізнес-правил конкретних модулів. Новий тип сюди — лише якщо ним користуються ≥ 2 модулі. |
-| Звідки | `Util.FormatSize/Plural/Count/Describe/MatchAny`, частина `Util.PathEquals` |
-| Публічний API | `SizeFormat`, `Plural`, `NameMask`, порти, типи помилок |
+| Звідки | `Util.FormatSize/Plural/Count/Describe` → `SizeFormat`; `Util.SplitMasks/MatchAny` → `NameMask` (CONFIRMED: `Core/Common/SizeFormat.cs`, `Core/Common/NameMask.cs`). Логіка шляхів (`PathEquals` тощо) у Common **не** входить: вона Windows-специфічна й живе в `Platform.Windows.ExactPath` (див. Platform.Windows) |
+| Публічний API | `SizeFormat { FormatSize, Plural, Count, Describe }`, `NameMask { SplitMasks, MatchAny }`, порти, типи помилок (порти й типи помилок — PROPOSED, у коді ще немає) |
 | Залежності | лише BCL |
 | Помилки | без винятків, крім `ArgumentException` |
 | Асинхронність | синхронний, чистий |
@@ -67,7 +67,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Поле | Контракт |
 |---|---|
 | Відповідальність | `LocalFileProvider` над `System.IO` (NTFS/ReFS/SMB-UNC на Windows; ext4/APFS — для Core-тестів на Linux). |
-| Звідки | `FilePanel.LoadItems`, частини `FileOperation`, `Util.WriteViaTemp/OpenShared/ScanFiles`, `NativeMethods.HardLinkCount` (через порт `IFileIdentity`) |
+| Звідки | `FilePanel.LoadItems`, частини `FileOperation`, `Util.WriteViaTemp/OpenShared/ScanFiles`, `NativeMethods.HardLinkCount` (через порт `IFileIdentity`). **Проміжний стан (CONFIRMED, G1/P4):** файлові функції з `Util` (`DeepScan`, `ScanFiles`, `DirectorySize`, `OpenShared`, `OpenSharedHandle`, `FilesEqual`, `FirstDifference`; `WriteViaTemp`, `ClearReadOnly`, `WithoutReadOnly`, `TryDelete`) поки живуть у `Services/SharedFile.cs` та `Services/AtomicWrite.cs` (простір імен `ByteCommander.Services`); цільове місце — `Vfs.Local` у кроці G5 |
 | Залежності | Common, Vfs; платформа — через порти `IFileIdentity`, `IRecycleBin` |
 | Можливості | Read, Write, Delete, Rename, AtomicRename, Seek, Resume, Symlinks, Watch; Recycle — якщо зареєстровано `IRecycleBin`; CaseSensitive — за ФС кореня |
 | Безпека | Атомарний запис через temp + rename (`IWriteSession`), збереження hardlink/атрибутів як у `WriteViaTemp`; `FileShare` як зараз. |
@@ -168,7 +168,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 | Поле | Контракт |
 |---|---|
-| Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Реалізує порти Core. |
+| Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Також рядкові Windows-специфічні операції зі шляхами, що залежать від платформи, навіть без P/Invoke і COM (префікси `\\?\` і `\\?\UNC\`, обрізання крапки/пробіла, `Path.GetFullPath`): `ExactPath { NeedsExact, Exact, Plain, NormalizeDir, PathEquals, IsSubPathOf, SameVolume, AsDirTarget }` (CONFIRMED: `Platform/Windows/ExactPath.cs`). Рішення власника, AGENTS.md §5.5: така логіка не потрапляє в Core. Реалізує порти Core. |
 | Залежності | Common, Vfs (порти) |
 | Безпека | аргументи процесів лише через `ArgumentList`; COM-ресурси звільняються у `finally` (як зараз) |
 | Тести | адаптерні тести на Windows |

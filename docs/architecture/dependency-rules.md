@@ -39,6 +39,7 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 | FeatureUI | `ByteCommander.Viewer`, `ByteCommander.Compare` (вікна), `ByteCommander.Dialogs`, `ByteCommander.Search` |
 | Panels | `ByteCommander.Controls` |
 | Shell | `ByteCommander` (`MainWindow`, `Commands`, `App`) |
+| (перехідний) | `ByteCommander.Services` — не модуль матриці; тимчасовий простір імен, що розформовується. CONFIRMED: містить `SharedFile` і `AtomicWrite` (файлові функції з `Util`; цільове місце — `Vfs.Local`, крок G5), а також наявні `NativeMethods`, `OperationRunner`, `ThemeManager`, `ShellIcons` та ін. (розподіл за модулями — G3/G5, INFERRED із `modules.md`). Правило `Services_do_not_depend_on_windows` у `DependencyRules.cs` діє. Рядка в матриці немає: PROPOSED — не додавати, доки код не розподілено |
 
 ## Загальні заборони
 
