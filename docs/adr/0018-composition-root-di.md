@@ -4,7 +4,7 @@
 - Дата: 2026-11-21
 
 ## Контекст
-Сервіси статичні (`OperationRunner`, `ThemeManager`, `ShellIcons`, `Util`), `App.xaml.cs` створює `new MainWindow(settings)`,
+Сервіси статичні (`ThemeManager`, `ShellIcons`, `Util`; `OperationRunner` вже екземплярний і отримує `IOperationPresenter` через конструктор), `App.xaml.cs` створює `new MainWindow(settings)`,
 `FilePanel.ShowHidden` — глобальне статичне поле. Підмінити залежність у тесті неможливо.
 
 ## Розглянуті альтернативи
