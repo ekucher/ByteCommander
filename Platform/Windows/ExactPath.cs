@@ -33,6 +33,13 @@ public static class ExactPath
         : path.StartsWith(DevicePrefix) ? path[DevicePrefix.Length..]
         : path;
 
+    /// <summary>Каталог, у якому лежить <paramref name="path"/>, у вигляді, придатному для побудови нового імені.</summary>
+    public static string ParentForNewName(string path)
+    {
+        var parent = Path.GetDirectoryName(path)!;
+        return NeedsExact(parent) ? parent : Plain(parent);
+    }
+
     public static string NormalizeDir(string path)
     {
         if (path.StartsWith(DevicePrefix))

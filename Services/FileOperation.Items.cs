@@ -2,17 +2,25 @@ using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
 
-/// <summary>Операції над одним елементом: перейменування, створення каталогу чи файлу, кошик. Помилки — винятки.</summary>
+/// <summary>
+/// Операції над одним елементом: перейменування, створення каталогу чи файлу, кошик.
+/// Rename і Create* при помилці кидають винятки; Recycle повертає код Windows (0 — успіх,
+/// <see cref="RecycleCanceled"/>, <see cref="NativeMethods.RecycleUnsupportedName"/>).
+/// </summary>
 public sealed partial class FileOperation
 {
     /// <summary>Код <see cref="Recycle"/>: користувач скасував операцію в системному діалозі (не помилка).</summary>
     public const int RecycleCanceled = 0x4C7;
 
-    /// <summary>Перейменовує файл чи каталог; повертає новий повний шлях. Зміну лише регістру каталогу виконує через тимчасове ім’я.</summary>
+    /// <summary>
+    /// Перейменовує файл чи каталог; повертає новий повний шлях. Зміну лише регістру каталогу виконує через тимчасове ім’я.
+    /// Ранній вихід, коли <paramref name="newName"/> збігається з поточним ім’ям (Ordinal), лишається обов’язком викликача:
+    /// для такого каталогу сервіс зробить два зайві переміщення через тимчасове ім’я.
+    /// </summary>
     public static string Rename(string path, string newName)
     {
         var name = Path.GetFileName(path.TrimEnd('\\', '/'));
-        var dst = Path.Combine(ParentForNewName(path), newName);
+        var dst = Path.Combine(ExactPath.ParentForNewName(path), newName);
         if (Directory.Exists(path))
         {
             if (string.Equals(name, newName, StringComparison.OrdinalIgnoreCase))
@@ -49,11 +57,4 @@ public sealed partial class FileOperation
     /// <see cref="NativeMethods.RecycleUnsupportedName"/> — кошик не приймає ім’я, інше — код помилки Windows.
     /// </summary>
     public static int Recycle(IReadOnlyList<string> paths) => NativeMethods.Recycle(paths);
-
-    /// <summary>Каталог, у якому лежить <paramref name="path"/>, у вигляді, придатному для побудови нового імені.</summary>
-    static string ParentForNewName(string path)
-    {
-        var parent = Path.GetDirectoryName(path)!;
-        return ExactPath.NeedsExact(parent) ? parent : ExactPath.Plain(parent);
-    }
 }

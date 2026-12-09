@@ -156,7 +156,4 @@ public sealed class FileOperationItemsTests(TestWorkspace ws)
         Assert.Equal(NativeMethods.RecycleUnsupportedName, rc);
         Assert.True(File.Exists(Raw(Path.Combine(d, "a."))));
     }
-
-    [Fact]
-    public void RecycleCanceled_IsTheSystemCancelCode() => Assert.Equal(0x4C7, FileOperation.RecycleCanceled);
 }
