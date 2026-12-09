@@ -142,6 +142,21 @@ public sealed class AppCommandTableTests
         Assert.NotEmpty(tags);
         Assert.All(tags, t => Assert.Contains(r.All, c => c.Id == t));
     }
+
+    [Fact]
+    public void ToolbarButtons_WithToolbarClick_AllHaveTag()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "FileManager.csproj"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+
+        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(dir.FullName, "MainWindow.xaml"));
+        var clickable = xaml.Descendants().Where(e => e.Attribute("Click")?.Value == "Toolbar_Click").ToArray();
+
+        Assert.NotEmpty(clickable);
+        Assert.All(clickable, e => Assert.False(string.IsNullOrEmpty(e.Attribute("Tag")?.Value)));
+    }
+
     [Fact]
     public void Build_MissingAction_Throws()
     {
