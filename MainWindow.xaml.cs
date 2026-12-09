@@ -415,9 +415,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(name)) { active.FocusList(); return; }
         try
         {
-            var full = Path.Combine(active.CurrentPath, name);
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            if (!File.Exists(full)) File.WriteAllBytes(full, Array.Empty<byte>());
+            var full = FileOperation.CreateEmptyFile(active.CurrentPath, name);
             active.Refresh();
             active.SelectByName(Path.GetFileName(full));
             new ViewerWindow(full, ViewerMode.Edit) { Owner = this }.Show();
@@ -435,7 +433,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(name)) { active.FocusList(); return; }
         try
         {
-            Directory.CreateDirectory(Path.Combine(active.CurrentPath, name));
+            FileOperation.CreateDirectory(active.CurrentPath, name);
             active.Refresh();
             active.SelectByName(name.Split('\\', '/')[0]);
         }
@@ -452,18 +450,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(newName) || newName == it.Name) { active.FocusList(); return; }
         try
         {
-            var dst = Path.Combine(ExactNames.Parent(it.FullPath), newName);
-            if (it.IsDirectory)
-            {
-                if (string.Equals(it.Name, newName, StringComparison.OrdinalIgnoreCase))
-                {
-                    var tmp = it.FullPath + ".~" + Guid.NewGuid().ToString("N")[..6];
-                    Directory.Move(it.FullPath, tmp);
-                    Directory.Move(tmp, dst);
-                }
-                else Directory.Move(it.FullPath, dst);
-            }
-            else File.Move(it.FullPath, dst);
+            var dst = FileOperation.Rename(it.FullPath, newName);
             active.Refresh();
             active.SelectByName(Path.GetFileName(dst));
         }
@@ -524,7 +511,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            int rc = await Task.Run(() => NativeMethods.Recycle(paths));
+            int rc = await Task.Run(() => FileOperation.Recycle(paths));
             if (rc != 0 && rc != 0x4C7 /* скасовано */) ExactNames.RecycleError(this, rc);
             LeftPanel.Refresh();
             RightPanel.Refresh();
