@@ -20,7 +20,7 @@ public static class Dialogs
             UseLayoutRounding = true,
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
-        Util.ApplyWindowTheme(w);
+        UiKit.ApplyWindowTheme(w);
         if (owner != null && owner.IsVisible)
         {
             w.Owner = owner;
@@ -45,7 +45,7 @@ public static class Dialogs
             var b = new Button { Content = labels[i], MinWidth = 100, Margin = new Thickness(8, 0, 0, 0), IsDefault = i == def };
             if (i == def)
             {
-                b.Style = Util.Resource<Style>(StyleKeys.AccentButton);
+                b.Style = UiKit.Resource<Style>(StyleKeys.AccentButton);
                 defaultButton = b;
             }
             b.Click += (_, _) => { onClick(idx); w.Close(); };

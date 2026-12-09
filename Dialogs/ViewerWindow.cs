@@ -70,12 +70,12 @@ public sealed class ViewerWindow : Window
         Width = 1040;
         Height = 740;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Util.ApplyWindowTheme(this);
+        UiKit.ApplyWindowTheme(this);
         UseLayoutRounding = true;
 
         text = new TextBox
         {
-            FontFamily = Util.Resource<FontFamily>(StyleKeys.MonoFont),
+            FontFamily = UiKit.Resource<FontFamily>(StyleKeys.MonoFont),
             FontSize = 13,
             AcceptsReturn = true,
             AcceptsTab = true,
@@ -197,7 +197,7 @@ public sealed class ViewerWindow : Window
     static Button ToolButton(string glyph, string label)
     {
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
-        sp.Children.Add(Util.Glyph(glyph, 13));
+        sp.Children.Add(UiKit.Glyph(glyph, 13));
         sp.Children.Add(new TextBlock { Text = label, Margin = new Thickness(7, 0, 0, 0) });
         return new Button { Content = sp, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 6, 0), Focusable = false };
     }
@@ -216,7 +216,7 @@ public sealed class ViewerWindow : Window
             var fi = new FileInfo(path);
             if (edit && fi.Length > MaxTextBoxBytes)
             {
-                Dialogs.Error(this, $"Файл завеликий для вбудованого редактора (понад {Util.FormatSize(MaxTextBoxBytes)}). Відкрийте його на перегляд (F3).");
+                Dialogs.Error(this, $"Файл завеликий для вбудованого редактора (понад {SizeFormat.FormatSize(MaxTextBoxBytes)}). Відкрийте його на перегляд (F3).");
                 Close();
                 return;
             }
@@ -256,7 +256,7 @@ public sealed class ViewerWindow : Window
         lossy = edit && !TextEncodings.IsLossless(bytes, enc);
         text.CaretIndex = 0;
         text.ScrollToHome();
-        info.Text = $"{Util.FormatSize(fi.Length)}  ·  {TextEncodings.NameOf(enc)}  ·  {Rows(TextEncodings.CountLines(text.Text))}"
+        info.Text = $"{SizeFormat.FormatSize(fi.Length)}  ·  {TextEncodings.NameOf(enc)}  ·  {Rows(TextEncodings.CountLines(text.Text))}"
                     + (edit ? "" : FollowHint)
                     + (lossy ? "  ·  ⚠ не всі байти прочитано — перевірте кодування" : "");
         text.Focus();
@@ -288,12 +288,12 @@ public sealed class ViewerWindow : Window
         else large.ScrollTo(Math.Max(0, row - 3));
     }
 
-    static string Rows(long n) => $"{n:N0} {Util.Plural(n, "рядок", "рядки", "рядків")}";
+    static string Rows(long n) => $"{n:N0} {SizeFormat.Plural(n, "рядок", "рядки", "рядків")}";
 
     void UpdateLargeInfo()
     {
         if (display != Display.Large || large.Source is not { } src) return;
-        info.Text = $"{Util.FormatSize(src.Length)}  ·  {baseInfo}  ·  {Rows(src.RowCount)}"
+        info.Text = $"{SizeFormat.FormatSize(src.Length)}  ·  {baseInfo}  ·  {Rows(src.RowCount)}"
                     + (src.IsComplete ? "" : "  ·  індексація…")
                     + (large.Follow ? "  ·  ● стеження за кінцем файлу (↑ / PgUp — зупинити)" : FollowHint)
                     + (fileMissing ? "  ·  ⚠ файл видалено — чекаю, поки з’явиться знову" : "");
@@ -313,7 +313,7 @@ public sealed class ViewerWindow : Window
     byte[] ReadHead(int count)
     {
         var buf = new byte[count];
-        using var fs = Util.OpenShared(path);
+        using var fs = SharedFile.OpenShared(path);
         int read = fs.ReadAtLeast(buf, count, throwOnEndOfStream: false);
         return read < count ? buf[..read] : buf;
     }
@@ -334,7 +334,7 @@ public sealed class ViewerWindow : Window
             var img = new Image { Source = bmp, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(8) };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             SetContent(Display.Image, img);
-            info.Text = $"{bmp.PixelWidth} × {bmp.PixelHeight} px  ·  {Util.FormatSize(new FileInfo(path).Length)}  ·  ← → — попереднє / наступне зображення";
+            info.Text = $"{bmp.PixelWidth} × {bmp.PixelHeight} px  ·  {SizeFormat.FormatSize(new FileInfo(path).Length)}  ·  ← → — попереднє / наступне зображення";
             UpdateTitle();
             return true;
         }
@@ -372,7 +372,7 @@ public sealed class ViewerWindow : Window
         var m = new ContextMenu();
         foreach (var choice in TextEncodings.Choices)
         {
-            m.Items.Add(Util.MakeMenuItem(TextEncodings.NameOf(enc) == choice.Name ? "\uE73E" : "", choice.Name, null, () =>
+            m.Items.Add(UiKit.MakeMenuItem(TextEncodings.NameOf(enc) == choice.Name ? "\uE73E" : "", choice.Name, null, () =>
             {
                 enc = choice.Create();
                 encChosen = true;
@@ -510,7 +510,7 @@ public sealed class ViewerWindow : Window
         encChosen = true;
         dirty = false;
         UpdateTitle();
-        info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(enc)}  ·  {Util.FormatSize(saved.Size)}";
+        info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(enc)}  ·  {SizeFormat.FormatSize(saved.Size)}";
         return true;
     }
 
