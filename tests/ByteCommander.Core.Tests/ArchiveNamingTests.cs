@@ -1,6 +1,6 @@
 using ByteCommander.Core.Operations;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>Правила імен ZIP-архівів: підказка основи, розширення, впізнавання.</summary>
 public sealed class ArchiveNamingTests

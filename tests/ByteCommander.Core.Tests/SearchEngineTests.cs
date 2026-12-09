@@ -1,7 +1,7 @@
 using System.Text;
 using ByteCommander.Core.Search;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>Рушій пошуку з ByteCommander.Core.Search на реальній файловій системі в тимчасовій теці.</summary>
 public sealed class SearchEngineTests : IDisposable

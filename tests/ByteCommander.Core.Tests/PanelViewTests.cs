@@ -1,7 +1,7 @@
 using System.Globalization;
 using ByteCommander.Core.Navigation;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 public sealed class PanelViewTests
 {

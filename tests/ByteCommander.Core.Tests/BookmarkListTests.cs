@@ -1,6 +1,6 @@
 using ByteCommander.Core.Navigation;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>Закладки: пошук і перемикання без урахування регістру, зміни йдуть у переданий список.</summary>
 public sealed class BookmarkListTests

@@ -1,6 +1,6 @@
 using ByteCommander.Core.Compare;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>Вибір пари порівняння з фейковими предикатами існування (без диска).</summary>
 public sealed class ComparePairResolverTests

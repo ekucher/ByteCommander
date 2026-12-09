@@ -1,6 +1,6 @@
 using ByteCommander.Core.Navigation;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>
 /// Історія переходів вкладки. Поведінку знято з FilePanel.Navigate (addHistory), HistoryStep і фолбеків.

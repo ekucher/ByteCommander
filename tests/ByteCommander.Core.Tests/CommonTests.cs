@@ -1,7 +1,7 @@
 using System.Globalization;
 using ByteCommander.Core.Common;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>
 /// Чисті функції, винесені з Util у ByteCommander.Core.Common. Очікувані значення — явні літерали,

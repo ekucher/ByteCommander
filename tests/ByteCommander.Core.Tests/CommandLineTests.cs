@@ -1,6 +1,6 @@
 using ByteCommander.Core.Commands;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>Розбір командного рядка й історія. Регулярні вирази й поведінку знято з MainWindow.RunCommandLine.</summary>
 public sealed class CommandLineParserTests

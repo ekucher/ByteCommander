@@ -1,6 +1,6 @@
 using ByteCommander.Core.Commands;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 public sealed class CommandRegistryTests
 {

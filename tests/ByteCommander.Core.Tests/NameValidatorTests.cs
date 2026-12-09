@@ -1,6 +1,6 @@
 using ByteCommander.Core.Operations;
 
-namespace ByteCommander.Tests.Core;
+namespace ByteCommander.Core.Tests;
 
 /// <summary>
 /// Перевірка імен у ByteCommander.Core.Operations. Очікування зняті з правил AGENTS/F-05/F-06; регресійні кейси позначені.
