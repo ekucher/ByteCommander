@@ -78,6 +78,7 @@ public partial class App : Application
         services = CompositionRoot.Build(settings);
         MainWindow = new MainWindow(settings,
             services.GetRequiredService<PanelOptions>(),
+            services.GetRequiredService<FeatureFlags>(),
             services.GetRequiredService<BookmarkList>(),
             services.GetRequiredService<CommandHistory>());
         MainWindow.Show();

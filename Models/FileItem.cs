@@ -130,7 +130,10 @@ public sealed class PanelTab : INotifyPropertyChanged
         set { isActive = value; Raise(); }
     }
 
-    /// <summary>Історія переходів вкладки; <c>Current</c> збігається з <see cref="Location"/>.</summary>
+    /// <summary>
+    /// Історія переходів вкладки; <c>Current</c> збігається з <see cref="Location"/>. Лише для синхронного шляху
+    /// навігації (прапорець AsyncNavigation вимкнено); з прапорцем історія живе в <c>PanelModel</c> вкладки.
+    /// </summary>
     public Core.Navigation.NavigationHistory History { get; } = new();
     public string? SelectedName { get; set; }
 

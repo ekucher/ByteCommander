@@ -698,6 +698,53 @@ public sealed class PanelModelTests
         Assert.False(options.ShowHidden);
     }
 
+    /// <summary>Контекст, що лише складає продовження в чергу (як диспетчер UI, поки обробник не повернув керування).</summary>
+    sealed class QueueContext : SynchronizationContext
+    {
+        public Queue<(SendOrPostCallback Callback, object? State)> Posted { get; } = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => Posted.Enqueue((d, state));
+
+        public void RunAll()
+        {
+            while (Posted.TryDequeue(out var p)) p.Callback(p.State);
+        }
+    }
+
+    /// <summary>
+    /// G4-5 спирається на це: навіть із завершеним завантажувачем (Task.FromResult) результат застосовується
+    /// лише в продовженні через чергу контексту, а не всередині виклику. Тому синхронні методи FilePanel при вимкненому
+    /// прапорці AsyncNavigation не можуть іти через модель і лишаються на попередньому синхронному коді.
+    /// </summary>
+    [Fact]
+    public async Task CompletedLoader_StillAppliesOnlyViaPostedContinuation()
+    {
+        var ctx = new QueueContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(ctx);
+        try
+        {
+            var m = new PanelModel<Entry>((p, ct) => Task.FromResult(new Listing<Entry>(p, [new Entry("a.txt")])),
+                                          ParentOf, StringComparer.OrdinalIgnoreCase, timeProvider: time);
+
+            var task = m.NavigateAsync(@"C:\a");
+
+            Assert.False(task.IsCompleted);
+            Assert.Null(m.CurrentPath);
+            Assert.NotEmpty(ctx.Posted);
+
+            ctx.RunAll();
+
+            Assert.True(task.IsCompletedSuccessfully);
+            Assert.Equal(NavigationStatus.Loaded, (await task).Status);
+            Assert.Equal(@"C:\a", m.CurrentPath);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
     [Fact]
     public void Constructor_RejectsNonPositiveTimeout()
     {

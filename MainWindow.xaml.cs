@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     readonly AppSettings settings;
     CommandRegistry<Hotkey> commands = null!;
     readonly PanelOptions panelOptions;
+    readonly FeatureFlags features;
     readonly BookmarkList bookmarks;
     readonly DispatcherTimer toastTimer;
     FilePanel active;
@@ -28,11 +29,12 @@ public partial class MainWindow : Window
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
-    public MainWindow(AppSettings settings, PanelOptions panelOptions, BookmarkList bookmarks, CommandHistory history)
+    public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history)
     {
         InitializeComponent();
         this.settings = settings;
         this.panelOptions = panelOptions;
+        this.features = features;
         this.bookmarks = bookmarks;
         this.history = history;
         active = LeftPanel;
@@ -73,8 +75,8 @@ public partial class MainWindow : Window
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var args = Environment.GetCommandLineArgs().Skip(1).Where(LocalPaths.DirectoryExists).ToList();
 
-        LeftPanel.Init(settings.Left, home, panelOptions);
-        RightPanel.Init(settings.Right, sys, panelOptions);
+        LeftPanel.Init(settings.Left, home, panelOptions, features);
+        RightPanel.Init(settings.Right, sys, panelOptions, features);
         if (args.Count > 0) LeftPanel.Navigate(args[0]);
         if (args.Count > 1) RightPanel.Navigate(args[1]);
 
@@ -237,12 +239,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(DispatcherPriority.Background, cmd.Run);
     }
 
-    void SwitchPanel()
-    {
-        var o = Other;
-        SetActive(o);
-        o.FocusList();
-    }
+    void SwitchPanel() => InPanel(Other, static _ => { });
 
     // =====================================================================
     // Командний рядок

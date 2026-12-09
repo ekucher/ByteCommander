@@ -11,9 +11,9 @@ using ByteCommander.Services;
 namespace ByteCommander.Controls;
 
 /// <summary>Одна файлова панель: вкладки, хлібні крихти, список, позначення, швидкий пошук, фільтр, drag&amp;drop.</summary>
-public partial class FilePanel : UserControl
+public partial class FilePanel : UserControl, IPanelNavigationHost
 {
-    Core.Navigation.PanelOptions options = null!;
+    PanelNavigation nav = null!;
     public ObservableCollection<PanelTab> Tabs { get; } = new();
     public PanelTab ActiveTab { get; private set; } = new();
     public string CurrentPath => ActiveTab.Location;
@@ -30,8 +30,8 @@ public partial class FilePanel : UserControl
 
     List<FileItem> allItems = new();
     ObservableCollection<FileItem> items = new();
-    string displayedPath = "";
-    readonly Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
+    /// <summary>Показаний перегляд: сортування й фільтр панелі (з прапорцем AsyncNavigation — перегляд моделі активної вкладки).</summary>
+    Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
     readonly DirectoryWatcher watcher = new();
     readonly DispatcherTimer refreshTimer;
@@ -95,9 +95,9 @@ public partial class FilePanel : UserControl
     // Стан
     // =====================================================================
 
-    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions)
+    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, FeatureFlags features)
     {
-        options = panelOptions;
+        nav = new PanelNavigation(this, panelOptions, features);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
             if (!string.IsNullOrWhiteSpace(p) && LocalPaths.DirectoryExists(p))
@@ -119,32 +119,17 @@ public partial class FilePanel : UserControl
     // Навігація
     // =====================================================================
 
-    /// <summary>Перехід користувача (addHistory) або без запису «назад» (фолбеки); поточний каталог історії оновлюється в обох випадках.</summary>
-    public bool Navigate(string path, string? selectName = null, bool addHistory = true) =>
-        NavigateCore(path, selectName, addHistory ? ActiveTab.History.Visit : ActiveTab.History.Replace);
+    Core.Navigation.PanelView<FileItem> IPanelNavigationHost.View { get => view; set => view = value; }
+    bool IPanelNavigationHost.HasFocus => IsKeyboardFocusWithin;
+    (string? Name, int Index, bool Focus) IPanelNavigationHost.Cursor => (CurrentItem?.Name, Math.Max(List.SelectedIndex, 0), List.IsKeyboardFocusWithin);
+    void IPanelNavigationHost.ShowError(string message) => Prompts.Error(Owner, message);
 
-    /// <param name="recordHistory">Викликається після успішного завантаження; null — історією керує викликач (крок назад/вперед).</param>
-    bool NavigateCore(string path, string? selectName, Action<string>? recordHistory)
+    /// <summary>Перехід користувача (addHistory) або без запису «назад» (фолбеки). Логіка — у <see cref="PanelNavigation"/>.</summary>
+    public bool Navigate(string path, string? selectName = null, bool addHistory = true) => nav.Navigate(path, selectName, addHistory);
+
+    /// <summary>Показати щойно завантажений каталог (спільне для обох шляхів <see cref="PanelNavigation"/>).</summary>
+    void IPanelNavigationHost.ShowDirectory(string full, List<FileItem> list, string? selectName, bool focus, bool changed)
     {
-        string full;
-        List<FileItem> list;
-        try
-        {
-            full = ExactPath.NormalizeDir(path);
-            list = DirectoryListing.Load(full, options.ShowHidden);
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(Owner, $"Не вдалося відкрити «{path}»:\n{ex.Message}");
-            return false;
-        }
-
-        bool focus = IsKeyboardFocusWithin;
-        recordHistory?.Invoke(full);
-        bool changed = !string.Equals(displayedPath, full, StringComparison.OrdinalIgnoreCase);
-        ActiveTab.Location = full;
-        displayedPath = full;
-
         if (changed)
         {
             Filter.Reset();
@@ -159,7 +144,6 @@ public partial class FilePanel : UserControl
         PathBar.Update();
         UpdateStatus();
         PathChanged?.Invoke(this, EventArgs.Empty);
-        return true;
     }
 
     void Apply(string? selectName, bool focus, int fallbackIndex = 0)
@@ -176,27 +160,15 @@ public partial class FilePanel : UserControl
         Select(idx, focus);
     }
 
-    public void Refresh()
+    public void Refresh() => nav.Refresh();
+
+    /// <summary>
+    /// Показати перечитаний поточний каталог: позначки з показаного списку (якщо їх ще не переніс <c>PanelModel</c>)
+    /// і пораховані розміри каталогів — зі старого.
+    /// </summary>
+    void IPanelNavigationHost.ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks)
     {
-        if (displayedPath.Length == 0) return;
-        var curName = CurrentItem?.Name;
-        int curIdx = Math.Max(List.SelectedIndex, 0);
-        bool focus = List.IsKeyboardFocusWithin;
-
-        List<FileItem> list;
-        try
-        {
-            list = DirectoryListing.Load(displayedPath, options.ShowHidden);
-        }
-        catch
-        {
-            // Каталог зник — піднімаємось до найближчого існуючого.
-            string? p = LocalPaths.NearestExistingDirectory(displayedPath);
-            Navigate(p ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), null, false);
-            return;
-        }
-
-        FileItem.CarryOver(items, allItems, list);
+        FileItem.CarryOver(carryMarks ? items : Enumerable.Empty<FileItem>(), allItems, list);
         allItems = list;
         view.SetItems(list);
         Apply(curName, focus, curIdx);
@@ -239,20 +211,8 @@ public partial class FilePanel : UserControl
         if (r != null) Navigate(r);
     }
 
-    public void GoBack() => HistoryStep(ActiveTab.History.Back);
-    public void GoForward() => HistoryStep(ActiveTab.History.Forward);
-
-    void HistoryStep(Func<Func<string, bool>, string?> step)
-    {
-        if (step(StepTo) != null) ActiveTab.History.Replace(CurrentPath);
-    }
-
-    bool StepTo(string target)
-    {
-        var cur = CurrentPath;
-        string? sel = ExactPath.PathEquals(Path.GetDirectoryName(cur) ?? "", target) ? Path.GetFileName(cur) : null;
-        return NavigateCore(target, sel, null);
-    }
+    public void GoBack() => nav.Back();
+    public void GoForward() => nav.Forward();
 
     // =====================================================================
     // Вкладки
@@ -263,8 +223,7 @@ public partial class FilePanel : UserControl
         if (Tabs.Contains(ActiveTab)) ActiveTab.SelectedName = CurrentItem?.Name;
         foreach (var t in Tabs) t.IsActive = t == tab;
         ActiveTab = tab;
-        if (!Navigate(tab.Location, tab.SelectedName, addHistory: false))
-            Navigate(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), null, false);
+        nav.OpenTab(tab);
     }
 
     public void NewTab(string? path = null, bool activate = true)
