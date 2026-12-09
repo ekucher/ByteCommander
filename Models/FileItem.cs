@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace ByteCommander.Models;
 
-public sealed class FileItem : INotifyPropertyChanged
+public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEntry
 {
     public required string Name { get; init; }
     public required string FullPath { get; init; }

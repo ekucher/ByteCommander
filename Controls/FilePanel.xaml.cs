@@ -31,10 +31,8 @@ public partial class FilePanel : UserControl
     List<FileItem> allItems = new();
     ObservableCollection<FileItem> items = new();
     string displayedPath = "";
-    SortKey sortBy = SortKey.Name;
-    bool sortDesc;
+    readonly Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
-    string filter = "";
     bool suppressFilter;
     FileSystemWatcher? watcher;
     readonly DispatcherTimer refreshTimer;
@@ -89,8 +87,7 @@ public partial class FilePanel : UserControl
     public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions)
     {
         options = panelOptions;
-        sortBy = Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name;
-        sortDesc = state.SortDesc;
+        view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
             if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
                 Tabs.Add(new PanelTab { Location = p });
@@ -103,8 +100,8 @@ public partial class FilePanel : UserControl
     {
         Tabs = Tabs.Select(t => t.Location).ToList(),
         ActiveTab = Math.Max(0, Tabs.IndexOf(ActiveTab)),
-        SortBy = sortBy,
-        SortDesc = sortDesc,
+        SortBy = view.SortBy.ToSetting(),
+        SortDesc = view.SortDescending,
     };
 
     // =====================================================================
@@ -142,13 +139,14 @@ public partial class FilePanel : UserControl
             suppressFilter = true;
             FilterBox.Text = "";
             suppressFilter = false;
-            filter = "";
+            view.SetFilter("");
             FilterBar.Visibility = Visibility.Collapsed;
             ClearQuickSearch();
             SetupWatcher(full);
         }
 
         allItems = list;
+        view.SetItems(list);
         Apply(selectName, focus);
         UpdatePathBar();
         UpdateStatus();
@@ -190,36 +188,16 @@ public partial class FilePanel : UserControl
 
     void Apply(string? selectName, bool focus, int fallbackIndex = 0)
     {
-        var parent = allItems.FirstOrDefault(i => i.IsParent);
-        var sorted = allItems.Where(i => !i.IsParent &&
-                                         (filter.Length == 0 || i.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)))
-                             .ToList();
-        sorted.Sort(Compare);
-        if (parent != null) sorted.Insert(0, parent);
-        items = new ObservableCollection<FileItem>(sorted);
+        items = new ObservableCollection<FileItem>(view.Items);
         List.ItemsSource = items;
 
         int idx = fallbackIndex;
         if (selectName != null)
         {
-            int i = sorted.FindIndex(x => string.Equals(x.Name, selectName, StringComparison.OrdinalIgnoreCase));
-            if (i >= 0) idx = i;
+            var found = items.FirstOrDefault(x => string.Equals(x.Name, selectName, StringComparison.OrdinalIgnoreCase));
+            if (found != null) idx = items.IndexOf(found);
         }
         Select(idx, focus);
-    }
-
-    int Compare(FileItem a, FileItem b)
-    {
-        if (a.IsDirectory != b.IsDirectory) return a.IsDirectory ? -1 : 1;
-        int r = sortBy switch
-        {
-            SortKey.Ext => string.Compare(a.Extension, b.Extension, StringComparison.OrdinalIgnoreCase),
-            SortKey.Size => a.EffectiveSize.CompareTo(b.EffectiveSize),
-            SortKey.Date => a.Modified.CompareTo(b.Modified),
-            _ => 0,
-        };
-        if (r == 0) r = NativeMethods.StrCmpLogicalW(a.Name, b.Name);
-        return sortDesc ? -r : r;
     }
 
     public void Refresh()
@@ -253,6 +231,7 @@ public partial class FilePanel : UserControl
             if (sizes.TryGetValue(i.Name, out var s)) i.DirSize = s;
         }
         allItems = list;
+        view.SetItems(list);
         Apply(curName, focus, curIdx);
         UpdateFree();
         UpdateStatus();
@@ -452,13 +431,7 @@ public partial class FilePanel : UserControl
     // =====================================================================
 
     /// <summary>Позначені елементи, а якщо їх немає — елемент під курсором.</summary>
-    public List<FileItem> GetTargets()
-    {
-        var marked = items.Where(i => i.IsMarked).ToList();
-        if (marked.Count > 0) return marked;
-        var c = CurrentItem;
-        return c == null || c.IsParent ? new List<FileItem>() : new List<FileItem> { c };
-    }
+    public List<FileItem> GetTargets() => view.Targets(CurrentItem).ToList();
 
     void ToggleMark(FileItem? it)
     {
@@ -469,24 +442,19 @@ public partial class FilePanel : UserControl
 
     public void MarkAll(bool mark)
     {
-        foreach (var i in items) if (!i.IsParent) i.IsMarked = mark;
+        view.MarkAll(mark);
         UpdateStatus();
     }
 
     public void InvertMarks()
     {
-        foreach (var i in items) if (!i.IsParent && !i.IsDirectory) i.IsMarked = !i.IsMarked;
+        view.Invert();
         UpdateStatus();
     }
 
     public void MarkByMask(string mask, bool mark)
     {
-        var masks = NameMask.SplitMasks(mask);
-        foreach (var i in items)
-        {
-            if (i.IsParent || (mark && i.IsDirectory)) continue;
-            if (NameMask.MatchAny(masks, i.Name)) i.IsMarked = mark;
-        }
+        view.MarkByMask(mask, mark);
         UpdateStatus();
     }
 
@@ -516,12 +484,7 @@ public partial class FilePanel : UserControl
 
     public void SetSort(SortKey key)
     {
-        if (sortBy == key) sortDesc = !sortDesc;
-        else
-        {
-            sortBy = key;
-            sortDesc = key is SortKey.Size or SortKey.Date;
-        }
+        view.ToggleSort(key.ToPanel());
         UpdateHeaders();
         Apply(CurrentItem?.Name, List.IsKeyboardFocusWithin);
     }
@@ -529,7 +492,7 @@ public partial class FilePanel : UserControl
     void UpdateHeaders()
     {
         foreach (var (key, (column, title)) in sortColumns)
-            column.Header = title + (key == sortBy ? (sortDesc ? "  ↓" : "  ↑") : "");
+            column.Header = title + (key.ToPanel() == view.SortBy ? (view.SortDescending ? "  ↓" : "  ↑") : "");
     }
 
     void Header_Click(object sender, RoutedEventArgs e)
@@ -602,28 +565,8 @@ public partial class FilePanel : UserControl
 
     void UpdateStatus()
     {
-        int files = 0, dirs = 0;
-        long total = 0, markedSize = 0;
-        int marked = 0;
-        foreach (var i in items)
-        {
-            if (i.IsParent) continue;
-            if (i.IsDirectory) dirs++;
-            else
-            {
-                files++;
-                total += i.Size;
-            }
-            if (i.IsMarked)
-            {
-                marked++;
-                markedSize += i.EffectiveSize;
-            }
-        }
-        StatusLeft.Text = marked > 0
-            ? $"Виділено {marked} з {files + dirs}  ·  {SizeFormat.FormatSize(markedSize)}"
-            : $"{SizeFormat.Count(dirs, "каталог", "каталоги", "каталогів")}, {SizeFormat.Count(files, "файл", "файли", "файлів")}  ·  {SizeFormat.FormatSize(total)}";
-        StatusRight.Text = filter.Length > 0 ? $"фільтр: «{filter}»" : "";
+        StatusLeft.Text = view.Status();
+        StatusRight.Text = view.FilterStatus();
     }
 
     public void BeginEditPath()
@@ -758,7 +701,7 @@ public partial class FilePanel : UserControl
         FilterBox.Text = "";
         suppressFilter = false;
         FilterBar.Visibility = Visibility.Collapsed;
-        filter = "";
+        view.SetFilter("");
         Apply(CurrentItem?.Name, false);
         UpdateStatus();
         FocusList();
@@ -767,7 +710,7 @@ public partial class FilePanel : UserControl
     void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (suppressFilter) return;
-        filter = FilterBox.Text.Trim();
+        view.SetFilter(FilterBox.Text.Trim());
         Apply(CurrentItem?.Name, false);
         UpdateStatus();
     }
@@ -792,11 +735,7 @@ public partial class FilePanel : UserControl
         quickTimer.Start();
         QuickSearchText.Text = "Пошук: " + quick;
         QuickSearchBorder.Visibility = Visibility.Visible;
-        int idx = -1;
-        for (int i = 0; i < items.Count && idx < 0; i++)
-            if (items[i].Name.StartsWith(quick, StringComparison.OrdinalIgnoreCase)) idx = i;
-        for (int i = 0; i < items.Count && idx < 0; i++)
-            if (items[i].Name.Contains(quick, StringComparison.OrdinalIgnoreCase)) idx = i;
+        int idx = view.QuickFind(quick) ?? -1;
         QuickSearchBorder.SetResourceReference(Border.BackgroundProperty, idx >= 0 ? ThemeKeys.AccentBrush : ThemeKeys.DangerBrush);
         if (idx >= 0) Select(idx, true);
     }
