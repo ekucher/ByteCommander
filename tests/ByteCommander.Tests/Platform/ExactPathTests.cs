@@ -122,11 +122,19 @@ public sealed class ExactPathTests
     [InlineData(@"C:\Ünïcödé\日本語.txt", @"C:\Ünïcödé\日本語.txt\", @"C:\Ünïcödé\日本語.txt")]
     [InlineData(@"C:\Ünïcödé.\日本語 ", @"C:\Ünïcödé.\日本語 \", @"C:\Ünïcödé\日本語")]
     [InlineData(@"C:\é\café.", @"C:\é\café.\", @"C:\é\café")]
-    [InlineData(@"\a\b.", @"\a\b.\", @"C:\a\b")]
     public void AsDirTarget_NormalizeDir_Etalony(string path, string asDirTarget, string normalized)
     {
         Assert.Equal(asDirTarget, ExactPath.AsDirTarget(path));
         Assert.Equal(normalized, ExactPath.NormalizeDir(path));
+    }
+
+    [Fact]
+    public void NormalizeDir_RootedPathWithoutDrive_UsesCurrentDrive()
+    {
+        // Шлях без диска Path.GetFullPath доповнює диском поточної теки, тому очікування не можна жорстко прив'язувати до C:.
+        var drive = Path.GetPathRoot(Directory.GetCurrentDirectory())!.TrimEnd('\\');
+        Assert.Equal(@"\a\b.\", ExactPath.AsDirTarget(@"\a\b."));
+        Assert.Equal(drive + @"\a\b", ExactPath.NormalizeDir(@"\a\b."));
     }
 
     public static TheoryData<string, string, string> LongDirs()

@@ -121,7 +121,10 @@ public static class Util
 
     public static TextBlock Glyph(string glyph, double size = 14) => new()
     {
-        Text = glyph, FontFamily = IconFont, FontSize = size, VerticalAlignment = VerticalAlignment.Center,
+        Text = glyph,
+        FontFamily = IconFont,
+        FontSize = size,
+        VerticalAlignment = VerticalAlignment.Center,
     };
 
     public static MenuItem MakeMenuItem(string glyph, string header, string? gesture, Action action, bool enabled = true)
