@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using ByteCommander.Controls;
+using ByteCommander.Core.Commands;
 using ByteCommander.Models;
 using ByteCommander.Services;
 
@@ -16,16 +17,10 @@ namespace ByteCommander;
 public partial class MainWindow : Window
 {
     readonly AppSettings settings;
-    readonly List<AppCommand> commands = new();
-    readonly Dictionary<Hotkey, AppCommand> keymap = new();
+    CommandRegistry<Hotkey> commands = null!;
     readonly DispatcherTimer toastTimer;
     FilePanel active;
     int historyIndex;
-
-    // Команди, на які посилаються меню й панель F-клавіш.
-    AppCommand cmdPalette = null!, cmdRename = null!, cmdView = null!, cmdEdit = null!, cmdCopy = null!, cmdMove = null!,
-        cmdMkDir = null!, cmdDelete = null!, cmdSearch = null!, cmdBookmarks = null!, cmdToggleBookmark = null!,
-        cmdNewFile = null!, cmdPaste = null!, cmdRefresh = null!, cmdTerminal = null!, cmdExplorer = null!, cmdFolderProps = null!;
 
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
@@ -136,24 +131,6 @@ public partial class MainWindow : Window
     // Команди — єдиний реєстр: клавіші, палітра, F-панель і меню беруться звідси
     // =====================================================================
 
-    static Hotkey K(Key key, ModifierKeys mods = ModifierKeys.None) => Hotkey.Of(key, mods);
-    const ModifierKeys Ctrl = ModifierKeys.Control, Alt = ModifierKeys.Alt, Shift = ModifierKeys.Shift,
-        CtrlShift = ModifierKeys.Control | ModifierKeys.Shift, AltShift = ModifierKeys.Alt | ModifierKeys.Shift;
-
-    AppCommand Add(string title, string glyph, Action run, params Hotkey[] keys) => Add(title, glyph, run, null, keys);
-
-    AppCommand Add(string title, string glyph, Action run, string? panelKeys, params Hotkey[] keys)
-    {
-        var c = new AppCommand { Title = title, Glyph = glyph, Run = run, Keys = keys, PanelKeys = panelKeys };
-        commands.Add(c);
-        foreach (var k in keys)
-        {
-            if (!keymap.TryAdd(k, c))
-                throw new InvalidOperationException($"Комбінацію {k} призначено двічі: «{keymap[k].Title}» і «{title}».");
-        }
-        return c;
-    }
-
     void InPanel(FilePanel p, Action<FilePanel> action)
     {
         SetActive(p);
@@ -163,83 +140,81 @@ public partial class MainWindow : Window
 
     void BuildCommands()
     {
-        cmdView = Add("Перегляд файлу", "\uE890", View, K(Key.F3));
-        cmdEdit = Add("Редагувати файл", "\uE70F", Edit, K(Key.F4));
-        cmdNewFile = Add("Новий файл", "\uE8A5", NewFile, K(Key.F4, Shift));
-        cmdCopy = Add("Копіювати", "\uE8C8", () => CopyMove(false), K(Key.F5));
-        cmdMove = Add("Перемістити", "\uE8DE", () => CopyMove(true), K(Key.F6));
-        cmdRename = Add("Перейменувати", "\uE8AC", Rename, K(Key.F2), K(Key.F6, Shift));
-        cmdMkDir = Add("Новий каталог", "\uE8F4", MakeDir, K(Key.F7), K(Key.N, CtrlShift));
-        cmdDelete = Add("Видалити в кошик", "\uE74D", () => Delete(false), K(Key.F8), K(Key.Delete));
-        Add("Видалити назавжди", "\uE74D", () => Delete(true), K(Key.F8, Shift), K(Key.Delete, Shift));
-        cmdSearch = Add("Пошук файлів", "\uE721", ShowSearch, K(Key.F7, Alt));
-        Add("Порівняти файли", "\uE7C4", CompareFiles, K(Key.F2, Ctrl));
-        Add("Порівняти каталоги", "\uE7C4", CompareFolders, K(Key.F2, Shift));
-        Add("Запакувати в ZIP", "\uE7B8", Pack, K(Key.F5, Alt));
-        Add("Розпакувати ZIP", "\uE7B8", Unpack, K(Key.F9, Alt));
-        Add("Властивості", "\uE946", Properties, K(Key.Enter, Alt));
-        cmdFolderProps = Add("Властивості поточного каталогу", "\uE946", () => NativeMethods.ShowProperties(active.CurrentPath, Hwnd));
-        Add("Контекстне меню Провідника", "\uE712", () => active.ShowContextMenuForCurrent(), K(Key.F10, Shift), K(Key.Apps));
-        Add("Розмір каталогу під курсором", "\uEDA2", () => { if (active.CurrentItem is { } it) active.CalcSize(it); }, "Space");
-        Add("Розмір усіх каталогів", "\uEDA2", () => active.CalcAllSizes(), K(Key.Enter, AltShift));
-        Add("Відкрити", "\uE8E5", () => active.OpenCurrent(), "Enter");
-
-        Add("Нова вкладка", "\uE710", () => { active.NewTab(); active.FocusList(); }, K(Key.T, Ctrl));
-        Add("Закрити вкладку", "\uE711", () => { active.CloseTab(); active.FocusList(); }, K(Key.W, Ctrl));
-        Add("Наступна вкладка", "\uE72A", () => { active.NextTab(1); active.FocusList(); }, K(Key.Tab, Ctrl));
-        Add("Попередня вкладка", "\uE72B", () => { active.NextTab(-1); active.FocusList(); }, K(Key.Tab, CtrlShift));
-        Add("Інша панель", "\uE8AB", SwitchPanel, K(Key.Tab));
-
-        Add("Назад", "\uE72B", () => active.GoBack(), K(Key.Left, Alt));
-        Add("Вперед", "\uE72A", () => active.GoForward(), K(Key.Right, Alt));
-        Add("Вгору", "\uE74A", () => active.GoUp(), "Backspace", K(Key.Up, Alt), K(Key.PageUp, Ctrl));
-        Add("Увійти в каталог", "\uE76C", () => active.EnterCurrentDir(), K(Key.PageDown, Ctrl));
-        Add("У корінь диска", "\uE80F", () => active.GoRoot(), K(Key.Oem5, Ctrl));
-        Add("Вибір диска — ліва панель", "\uEDA2", () => InPanel(LeftPanel, p => p.ShowDriveMenu()), K(Key.F1, Alt));
-        Add("Вибір диска — права панель", "\uEDA2", () => InPanel(RightPanel, p => p.ShowDriveMenu()), K(Key.F2, Alt));
-        Add("Ввести шлях", "\uE8AC", () => active.BeginEditPath(), K(Key.L, Ctrl));
-        cmdBookmarks = Add("Закладки", "\uE734", ShowBookmarks, K(Key.D, Ctrl));
-        cmdToggleBookmark = Add("Додати / прибрати закладку", "\uE735", ToggleBookmark, K(Key.D, CtrlShift));
-
-        cmdRefresh = Add("Оновити панель", "\uE72C", () => active.Refresh(), K(Key.R, Ctrl));
+        var actions = new Dictionary<string, Action>
+        {
+            ["file.view"] = View,
+            ["file.edit"] = Edit,
+            ["file.new"] = NewFile,
+            ["file.copy"] = () => CopyMove(false),
+            ["file.move"] = () => CopyMove(true),
+            ["file.rename"] = Rename,
+            ["file.mkdir"] = MakeDir,
+            ["file.delete"] = () => Delete(false),
+            ["file.delete.permanent"] = () => Delete(true),
+            ["search.files"] = ShowSearch,
+            ["compare.files"] = CompareFiles,
+            ["compare.folders"] = CompareFolders,
+            ["archive.pack"] = Pack,
+            ["archive.unpack"] = Unpack,
+            ["file.properties"] = Properties,
+            ["panel.folder.properties"] = () => NativeMethods.ShowProperties(active.CurrentPath, Hwnd),
+            ["panel.context.menu"] = () => active.ShowContextMenuForCurrent(),
+            ["panel.size.item"] = () => { if (active.CurrentItem is { } it) active.CalcSize(it); },
+            ["panel.size.all"] = () => active.CalcAllSizes(),
+            ["file.open"] = () => active.OpenCurrent(),
+            ["panel.tab.new"] = () => { active.NewTab(); active.FocusList(); },
+            ["panel.tab.close"] = () => { active.CloseTab(); active.FocusList(); },
+            ["panel.tab.next"] = () => { active.NextTab(1); active.FocusList(); },
+            ["panel.tab.prev"] = () => { active.NextTab(-1); active.FocusList(); },
+            ["panel.switch"] = SwitchPanel,
+            ["nav.back"] = () => active.GoBack(),
+            ["nav.forward"] = () => active.GoForward(),
+            ["nav.up"] = () => active.GoUp(),
+            ["nav.enter"] = () => active.EnterCurrentDir(),
+            ["nav.root"] = () => active.GoRoot(),
+            ["panel.drive.left"] = () => InPanel(LeftPanel, p => p.ShowDriveMenu()),
+            ["panel.drive.right"] = () => InPanel(RightPanel, p => p.ShowDriveMenu()),
+            ["nav.path.edit"] = () => active.BeginEditPath(),
+            ["bookmarks.show"] = ShowBookmarks,
+            ["bookmarks.toggle"] = ToggleBookmark,
+            ["panel.refresh"] = () => active.Refresh(),
+            ["view.hidden.toggle"] = ToggleHidden,
+            ["panel.filter"] = () => active.ShowFilter(),
+            ["panel.swap"] = SwapPanels,
+            ["panel.mirror"] = () => Other.Navigate(active.CurrentPath, active.CurrentItem?.Name),
+            ["sort.name"] = () => active.SetSort(SortKey.Name),
+            ["sort.ext"] = () => active.SetSort(SortKey.Ext),
+            ["sort.date"] = () => active.SetSort(SortKey.Date),
+            ["sort.size"] = () => active.SetSort(SortKey.Size),
+            ["select.toggle"] = () => active.ToggleMarkCurrent(),
+            ["select.all"] = () => active.MarkAll(true),
+            ["select.none"] = () => active.MarkAll(false),
+            ["select.mask.add"] = () => MarkByMask(true),
+            ["select.mask.remove"] = () => MarkByMask(false),
+            ["select.invert"] = () => active.InvertMarks(),
+            ["clipboard.copy"] = () => ClipboardCopy(false),
+            ["clipboard.cut"] = () => ClipboardCopy(true),
+            ["clipboard.paste"] = ClipboardPaste,
+            ["clipboard.copypath"] = CopyPath,
+            ["cmdline.focus"] = FocusCommandLine,
+            ["cmdline.insertname"] = PutNameToCommandLine,
+            ["terminal.open"] = OpenTerminal,
+            ["explorer.open"] = OpenExplorer,
+            ["app.palette"] = ShowPalette,
+            ["app.exit"] = Close,
+        };
         foreach (var t in new[] { AppTheme.System, AppTheme.Dark, AppTheme.Light })
-            Add("Тема: " + ThemeManager.DisplayName(t), "\uE706", () => SetTheme(t));
-        Add("Показати / сховати приховані файли", "\uE7B3", ToggleHidden, K(Key.H, Ctrl));
-        Add("Фільтр у панелі", "\uE71C", () => active.ShowFilter(), K(Key.F, Ctrl));
-        Add("Поміняти панелі місцями", "\uE8AB", SwapPanels, K(Key.U, Ctrl));
-        Add("Той самий каталог в іншій панелі", "\uE8A0", () => Other.Navigate(active.CurrentPath, active.CurrentItem?.Name), K(Key.OemPlus, Ctrl));
-        Add("Сортувати за ім’ям", "\uE8CB", () => active.SetSort(SortKey.Name), K(Key.F3, Ctrl));
-        Add("Сортувати за типом", "\uE8CB", () => active.SetSort(SortKey.Ext), K(Key.F4, Ctrl));
-        Add("Сортувати за датою", "\uE8CB", () => active.SetSort(SortKey.Date), K(Key.F5, Ctrl));
-        Add("Сортувати за розміром", "\uE8CB", () => active.SetSort(SortKey.Size), K(Key.F6, Ctrl));
-
-        Add("Позначити файл", "\uE73E", () => active.ToggleMarkCurrent(), "Insert / Space / Shift+↑↓ / Ctrl+клік");
-        Add("Виділити все", "\uE8B3", () => active.MarkAll(true), K(Key.A, Ctrl));
-        Add("Зняти виділення", "\uE8E6", () => active.MarkAll(false), K(Key.A, CtrlShift));
-        Add("Виділити за маскою", "\uE710", () => MarkByMask(true), K(Key.Add));
-        Add("Зняти виділення за маскою", "\uE738", () => MarkByMask(false), K(Key.Subtract));
-        Add("Інвертувати виділення", "\uE8AB", () => active.InvertMarks(), K(Key.Multiply));
-
-        Add("Копіювати в буфер обміну", "\uE8C8", () => ClipboardCopy(false), K(Key.C, Ctrl));
-        Add("Вирізати в буфер обміну", "\uE8C6", () => ClipboardCopy(true), K(Key.X, Ctrl));
-        cmdPaste = Add("Вставити з буфера обміну", "\uE77F", ClipboardPaste, K(Key.V, Ctrl));
-        Add("Копіювати повний шлях", "\uE71B", CopyPath, K(Key.C, CtrlShift));
-
-        Add("Командний рядок", "\uE756", FocusCommandLine, K(Key.E, Ctrl));
-        Add("Вставити ім’я файлу в командний рядок", "\uE756", PutNameToCommandLine, K(Key.Enter, Ctrl));
-        cmdTerminal = Add("Термінал у поточному каталозі", "\uE756", OpenTerminal, K(Key.Oem3, Ctrl));
-        cmdExplorer = Add("Відкрити в Провіднику", "\uEC50", OpenExplorer, K(Key.E, CtrlShift));
-        cmdPalette = Add("Палітра команд", "\uE721", ShowPalette, K(Key.F1), K(Key.P, CtrlShift), K(Key.P, Ctrl));
-        Add("Вихід", "\uE7E8", Close, K(Key.X, Alt));
+            actions[AppCommandTable.ThemeId(t)] = () => SetTheme(t);
+        commands = AppCommandTable.Build(actions);
     }
 
     void BuildFKeyBar()
     {
-        (AppCommand cmd, string label)[] bar =
+        (Command<Hotkey> cmd, string label)[] bar =
         {
-            (cmdPalette, "Команди"), (cmdRename, "Перейм."), (cmdView, "Перегляд"), (cmdEdit, "Редагув."),
-            (cmdCopy, "Копіювати"), (cmdMove, "Перемістити"), (cmdMkDir, "Каталог"), (cmdDelete, "Видалити"),
-            (cmdSearch, "Пошук"), (cmdBookmarks, "Закладки"),
+            (commands.Get("app.palette"), "Команди"), (commands.Get("file.rename"), "Перейм."), (commands.Get("file.view"), "Перегляд"), (commands.Get("file.edit"), "Редагув."),
+            (commands.Get("file.copy"), "Копіювати"), (commands.Get("file.move"), "Перемістити"), (commands.Get("file.mkdir"), "Каталог"), (commands.Get("file.delete"), "Видалити"),
+            (commands.Get("search.files"), "Пошук"), (commands.Get("bookmarks.show"), "Закладки"),
         };
         foreach (var (cmd, label) in bar)
         {
@@ -256,7 +231,11 @@ public partial class MainWindow : Window
         }
     }
 
-    static MenuItem MenuItemFor(AppCommand c, bool enabled = true) => UiKit.MakeMenuItem(c.Glyph, c.Title, c.Gesture, c.Run, enabled);
+    MenuItem MenuItemFor(string id, bool enabled = true)
+    {
+        var c = commands.Get(id);
+        return UiKit.MakeMenuItem(c.Glyph, c.Title, c.Gesture(), c.Run, enabled);
+    }
 
     /// <summary>Меню каталогу (правий клік на порожньому місці панелі).</summary>
     void ShowBackgroundMenu(FilePanel panel)
@@ -265,14 +244,14 @@ public partial class MainWindow : Window
         bool canPaste;
         try { canPaste = Clipboard.ContainsFileDropList(); } catch { canPaste = false; }
         var m = new ContextMenu();
-        m.Items.Add(MenuItemFor(cmdMkDir));
-        m.Items.Add(MenuItemFor(cmdNewFile));
-        m.Items.Add(MenuItemFor(cmdPaste, canPaste));
+        m.Items.Add(MenuItemFor("file.mkdir"));
+        m.Items.Add(MenuItemFor("file.new"));
+        m.Items.Add(MenuItemFor("clipboard.paste", canPaste));
         m.Items.Add(new Separator());
-        m.Items.Add(MenuItemFor(cmdRefresh));
-        m.Items.Add(MenuItemFor(cmdTerminal));
-        m.Items.Add(MenuItemFor(cmdExplorer));
-        m.Items.Add(MenuItemFor(cmdFolderProps));
+        m.Items.Add(MenuItemFor("panel.refresh"));
+        m.Items.Add(MenuItemFor("terminal.open"));
+        m.Items.Add(MenuItemFor("explorer.open"));
+        m.Items.Add(MenuItemFor("panel.folder.properties"));
         m.PlacementTarget = panel;
         m.Placement = PlacementMode.MousePoint;
         m.IsOpen = true;
@@ -286,9 +265,9 @@ public partial class MainWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var hotkey = Hotkey.Of(key, Keyboard.Modifiers);
-        if (!keymap.TryGetValue(hotkey, out var cmd)) return;
+        if (!commands.TryGetByKey(hotkey, out var cmd)) return;
         // У полях вводу працюють лише F-клавіші та палітра команд; решта — редагування тексту.
-        if (Keyboard.FocusedElement is TextBox && !hotkey.IsFunctionKey && cmd != cmdPalette) return;
+        if (Keyboard.FocusedElement is TextBox && !hotkey.IsFunctionKey && cmd.Id != "app.palette") return;
 
         e.Handled = true;
         // Модальні діалоги відкриваємо після обробки поточного натискання,
@@ -840,7 +819,7 @@ public partial class MainWindow : Window
 
     void ShowPalette()
     {
-        var entries = commands.Select(c => new PaletteEntry(c.Title, c.Gesture, c.Glyph, c.Run)).ToList();
+        var entries = commands.All.Select(c => new PaletteEntry(c.Title, c.Gesture(), c.Glyph, c.Run)).ToList();
         foreach (var b in settings.Bookmarks)
         {
             var p = b;
@@ -878,7 +857,7 @@ public partial class MainWindow : Window
         if (settings.Bookmarks.Count > 0) m.Items.Add(new Separator());
         bool has = settings.Bookmarks.Contains(active.CurrentPath, StringComparer.OrdinalIgnoreCase);
         m.Items.Add(UiKit.MakeMenuItem(has ? "\uE735" : "\uE734",
-            has ? "Прибрати поточний каталог із закладок" : "Додати поточний каталог до закладок", cmdToggleBookmark.Gesture, ToggleBookmark));
+            has ? "Прибрати поточний каталог із закладок" : "Додати поточний каталог до закладок", commands.Get("bookmarks.toggle").Gesture(), ToggleBookmark));
         m.PlacementTarget = active;
         m.Placement = PlacementMode.Relative;
         m.HorizontalOffset = 60;
