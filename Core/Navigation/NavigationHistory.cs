@@ -1,10 +1,12 @@
 namespace ByteCommander.Core.Navigation;
 
 /// <summary>
-/// Історія переходів однієї вкладки панелі: стеки «назад» і «вперед».
-/// Відтворює логіку FilePanel (Navigate з addHistory і HistoryStep) без WPF.
+/// Історія переходів вкладки панелі: стеки «назад» і «вперед».
+/// Відтворює логіку FilePanel (Navigate з addHistory, HistoryStep, фолбеки без історії) без WPF.
 /// Шляхи порівнюються без урахування регістру, як у наявному коді.
 /// Нормалізація шляху (ExactPath.NormalizeDir) лежить на викликачі.
+/// Це внутрішня складова майбутньої PanelModel, а не публічний API модуля.
+/// Делегат переходу синхронний: це проміжний стан до async NavigateAsync (G5).
 /// </summary>
 public sealed class NavigationHistory
 {
@@ -20,8 +22,10 @@ public sealed class NavigationHistory
 
     /// <summary>
     /// Новий перехід користувача. Попередній каталог іде в «назад», стек «вперед» очищається.
+    /// Викликати лише ПІСЛЯ успішного завантаження каталогу, як у наявному коді
+    /// (історія не змінюється, якщо Navigate завершився помилкою).
     /// Якщо поточного каталогу ще немає або він збігається з новим, історію не змінюємо
-    /// (лише оновлюємо Current).
+    /// (лише оновлюємо Current). Шлях уже нормалізований викликачем.
     /// </summary>
     public void Visit(string path)
     {
@@ -35,23 +39,31 @@ public sealed class NavigationHistory
     }
 
     /// <summary>
-    /// Крок назад. Знімає записи зі стека «назад», доки не знайде доступний каталог
-    /// (<paramref name="exists"/> повертає true). Недоступні записи безповоротно відкидаються,
-    /// як у наявному коді. Поточний каталог переходить у «вперед».
-    /// Повертає каталог, на який перейшли, або null, якщо доступного немає (стан не змінюється,
-    /// окрім відкинутих недоступних записів).
+    /// Встановлює Current без зміни стеків «назад» і «вперед». Для переходів без запису в історію:
+    /// фолбек оновлення на найближчий наявний батько, фолбек вкладки на профіль користувача.
     /// </summary>
-    public string? Back(Func<string, bool> exists) => Step(back, forward, exists);
+    public void Replace(string path) => Current = path;
+
+    /// <summary>
+    /// Крок назад. Знімає записи зі стека «назад» і для кожного викликає
+    /// <paramref name="tryNavigate"/>. Делегат САМ виконує перехід і повертає true, якщо він вдався
+    /// (в оригіналі «невдача» = Navigate завершився винятком, немає каталогу, немає доступу або
+    /// помилка LoadItems). Невдалий запис безповоротно відкидається; діалог про помилку на кожен
+    /// такий запис показує викликач у делегаті. Успіх: поточний каталог іде в «вперед»,
+    /// Current стає цільовим. Повертає цільовий каталог або null, якщо жодного вдалого не було
+    /// (Current тоді не змінюється).
+    /// </summary>
+    public string? Back(Func<string, bool> tryNavigate) => Step(back, forward, tryNavigate);
 
     /// <summary>Крок вперед; симетричний до <see cref="Back"/>.</summary>
-    public string? Forward(Func<string, bool> exists) => Step(forward, back, exists);
+    public string? Forward(Func<string, bool> tryNavigate) => Step(forward, back, tryNavigate);
 
-    string? Step(Stack<string> from, Stack<string> to, Func<string, bool> exists)
+    string? Step(Stack<string> from, Stack<string> to, Func<string, bool> tryNavigate)
     {
         while (from.Count > 0)
         {
             var target = from.Pop();
-            if (!exists(target)) continue;
+            if (!tryNavigate(target)) continue;
 
             var cur = Current;
             if (cur != null) to.Push(cur);

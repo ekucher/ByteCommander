@@ -3,8 +3,8 @@ using ByteCommander.Core.Navigation;
 namespace ByteCommander.Tests.Core;
 
 /// <summary>
-/// Історія переходів вкладки. Поведінка зняту з FilePanel.Navigate (addHistory) і HistoryStep.
-/// Доступність каталогу подається делегатом, тож диск не використовується.
+/// Історія переходів вкладки. Поведінку знято з FilePanel.Navigate (addHistory), HistoryStep і фолбеків.
+/// Делегат переходу подається тестом, тож диск не використовується.
 /// </summary>
 public sealed class NavigationHistoryTests
 {
@@ -112,7 +112,7 @@ public sealed class NavigationHistoryTests
     }
 
     [Fact]
-    public void Back_SkipsUnavailableDirectoryAndDropsIt()
+    public void Back_SkipsFailedNavigationAndDropsIt()
     {
         var h = new NavigationHistory();
         h.Visit(@"C:\a");
@@ -124,13 +124,13 @@ public sealed class NavigationHistoryTests
         Assert.Equal(@"C:\a", result);
         Assert.Equal(@"C:\a", h.Current);
         Assert.False(h.CanGoBack);
-        // Недоступний «b» відкинутий, тому вперед іде лише поточний «c».
+        // Невдалий «b» відкинутий, тому вперед іде лише поточний «c».
         Assert.Equal(@"C:\c", h.Forward(Always));
         Assert.Null(h.Forward(Always));
     }
 
     [Fact]
-    public void Back_WhenNoAvailableDirectory_ReturnsNullAndKeepsCurrent()
+    public void Back_WhenNoNavigationSucceeds_ReturnsNullAndKeepsCurrent()
     {
         var h = new NavigationHistory();
         h.Visit(@"C:\a");
@@ -145,7 +145,7 @@ public sealed class NavigationHistoryTests
     }
 
     [Fact]
-    public void Forward_SkipsUnavailableDirectoryAndDropsIt()
+    public void Forward_SkipsFailedNavigationAndDropsIt()
     {
         var h = new NavigationHistory();
         h.Visit(@"C:\a");
@@ -159,15 +159,85 @@ public sealed class NavigationHistoryTests
     }
 
     [Fact]
-    public void BackExistsCallback_ReceivesStoredPaths()
+    public void Forward_AfterPartialSkip_LandsOnFirstSuccessfulEntry()
     {
         var h = new NavigationHistory();
         h.Visit(@"C:\a");
         h.Visit(@"C:\b");
-        var asked = new List<string>();
+        h.Visit(@"C:\c");
+        h.Visit(@"C:\d");
+        h.Back(Always);
+        h.Back(Always);
+        h.Back(Always);
+        // Стан: Current=a, вперед = [b, c, d] (верх — b).
 
-        h.Back(p => { asked.Add(p); return true; });
+        var result = h.Forward(p => p != @"C:\b");
 
-        Assert.Equal(new[] { @"C:\a" }, asked);
+        Assert.Equal(@"C:\c", result);
+        Assert.Equal(@"C:\c", h.Current);
+        // Невдалий «b» відкинуто; «a» лишився в «назад» як попередній стан.
+        Assert.True(h.CanGoForward);
+        Assert.Equal(@"C:\d", h.Forward(Always));
+        Assert.False(h.CanGoForward);
+        Assert.Equal(@"C:\c", h.Back(Always));
+    }
+
+    [Fact]
+    public void BackDelegate_IsCalledPerEntryUntilSuccess()
+    {
+        var h = new NavigationHistory();
+        h.Visit(@"C:\a");
+        h.Visit(@"C:\b");
+        h.Visit(@"C:\c");
+        var attempted = new List<string>();
+
+        h.Back(p => { attempted.Add(p); return p == @"C:\a"; });
+
+        Assert.Equal(new[] { @"C:\b", @"C:\a" }, attempted);
+    }
+
+    [Fact]
+    public void Replace_SetsCurrentWithoutTouchingStacks()
+    {
+        var h = new NavigationHistory();
+        h.Visit(@"C:\a");
+        h.Visit(@"C:\b");
+        h.Visit(@"C:\c");
+        h.Back(Always);
+        // Стан: Current=b, назад=[a], вперед=[c].
+
+        h.Replace(@"C:\parent");
+
+        Assert.Equal(@"C:\parent", h.Current);
+        Assert.True(h.CanGoBack);
+        Assert.True(h.CanGoForward);
+        Assert.Equal(@"C:\c", h.Forward(Always));
+        // Після Forward поточний «parent» іде в «назад» (звідки й повертається).
+        Assert.Equal(@"C:\parent", h.Back(Always));
+        Assert.Equal(@"C:\a", h.Back(Always));
+    }
+
+    [Fact]
+    public void Replace_DoesNotAddToBackStack()
+    {
+        var h = new NavigationHistory();
+        h.Visit(@"C:\a");
+
+        h.Replace(@"C:\b");
+
+        Assert.False(h.CanGoBack);
+        Assert.Equal(@"C:\b", h.Current);
+    }
+
+    [Fact]
+    public void Replace_OnEmptyHistory_SetsCurrent()
+    {
+        var h = new NavigationHistory();
+
+        h.Replace(@"C:\profile");
+
+        Assert.Equal(@"C:\profile", h.Current);
+        Assert.False(h.CanGoBack);
+        Assert.False(h.CanGoForward);
     }
 }
