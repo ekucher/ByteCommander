@@ -26,6 +26,15 @@ public sealed class ExactPathTests
     public void ParentForNewName_DriveRoot_Throws() =>
         Assert.ThrowsAny<Exception>(() => ExactPath.ParentForNewName(@"C:\"));
 
+    // ----- DirectoryName -----
+
+    [Theory]
+    [InlineData(@"C:\", @"C:\")]
+    [InlineData(@"C:\a", "a")]
+    [InlineData(@"C:\a\b\", "b")]
+    public void DirectoryName_MatchesDirectoryInfoName_RootKeepsDriveAndSlash(string path, string expected) =>
+        Assert.Equal(expected, ExactPath.DirectoryName(path));
+
     // ----- NeedsExact / Exact / Plain -----
 
     [Theory]

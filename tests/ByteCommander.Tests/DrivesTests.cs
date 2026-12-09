@@ -17,6 +17,17 @@ public sealed class DrivesTests
         Assert.Equal(expected, Drives.TypeName(type));
 
     [Fact]
+    public void Roots_ContainSystemDriveRoot_AndMatchList()
+    {
+        var systemRoot = Path.GetPathRoot(Environment.SystemDirectory)!;
+
+        var roots = Drives.Roots();
+
+        Assert.Contains(roots, r => string.Equals(r, systemRoot, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(Drives.List().Select(d => d.Root), roots);
+    }
+
+    [Fact]
     public void List_ContainsSystemDrive()
     {
         var systemRoot = Path.GetPathRoot(Environment.SystemDirectory)!;

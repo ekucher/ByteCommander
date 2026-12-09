@@ -10,6 +10,9 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
     public required string FullPath { get; init; }
     public bool IsDirectory { get; init; }
     public bool IsParent { get; init; }
+
+    /// <summary>Знімок для чистої логіки Core (без WPF-полів елемента).</summary>
+    public Core.Compare.PanelEntry ToEntry() => new(Name, FullPath, IsDirectory, IsParent);
     public long Size { get; init; }
     public DateTime Modified { get; init; }
     public FileAttributes Attributes { get; init; }

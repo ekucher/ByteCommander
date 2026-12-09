@@ -25,6 +25,9 @@ public static class Drives
         }
     }
 
+    /// <summary>Корені всіх дисків системи («C:\»…), без опитування стану тому.</summary>
+    public static IReadOnlyList<string> Roots() => DriveInfo.GetDrives().Select(d => d.Name).ToList();
+
     /// <summary>Усі диски системи; для неготового чи недоступного диска підпис містить лише тип (і «не готовий»).</summary>
     public static IReadOnlyList<DriveEntry> List()
     {

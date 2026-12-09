@@ -8,6 +8,7 @@ using ByteCommander.Controls;
 using ByteCommander.Core.Commands;
 using ByteCommander.Core.Compare;
 using ByteCommander.Core.Navigation;
+using ByteCommander.Core.Operations;
 using ByteCommander.Models;
 using ByteCommander.Services;
 
@@ -18,6 +19,7 @@ public partial class MainWindow : Window
     readonly AppSettings settings;
     CommandRegistry<Hotkey> commands = null!;
     readonly PanelOptions panelOptions = new();
+    readonly BookmarkList bookmarks;
     readonly DispatcherTimer toastTimer;
     FilePanel active;
     readonly CommandHistory history;
@@ -32,6 +34,7 @@ public partial class MainWindow : Window
         panelOptions.ShowHidden = settings.ShowHidden;
         active = LeftPanel;
         history = new CommandHistory(settings.CommandHistory);
+        bookmarks = new BookmarkList(settings.Bookmarks);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -64,7 +67,7 @@ public partial class MainWindow : Window
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-        var args = Environment.GetCommandLineArgs().Skip(1).Where(Directory.Exists).ToList();
+        var args = Environment.GetCommandLineArgs().Skip(1).Where(LocalPaths.DirectoryExists).ToList();
 
         LeftPanel.Init(settings.Left, home, panelOptions);
         RightPanel.Init(settings.Right, sys, panelOptions);
@@ -480,21 +483,19 @@ public partial class MainWindow : Window
     {
         var targets = active.GetTargets();
         if (targets.Count == 0) return;
-        var baseName = targets.Count == 1
-            ? (targets[0].IsDirectory ? targets[0].Name : Path.GetFileNameWithoutExtension(targets[0].Name))
-            : new DirectoryInfo(active.CurrentPath).Name.TrimEnd(':', '\\');
-        if (baseName.Length == 0) baseName = "архів";
+        var baseName = ArchiveNaming.SuggestBaseName(targets.Select(t => (t.Name, t.IsDirectory)).ToList(),
+            ExactPath.DirectoryName(active.CurrentPath));
         var dest = Prompts.Input(this, "Пакування", $"Запакувати {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} в архів:",
             Path.Combine(Other.CurrentPath, baseName + ".zip"), selectStem: true);
         if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
-        if (!full.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) full += ".zip";
+        full = ArchiveNaming.WithZipExtension(full);
         var paths = targets.Select(t => t.FullPath).ToList();
         _ = RunOperation("Пакування", (op, ct) => op.Pack(paths, full, ct));
     }
 
     void Unpack()
     {
-        var zips = active.GetTargets().Where(t => !t.IsDirectory && t.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        var zips = active.GetTargets().Where(t => !t.IsDirectory && ArchiveNaming.IsZip(t.Name))
                          .Select(t => t.FullPath).ToList();
         if (zips.Count == 0)
         {
@@ -656,9 +657,7 @@ public partial class MainWindow : Window
     }
 
     static PanelSnapshot Snapshot(FilePanel p) => new(p.CurrentPath,
-        p.GetTargets().Select(Entry).ToList(), p.CurrentItem is { } it ? Entry(it) : null);
-
-    static PanelEntry Entry(FileItem it) => new(it.Name, it.FullPath, it.IsDirectory, it.IsParent);
+        p.GetTargets().Select(i => i.ToEntry()).ToList(), p.CurrentItem?.ToEntry());
 
     /// <summary>Shift+F2: каталоги обох панелей.</summary>
     void CompareFolders() => OpenFolderCompare(LeftPanel.CurrentPath, RightPanel.CurrentPath);
@@ -679,65 +678,19 @@ public partial class MainWindow : Window
     void ShowPalette()
     {
         var entries = commands.All.Select(c => new PaletteEntry(c.Title, c.Gesture(), c.Glyph, c.Run)).ToList();
-        foreach (var b in settings.Bookmarks)
-        {
-            var p = b;
-            entries.Add(new PaletteEntry("Перейти: " + p, "закладка", "\uE734", () => { active.Navigate(p); active.FocusList(); }));
-        }
-        foreach (var d in DriveInfo.GetDrives())
-        {
-            var root = d.Name;
-            entries.Add(new PaletteEntry("Диск " + root, "", "\uEDA2", () => { active.Navigate(root); active.FocusList(); }));
-        }
+        entries.AddRange(PaletteEntries.Navigation(bookmarks.Items, Drives.Roots(), GoTo));
         new PaletteWindow(this, entries).Show();
     }
 
-    void ShowBookmarks()
-    {
-        var m = new ContextMenu();
-        int n = 1;
-        foreach (var b in settings.Bookmarks)
-        {
-            var path = b;
-            var mi = new MenuItem
-            {
-                Header = (n <= 9 ? $"_{n}   " : "     ") + UiKit.EscapeAccess(path),
-                Icon = UiKit.Glyph("\uE734"),
-                IsEnabled = Directory.Exists(path),
-            };
-            mi.Click += (_, _) =>
-            {
-                active.Navigate(path);
-                active.FocusList();
-            };
-            m.Items.Add(mi);
-            n++;
-        }
-        if (settings.Bookmarks.Count > 0) m.Items.Add(new Separator());
-        bool has = settings.Bookmarks.Contains(active.CurrentPath, StringComparer.OrdinalIgnoreCase);
-        m.Items.Add(UiKit.MakeMenuItem(has ? "\uE735" : "\uE734",
-            has ? "Прибрати поточний каталог із закладок" : "Додати поточний каталог до закладок", commands.Get("bookmarks.toggle").Gesture(), ToggleBookmark));
-        m.PlacementTarget = active;
-        m.Placement = PlacementMode.Relative;
-        m.HorizontalOffset = 60;
-        m.VerticalOffset = 80;
-        m.IsOpen = true;
-    }
+    void ShowBookmarks() =>
+        BookmarksMenu.Show(active, bookmarks, active.CurrentPath, commands.Get("bookmarks.toggle").Gesture(), GoTo, ToggleBookmark);
+
+    void GoTo(string path) { active.Navigate(path); active.FocusList(); }
 
     void ToggleBookmark()
     {
         var p = active.CurrentPath;
-        var existing = settings.Bookmarks.FirstOrDefault(b => string.Equals(b, p, StringComparison.OrdinalIgnoreCase));
-        if (existing != null)
-        {
-            settings.Bookmarks.Remove(existing);
-            ShowToast("Закладку прибрано: " + p);
-        }
-        else
-        {
-            settings.Bookmarks.Add(p);
-            ShowToast("Закладку додано: " + p);
-        }
+        ShowToast((bookmarks.Toggle(p) == BookmarkChange.Removed ? "Закладку прибрано: " : "Закладку додано: ") + p);
         settings.Save();
     }
 

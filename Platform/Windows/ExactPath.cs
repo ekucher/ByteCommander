@@ -68,7 +68,13 @@ public static class ExactPath
     public static bool SameVolume(string a, string b) =>
         string.Equals(Path.GetPathRoot(Plain(Path.GetFullPath(a))), Path.GetPathRoot(Plain(Path.GetFullPath(b))), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>"C:\a" → "C:\a\": шлях, який операції сприймають як каталог призначення.</summary>
+    /// <summary>
+    /// Ім’я останнього компонента шляху як у <see cref="DirectoryInfo.Name"/>: для кореня диска — «C:\»
+    /// (на відміну від <see cref="Path.GetFileName(string)"/>, що дає порожній рядок).
+    /// </summary>
+    public static string DirectoryName(string path) => new DirectoryInfo(path).Name;
+
+    /// <summary>"C:\a" → "C:\a\":шлях, який операції сприймають як каталог призначення.</summary>
     public static string AsDirTarget(string path) => path.TrimEnd('\\', '/') + "\\";
 
     /// <summary>Той самий елемент переліку, але з точним шляхом (див. <see cref="Exact(string)"/>).</summary>
