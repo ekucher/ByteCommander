@@ -50,14 +50,7 @@
             </Grid>
 
             <!-- Фільтр (Ctrl+F) -->
-            <Border Grid.Row="2" x:Name="FilterBar" Visibility="Collapsed" Margin="6,0,6,6">
-                <DockPanel>
-                    <TextBlock Text="&#xE71C;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentBrush}"
-                               VerticalAlignment="Center" Margin="4,0,8,0"/>
-                    <TextBox x:Name="FilterBox" TextChanged="FilterBox_TextChanged" PreviewKeyDown="FilterBox_PreviewKeyDown"
-                             ToolTip="Фільтр за частиною імені · Esc — закрити"/>
-                </DockPanel>
-            </Border>
+            <local:FilterBar Grid.Row="2" x:Name="Filter" Visibility="Collapsed" Margin="6,0,6,6"/>
 
             <!-- Список файлів -->
             <ListView Grid.Row="3" x:Name="List" Margin="3,0" SelectionMode="Single" ItemContainerStyle="{StaticResource FileRow}"

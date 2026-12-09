@@ -33,7 +33,6 @@ public partial class FilePanel : UserControl
     string displayedPath = "";
     readonly Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
-    bool suppressFilter;
     readonly DirectoryWatcher watcher = new();
     readonly DispatcherTimer refreshTimer;
     readonly DispatcherTimer quickTimer;
@@ -52,6 +51,9 @@ public partial class FilePanel : UserControl
         Strip.NewTabRequested += StripNewTab;
         Strip.TabClicked += StripTabClicked;
         Strip.TabCloseRequested += t => CloseTab(t);
+        Filter.FilterChanged += FilterChanged;
+        Filter.CloseRequested += CloseFilter;
+        Filter.FocusListRequested += FocusList;
         sortColumns = new()
         {
             [SortKey.Name] = (ColName, "Ім’я"),
@@ -142,11 +144,8 @@ public partial class FilePanel : UserControl
 
         if (changed)
         {
-            suppressFilter = true;
-            FilterBox.Text = "";
-            suppressFilter = false;
+            Filter.Reset();
             view.SetFilter("");
-            FilterBar.Visibility = Visibility.Collapsed;
             ClearQuickSearch();
             watcher.Watch(full);
         }
@@ -572,45 +571,22 @@ public partial class FilePanel : UserControl
     // Фільтр і швидкий пошук
     // =====================================================================
 
-    public void ShowFilter()
-    {
-        FilterBar.Visibility = Visibility.Visible;
-        FilterBox.Focus();
-        FilterBox.SelectAll();
-    }
+    public void ShowFilter() => Filter.Show();
 
     void CloseFilter()
     {
-        suppressFilter = true;
-        FilterBox.Text = "";
-        suppressFilter = false;
-        FilterBar.Visibility = Visibility.Collapsed;
+        Filter.Reset();
         view.SetFilter("");
         Apply(CurrentItem?.Name, false);
         UpdateStatus();
         FocusList();
     }
 
-    void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
+    void FilterChanged(string text)
     {
-        if (suppressFilter) return;
-        view.SetFilter(FilterBox.Text.Trim());
+        view.SetFilter(text);
         Apply(CurrentItem?.Name, false);
         UpdateStatus();
-    }
-
-    void FilterBox_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-        {
-            CloseFilter();
-            e.Handled = true;
-        }
-        else if (e.Key is Key.Down or Key.Enter)
-        {
-            FocusList();
-            e.Handled = true;
-        }
     }
 
     void DoQuickSearch()
@@ -685,7 +661,7 @@ public partial class FilePanel : UserControl
                     ClearQuickSearch();
                     e.Handled = true;
                 }
-                else if (FilterBar.Visibility == Visibility.Visible)
+                else if (Filter.IsOpen)
                 {
                     CloseFilter();
                     e.Handled = true;
