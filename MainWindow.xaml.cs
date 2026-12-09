@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using ByteCommander.Controls;
 using ByteCommander.Core.Commands;
+using ByteCommander.Core.Compare;
 using ByteCommander.Core.Navigation;
 using ByteCommander.Models;
 using ByteCommander.Services;
@@ -635,36 +636,29 @@ public partial class MainWindow : Window
     /// </summary>
     void CompareFiles()
     {
-        var files = active.GetTargets().Where(t => !t.IsDirectory).ToList();
-        if (active.GetTargets().Count == 2 && files.Count == 2)
+        switch (ComparePairResolver.Resolve(Snapshot(active), Snapshot(Other), active == LeftPanel,
+                    LocalPaths.FileExists, LocalPaths.DirectoryExists))
         {
-            OpenFileCompare(files[0].FullPath, files[1].FullPath);
-            return;
+            case CompareRequest.Files f:
+                OpenFileCompare(f.Left, f.Right);
+                break;
+            case CompareRequest.Folders d:
+                OpenFolderCompare(d.Left, d.Right);
+                break;
+            case CompareRequest.AskFile ask:
+                var input = Prompts.Input(this, "Порівняти з…", $"Порівняти «{active.CurrentItem!.Name}» з файлом:", ask.Suggested);
+                if (ResolveInputPath(input) is not { } path) { active.FocusList(); return; }
+                if (!LocalPaths.FileExists(path)) { Prompts.Error(this, $"Файл не знайдено:\n{path}"); return; }
+                var pair = ask.Complete(path);
+                OpenFileCompare(pair.Left, pair.Right);
+                break;
         }
-        if (active.CurrentItem is not { IsParent: false } cur)
-        {
-            CompareFolders();
-            return;
-        }
-        string sameName = Path.Combine(Other.CurrentPath, cur.Name);
-        if (cur.IsDirectory)
-        {
-            var otherDir = Directory.Exists(sameName) ? sameName : Other.CurrentPath;
-            OpenFolderCompare(active == LeftPanel ? cur.FullPath : otherDir, active == LeftPanel ? otherDir : cur.FullPath);
-            return;
-        }
-        string? other = File.Exists(sameName) ? sameName
-            : Other.CurrentItem is { IsDirectory: false, IsParent: false } oi ? oi.FullPath : null;
-        if (other == null)
-        {
-            var input = Prompts.Input(this, "Порівняти з…", $"Порівняти «{cur.Name}» з файлом:", sameName);
-            if (ResolveInputPath(input) is not { } path) { active.FocusList(); return; }
-            if (!File.Exists(path)) { Prompts.Error(this, $"Файл не знайдено:\n{path}"); return; }
-            other = path;
-        }
-        if (active == LeftPanel) OpenFileCompare(cur.FullPath, other);
-        else OpenFileCompare(other, cur.FullPath);
     }
+
+    static PanelSnapshot Snapshot(FilePanel p) => new(p.CurrentPath,
+        p.GetTargets().Select(Entry).ToList(), p.CurrentItem is { } it ? Entry(it) : null);
+
+    static PanelEntry Entry(FileItem it) => new(it.Name, it.FullPath, it.IsDirectory, it.IsParent);
 
     /// <summary>Shift+F2: каталоги обох панелей.</summary>
     void CompareFolders() => OpenFolderCompare(LeftPanel.CurrentPath, RightPanel.CurrentPath);
