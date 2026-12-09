@@ -10,6 +10,14 @@ public static class UiKit
     /// <summary>Екранування підкреслень, щоб WPF не робив із них клавіші доступу.</summary>
     public static string EscapeAccess(string s) => s.Replace("_", "__");
 
+    /// <summary>Найближчий предок (або сам елемент) типу <typeparamref name="T"/> у візуальному чи логічному дереві; null, якщо немає.</summary>
+    public static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null && d is not T)
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        return d as T;
+    }
+
     /// <summary>Тло й текст вікна через посилання на ресурси — вікно перефарбовується при зміні теми.</summary>
     public static void ApplyWindowTheme(Window w)
     {

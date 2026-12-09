@@ -41,7 +41,9 @@ public partial class FilePanel : UserControl
     bool isActivePanel;
     Point dragStart;
     FileItem? dragItem;
-    static FilePanel? dragSource;
+    /// <summary>Формат даних перетягування з Id панелі-джерела: скидання на ту саму панель не має ефекту.</summary>
+    const string DragSourceFormat = "ByteCommander.DragSourcePanel";
+    readonly string dragId = Guid.NewGuid().ToString("N");
 
     public FilePanel()
     {
@@ -736,15 +738,8 @@ public partial class FilePanel : UserControl
     // Миша, контекстне меню, drag & drop
     // =====================================================================
 
-    static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
-    {
-        while (d != null && d is not T)
-            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
-        return d as T;
-    }
-
     static FileItem? ItemFromEvent(RoutedEventArgs e) =>
-        FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject)?.DataContext as FileItem;
+        UiKit.FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject)?.DataContext as FileItem;
 
     void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -790,15 +785,8 @@ public partial class FilePanel : UserControl
         var targets = dragItem.IsMarked ? items.Where(i => i.IsMarked).ToList() : new List<FileItem> { dragItem };
         dragItem = null;
         var data = new DataObject(DataFormats.FileDrop, targets.Select(t => t.FullPath).ToArray());
-        dragSource = this;
-        try
-        {
-            DragDrop.DoDragDrop(List, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
-        }
-        finally
-        {
-            dragSource = null;
-        }
+        data.SetData(DragSourceFormat, dragId);
+        DragDrop.DoDragDrop(List, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
     }
 
     void List_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -859,28 +847,21 @@ public partial class FilePanel : UserControl
     {
         var it = ItemFromEvent(e);
         if (it is { IsDirectory: true }) return it.FullPath;
-        if (dragSource == this) return null; // на порожнє місце своєї ж панелі — нічого
+        if (e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого
         return CurrentPath;
     }
 
-    static DragDropEffects ChooseEffect(DragEventArgs e, string[] files, string target)
-    {
-        bool move;
-        if ((e.KeyStates & DragDropKeyStates.ShiftKey) != 0) move = true;
-        else if ((e.KeyStates & DragDropKeyStates.ControlKey) != 0) move = false;
-        else move = ExactPath.SameVolume(files[0], target); // як у Провіднику: той самий диск — переміщення
-
-        foreach (var f in files)
+    static DragDropEffects ChooseEffect(DragEventArgs e, string[] files, string target) =>
+        DropPolicy.Choose(files, target,
+            shift: (e.KeyStates & DragDropKeyStates.ShiftKey) != 0,
+            ctrl: (e.KeyStates & DragDropKeyStates.ControlKey) != 0,
+            allowCopy: (e.AllowedEffects & DragDropEffects.Copy) != 0,
+            allowMove: (e.AllowedEffects & DragDropEffects.Move) != 0) switch
         {
-            if (ExactPath.PathEquals(f, target) || ExactPath.IsSubPathOf(target, f)) return DragDropEffects.None;
-            if (move && ExactPath.PathEquals(Path.GetDirectoryName(f) ?? "", target)) return DragDropEffects.None;
-        }
-
-        var eff = move ? DragDropEffects.Move : DragDropEffects.Copy;
-        if ((e.AllowedEffects & eff) == 0)
-            eff = (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : DragDropEffects.None;
-        return eff;
-    }
+            DropAction.Move => DragDropEffects.Move,
+            DropAction.Copy => DragDropEffects.Copy,
+            _ => DragDropEffects.None,
+        };
 
     void List_DragOver(object sender, DragEventArgs e)
     {
