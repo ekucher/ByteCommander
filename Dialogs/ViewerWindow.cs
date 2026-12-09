@@ -1,10 +1,8 @@
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using ByteCommander.Services;
 using ByteCommander.Viewer;
 
@@ -23,16 +21,10 @@ public enum ViewerMode { View, Edit, Hex }
 /// </summary>
 public sealed class ViewerWindow : Window
 {
-    static readonly HashSet<string> ImageExt = new(StringComparer.OrdinalIgnoreCase)
-        { ".png", ".jpg", ".jpeg", ".jfif", ".bmp", ".gif", ".ico", ".tif", ".tiff", ".webp" };
-
-    /// <summary>До цього розміру текст відкривається в TextBox (і в редакторі); більші — віртуально.</summary>
-    const int MaxTextBoxBytes = 8 * 1024 * 1024;
-
     /// <summary>Що зараз показано: текстове поле, віртуальний перегляд чи зображення.</summary>
     enum Display { Text, Large, Image }
 
-    string path;
+    readonly ViewerDocument doc;
     readonly bool edit;
     readonly TextBox text;
     readonly LargeFileView large = new();
@@ -41,15 +33,10 @@ public sealed class ViewerWindow : Window
     readonly TextBox findBox = new() { Width = 320 };
     readonly Border findBar;
     readonly Button encButton, wrapButton, hexButton, saveButton, followButton;
-    Encoding enc = new UTF8Encoding(false);
-    bool encChosen, hex, hexDecided, dirty, loading;
+    bool hex, hexDecided, loading;
     Display display;
     CancellationTokenSource? findCts;
     string baseInfo = "";
-    /// <summary>Стан файлу, коли редактор читав або востаннє записав його.</summary>
-    FileStamp? loadedStamp;
-    /// <summary>Частину байтів не вдалося прочитати: збереження їх змінило б.</summary>
-    bool lossy;
     /// <summary>Під час стеження файл за шляхом зник (видалили; при ротації новий може з’явитися).</summary>
     bool fileMissing;
     /// <summary><see cref="HighlightOffset"/> уже показано (не повторювати при перевідкритті / F4).</summary>
@@ -64,8 +51,8 @@ public sealed class ViewerWindow : Window
 
     public ViewerWindow(string path, ViewerMode mode)
     {
-        this.path = path;
         edit = mode == ViewerMode.Edit;
+        doc = new ViewerDocument(path, edit);
         if (mode == ViewerMode.Hex) hex = hexDecided = true;
         Width = 1040;
         Height = 740;
@@ -90,11 +77,7 @@ public sealed class ViewerWindow : Window
         };
         text.TextChanged += (_, _) =>
         {
-            if (!loading && edit && !dirty)
-            {
-                dirty = true;
-                UpdateTitle();
-            }
+            if (!loading && doc.MarkEdited()) UpdateTitle();
         };
         large.StatusChanged += UpdateLargeInfo;
         large.FollowChanged += UpdateLargeInfo;
@@ -203,7 +186,7 @@ public sealed class ViewerWindow : Window
     }
 
     void UpdateTitle() =>
-        Title = (dirty ? "● " : "") + Path.GetFileName(path) + (edit ? " — редактор" : " — перегляд") + "  ·  " + Path.GetDirectoryName(path);
+        Title = (doc.Dirty ? "● " : "") + Path.GetFileName(doc.Path) + (edit ? " — редактор" : " — перегляд") + "  ·  " + Path.GetDirectoryName(doc.Path);
 
     // ------------------------------------------------------------------ завантаження
 
@@ -211,27 +194,25 @@ public sealed class ViewerWindow : Window
     {
         try
         {
-            if (!edit && !hex && ImageExt.Contains(Path.GetExtension(path)) && TryShowImage()) return;
+            if (!edit && !hex && ViewerDocument.IsImage(doc.Path) && TryShowImage()) return;
 
-            var fi = new FileInfo(path);
-            if (edit && fi.Length > MaxTextBoxBytes)
+            var probe = doc.Probe();
+            if (probe.TooLargeForEditor)
             {
-                Prompts.Error(this, $"Файл завеликий для вбудованого редактора (понад {SizeFormat.FormatSize(MaxTextBoxBytes)}). Відкрийте його на перегляд (F3).");
+                Prompts.Error(this, $"Файл завеликий для вбудованого редактора (понад {SizeFormat.FormatSize(ViewerDocument.MaxTextBoxBytes)}). Відкрийте його на перегляд (F3).");
                 Close();
                 return;
             }
 
-            var head = ReadHead((int)Math.Min(fi.Length, 64 * 1024));
             if (!edit && !hexDecided)
             {
-                hex = TextEncodings.LooksBinary(head);
+                hex = probe.LooksBinary;
                 hexDecided = true;
             }
-            if (!encChosen) enc = TextEncodings.Detect(head, truncated: fi.Length > head.Length);
 
             // Поки ввімкнене стеження, файл лишається у віртуальному режимі (переживає ротацію, F4, кодування).
-            if (!edit && (hex || large.Follow || fi.Length > MaxTextBoxBytes)) ShowLarge(fi);
-            else ShowSmallText(fi);
+            if (!edit && (hex || large.Follow || probe.Length > ViewerDocument.MaxTextBoxBytes)) ShowLarge();
+            else ShowSmallText(probe.Length);
         }
         catch (Exception ex)
         {
@@ -244,32 +225,29 @@ public sealed class ViewerWindow : Window
         wrapButton.Visibility = display == Display.Text ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    void ShowSmallText(FileInfo fi)
+    void ShowSmallText(long length)
     {
         SetContent(Display.Text, text);
-        // До читання: зміна, що трапиться посеред нього, теж буде помічена під час збереження.
-        loadedStamp = FileStamp.Of(path);
-        var bytes = ReadHead((int)fi.Length);
+        var decoded = doc.LoadText(length);
         loading = true;
-        text.Text = TextEncodings.Decode(bytes, enc);
+        text.Text = decoded;
         loading = false;
-        lossy = edit && !TextEncodings.IsLossless(bytes, enc);
         text.CaretIndex = 0;
         text.ScrollToHome();
-        info.Text = $"{SizeFormat.FormatSize(fi.Length)}  ·  {TextEncodings.NameOf(enc)}  ·  {Rows(TextEncodings.CountLines(text.Text))}"
+        info.Text = $"{SizeFormat.FormatSize(length)}  ·  {TextEncodings.NameOf(doc.Encoding)}  ·  {Rows(TextEncodings.CountLines(text.Text))}"
                     + (edit ? "" : FollowHint)
-                    + (lossy ? "  ·  ⚠ не всі байти прочитано — перевірте кодування" : "");
+                    + (doc.Lossy ? "  ·  ⚠ не всі байти прочитано — перевірте кодування" : "");
         text.Focus();
     }
 
-    void ShowLarge(FileInfo fi)
+    void ShowLarge()
     {
         fileMissing = false;
         SetContent(Display.Large, large);
-        baseInfo = !hex ? TextEncodings.NameOf(enc)
+        baseInfo = !hex ? TextEncodings.NameOf(doc.Encoding)
             : HighlightOffset is long off ? $"HEX  ·  перша відмінність — байт {off:N0} (0x{off:X})"
             : "HEX";
-        large.SetSource(hex ? new HexRowSource(path) : new TextRowSource(path, enc));
+        large.SetSource(hex ? new HexRowSource(doc.Path) : new TextRowSource(doc.Path, doc.Encoding));
         large.Focus();
         if (hex && HighlightOffset is long at && !offsetShown)
         {
@@ -310,59 +288,22 @@ public sealed class ViewerWindow : Window
         content.Children.Add(element);
     }
 
-    byte[] ReadHead(int count)
-    {
-        var buf = new byte[count];
-        using var fs = SharedFile.OpenShared(path);
-        int read = fs.ReadAtLeast(buf, count, throwOnEndOfStream: false);
-        return read < count ? buf[..read] : buf;
-    }
-
     bool TryShowImage()
     {
-        try
-        {
-            var bmp = new BitmapImage();
-            using (var fs = File.OpenRead(path))
-            {
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = fs;
-                bmp.EndInit();
-            }
-            bmp.Freeze();
-            var img = new Image { Source = bmp, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(8) };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            SetContent(Display.Image, img);
-            info.Text = $"{bmp.PixelWidth} × {bmp.PixelHeight} px  ·  {SizeFormat.FormatSize(new FileInfo(path).Length)}  ·  ← → — попереднє / наступне зображення";
-            UpdateTitle();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        if (ImageFiles.Load(doc.Path) is not { } loaded) return false;
+        var img = new Image { Source = loaded.Bitmap, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(8) };
+        RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+        SetContent(Display.Image, img);
+        info.Text = $"{loaded.Bitmap.PixelWidth} × {loaded.Bitmap.PixelHeight} px  ·  {SizeFormat.FormatSize(loaded.Length)}  ·  ← → — попереднє / наступне зображення";
+        UpdateTitle();
+        return true;
     }
 
     void NextImage(int dir)
     {
-        var folder = Path.GetDirectoryName(path);
-        if (folder == null) return;
-        List<string> list;
-        try
-        {
-            list = Directory.EnumerateFiles(folder).Where(f => ImageExt.Contains(Path.GetExtension(f))).ToList();
-        }
-        catch
-        {
-            return;
-        }
-        list.Sort(NativeMethods.StrCmpLogicalW);
-        if (list.Count == 0) return;
-        int i = list.FindIndex(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase));
-        i = ((i < 0 ? 0 : i + dir) % list.Count + list.Count) % list.Count;
-        path = list[i];
-        if (!TryShowImage()) info.Text = "Не вдалося відкрити " + Path.GetFileName(path);
+        if (ImageFiles.Neighbor(doc.Path, dir) is not { } next) return;
+        doc.Path = next;
+        if (!TryShowImage()) info.Text = "Не вдалося відкрити " + Path.GetFileName(doc.Path);
     }
 
     // ------------------------------------------------------------------ дії
@@ -372,11 +313,9 @@ public sealed class ViewerWindow : Window
         var m = new ContextMenu();
         foreach (var choice in TextEncodings.Choices)
         {
-            m.Items.Add(UiKit.MakeMenuItem(TextEncodings.NameOf(enc) == choice.Name ? "\uE73E" : "", choice.Name, null, () =>
+            m.Items.Add(UiKit.MakeMenuItem(TextEncodings.NameOf(doc.Encoding) == choice.Name ? "\uE73E" : "", choice.Name, null, () =>
             {
-                enc = choice.Create();
-                encChosen = true;
-                if (!dirty) Load();
+                if (doc.ChooseEncoding(choice.Create())) Load();
             }));
         }
         m.PlacementTarget = encButton;
@@ -499,25 +438,21 @@ public sealed class ViewerWindow : Window
     bool Save()
     {
         if (!edit) return true;
-        var outcome = TextSaveDialogs.Run(this, [new PendingText(path, text.Text, enc, loadedStamp, lossy)]);
+        var outcome = TextSaveDialogs.Run(this, [doc.Pending(text.Text)]);
         if (outcome.Error != null) Prompts.Error(this, "Не вдалося зберегти файл:\n" + outcome.Error);
         if (!outcome.Completed) return false;
 
         var saved = outcome.Saved[0];
-        loadedStamp = saved.Stamp;
-        lossy = false;
-        enc = saved.Encoding;
-        encChosen = true;
-        dirty = false;
+        doc.MarkSaved(saved);
         UpdateTitle();
-        info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(enc)}  ·  {SizeFormat.FormatSize(saved.Size)}";
+        info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(doc.Encoding)}  ·  {SizeFormat.FormatSize(saved.Size)}";
         return true;
     }
 
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!dirty) return;
-        int r = Prompts.Ask(this, "Незбережені зміни", $"Зберегти зміни у «{Path.GetFileName(path)}»?",
+        if (!doc.Dirty) return;
+        int r = Prompts.Ask(this, "Незбережені зміни", $"Зберегти зміни у «{Path.GetFileName(doc.Path)}»?",
             new[] { "Зберегти", "Не зберігати", "Скасувати" }, 0, 2);
         if (r == 2 || (r == 0 && !Save())) e.Cancel = true;
     }
