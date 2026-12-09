@@ -40,7 +40,6 @@ AR-12 | Compare/FolderCompareWindow.xaml.cs | 1
 AR-12 | Dialogs/SearchWindow.cs | 1
 AR-12 | MainWindow.xaml.cs | 2
 AR-12 | Services/FileOperation.cs | 3
-AR-12 | Util.cs | 1
 AR-12 | Viewer/RowSources.cs | 1
 
 # Примітка: Services/ShellIcons.cs#Cache — static readonly Dictionary без синхронізації (mutable вміст);
