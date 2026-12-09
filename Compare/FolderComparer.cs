@@ -64,8 +64,11 @@ public static class FolderComparer
     {
         var root = new FolderEntry
         {
-            Name = "", RelativePath = "", IsDirectory = true,
-            Left = new DirectoryInfo(left), Right = new DirectoryInfo(right),
+            Name = "",
+            RelativePath = "",
+            IsDirectory = true,
+            Left = new DirectoryInfo(left),
+            Right = new DirectoryInfo(right),
         };
         Fill(root, options, ct, progress);
         return root;
@@ -83,7 +86,7 @@ public static class FolderComparer
             if (side is not DirectoryInfo d || (nested && IsLink(d))) return [];
             try
             {
-                return d.EnumerateFileSystemInfos("*", ShallowListing).Select(e => Util.Exact(e)).ToList();
+                return d.EnumerateFileSystemInfos("*", ShallowListing).Select(e => ExactPath.Exact(e)).ToList();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -131,8 +134,11 @@ public static class FolderComparer
         bool isDir = (l ?? r) is DirectoryInfo;
         var e = new FolderEntry
         {
-            Name = name, RelativePath = parentRel.Length == 0 ? name : Path.Combine(parentRel, name),
-            IsDirectory = isDir, Left = l, Right = r,
+            Name = name,
+            RelativePath = parentRel.Length == 0 ? name : Path.Combine(parentRel, name),
+            IsDirectory = isDir,
+            Left = l,
+            Right = r,
             Status = l == null ? EntryStatus.RightOnly : r == null ? EntryStatus.LeftOnly : EntryStatus.Same,
         };
         if (isDir)
@@ -152,7 +158,7 @@ public static class FolderComparer
         bool same;
         try
         {
-            same = l.Length == r.Length && (o.ByContent ? Util.FilesEqual(l.FullName, r.FullName, ct) : sameTime);
+            same = l.Length == r.Length && (o.ByContent ? SharedFile.FilesEqual(l.FullName, r.FullName, ct) : sameTime);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

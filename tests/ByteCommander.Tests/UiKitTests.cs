@@ -13,6 +13,5 @@ public sealed class UiKitTests
     public void EscapeAccess_подвоює_підкреслення(string input, string expected)
     {
         Assert.Equal(expected, UiKit.EscapeAccess(input));
-        Assert.Equal(expected, Util.EscapeAccess(input));
     }
 }

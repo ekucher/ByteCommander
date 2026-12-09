@@ -117,7 +117,7 @@ public partial class FilePanel : UserControl
         List<FileItem> list;
         try
         {
-            full = Util.NormalizeDir(path);
+            full = ExactPath.NormalizeDir(path);
             list = LoadItems(full);
         }
         catch (Exception ex)
@@ -177,7 +177,7 @@ public partial class FilePanel : UserControl
             result.Add(new FileItem
             {
                 Name = fsi.Name,
-                FullPath = Util.Exact(fsi.FullName),
+                FullPath = ExactPath.Exact(fsi.FullName),
                 IsDirectory = isDir,
                 Size = isDir ? 0 : ((FileInfo)fsi).Length,
                 Modified = fsi.LastWriteTime,
@@ -295,7 +295,7 @@ public partial class FilePanel : UserControl
         if (it == null) return;
         if (it.IsParent) GoUp();
         else if (it.IsDirectory) Navigate(it.FullPath);
-        else Util.ShellOpen(it.FullPath, CurrentPath);
+        else ShellLauncher.ShellOpen(it.FullPath, CurrentPath);
     }
 
     public void EnterCurrentDir()
@@ -328,7 +328,7 @@ public partial class FilePanel : UserControl
         {
             var target = from.Pop();
             var cur = CurrentPath;
-            string? sel = Util.PathEquals(Path.GetDirectoryName(cur) ?? "", target) ? Path.GetFileName(cur) : null;
+            string? sel = ExactPath.PathEquals(Path.GetDirectoryName(cur) ?? "", target) ? Path.GetFileName(cur) : null;
             if (Navigate(target, sel, addHistory: false))
             {
                 to.Push(cur);
@@ -481,11 +481,11 @@ public partial class FilePanel : UserControl
 
     public void MarkByMask(string mask, bool mark)
     {
-        var masks = Util.SplitMasks(mask);
+        var masks = NameMask.SplitMasks(mask);
         foreach (var i in items)
         {
             if (i.IsParent || (mark && i.IsDirectory)) continue;
-            if (Util.MatchAny(masks, i.Name)) i.IsMarked = mark;
+            if (NameMask.MatchAny(masks, i.Name)) i.IsMarked = mark;
         }
         UpdateStatus();
     }
@@ -495,7 +495,7 @@ public partial class FilePanel : UserControl
         if (!it.IsDirectory || it.IsParent || it.IsSizeCalculating) return;
         it.IsSizeCalculating = true;
         var path = it.FullPath;
-        Task.Run(() => Util.DirectorySize(path)).ContinueWith(t =>
+        Task.Run(() => SharedFile.DirectorySize(path)).ContinueWith(t =>
         {
             it.DirSize = t.IsCompletedSuccessfully ? t.Result : null;
             UpdateStatus();
@@ -552,20 +552,20 @@ public partial class FilePanel : UserControl
     void UpdatePathBar()
     {
         var path = CurrentPath;
-        var root = Path.GetPathRoot(Util.Plain(path)) ?? path;
+        var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
         DriveText.Text = root.TrimEnd('\\');
         DriveIcon.Source = ShellIcons.GetDrive(root);
 
         CrumbPanel.Children.Clear();
         var segs = new List<(string name, string path)>();
         for (var di = new DirectoryInfo(path); di != null; di = di.Parent)
-            segs.Insert(0, (di.Parent == null ? Util.Plain(di.FullName).TrimEnd('\\') : di.Name, di.FullName));
+            segs.Insert(0, (di.Parent == null ? ExactPath.Plain(di.FullName).TrimEnd('\\') : di.Name, di.FullName));
 
         for (int i = 0; i < segs.Count; i++)
         {
             if (i > 0)
             {
-                var sep = Util.Glyph("", 9);
+                var sep = UiKit.Glyph("", 9);
                 sep.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
                 sep.Margin = new Thickness(1, 1, 1, 0);
                 CrumbPanel.Children.Add(sep);
@@ -590,8 +590,8 @@ public partial class FilePanel : UserControl
         try
         {
             var d = new DriveInfo(Path.GetPathRoot(CurrentPath)!);
-            FreeText.Text = $"{Util.FormatSize(d.AvailableFreeSpace)} вільно";
-            FreeText.ToolTip = $"{d.VolumeLabel}  ·  вільно {Util.FormatSize(d.AvailableFreeSpace)} з {Util.FormatSize(d.TotalSize)}";
+            FreeText.Text = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} вільно";
+            FreeText.ToolTip = $"{d.VolumeLabel}  ·  вільно {SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
         }
         catch
         {
@@ -621,8 +621,8 @@ public partial class FilePanel : UserControl
             }
         }
         StatusLeft.Text = marked > 0
-            ? $"Виділено {marked} з {files + dirs}  ·  {Util.FormatSize(markedSize)}"
-            : $"{Util.Count(dirs, "каталог", "каталоги", "каталогів")}, {Util.Count(files, "файл", "файли", "файлів")}  ·  {Util.FormatSize(total)}";
+            ? $"Виділено {marked} з {files + dirs}  ·  {SizeFormat.FormatSize(markedSize)}"
+            : $"{SizeFormat.Count(dirs, "каталог", "каталоги", "каталогів")}, {SizeFormat.Count(files, "файл", "файли", "файлів")}  ·  {SizeFormat.FormatSize(total)}";
         StatusRight.Text = filter.Length > 0 ? $"фільтр: «{filter}»" : "";
     }
 
@@ -686,7 +686,7 @@ public partial class FilePanel : UserControl
                 if (d.IsReady)
                 {
                     label = string.IsNullOrEmpty(d.VolumeLabel) ? DriveTypeName(d.DriveType) : d.VolumeLabel;
-                    extra = $"{Util.FormatSize(d.AvailableFreeSpace)} з {Util.FormatSize(d.TotalSize)}";
+                    extra = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
                 }
                 else label = DriveTypeName(d.DriveType) + " — не готовий";
             }
@@ -696,7 +696,7 @@ public partial class FilePanel : UserControl
             }
             var mi = new MenuItem
             {
-                Header = $"_{root[0]}:   {Util.EscapeAccess(label)}",
+                Header = $"_{root[0]}:   {UiKit.EscapeAccess(label)}",
                 InputGestureText = extra,
                 Icon = new Image { Source = ShellIcons.GetDrive(root), Width = 16, Height = 16 },
             };
@@ -711,7 +711,7 @@ public partial class FilePanel : UserControl
         void Place(string glyph, string title, string? path)
         {
             if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return;
-            menu.Items.Add(Util.MakeMenuItem(glyph, title, null, () =>
+            menu.Items.Add(UiKit.MakeMenuItem(glyph, title, null, () =>
             {
                 Navigate(path);
                 FocusList();
@@ -1024,12 +1024,12 @@ public partial class FilePanel : UserControl
         bool move;
         if ((e.KeyStates & DragDropKeyStates.ShiftKey) != 0) move = true;
         else if ((e.KeyStates & DragDropKeyStates.ControlKey) != 0) move = false;
-        else move = Util.SameVolume(files[0], target); // як у Провіднику: той самий диск — переміщення
+        else move = ExactPath.SameVolume(files[0], target); // як у Провіднику: той самий диск — переміщення
 
         foreach (var f in files)
         {
-            if (Util.PathEquals(f, target) || Util.IsSubPathOf(target, f)) return DragDropEffects.None;
-            if (move && Util.PathEquals(Path.GetDirectoryName(f) ?? "", target)) return DragDropEffects.None;
+            if (ExactPath.PathEquals(f, target) || ExactPath.IsSubPathOf(target, f)) return DragDropEffects.None;
+            if (move && ExactPath.PathEquals(Path.GetDirectoryName(f) ?? "", target)) return DragDropEffects.None;
         }
 
         var eff = move ? DragDropEffects.Move : DragDropEffects.Copy;
