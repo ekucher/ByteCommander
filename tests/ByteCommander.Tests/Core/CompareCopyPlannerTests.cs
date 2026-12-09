@@ -110,4 +110,71 @@ public sealed class CompareCopyPlannerTests
         Assert.Empty(plan.Groups);
         Assert.Empty(plan.NewerOnTarget);
     }
+
+    [Fact]
+    public void SelectedDirectoryAndNewerFileInside_FileListedExactlyOnce()
+    {
+        var f = File("d\\n.txt", targetNewer: true);
+        var plan = CompareCopyPlanner.Plan([Dir("d", f), f]);
+        Assert.Equal(["d\\n.txt"], plan.NewerOnTarget);
+    }
+
+    [Fact]
+    public void NestedCheck_IgnoresCase()
+    {
+        var plan = CompareCopyPlanner.Plan([Dir("D"), File("d\\x")]);
+        Assert.Equal(["D"], Assert.Single(plan.Groups).RelativeSources);
+    }
+
+    [Fact]
+    public void NodeUnderSelectedButNotPickedDirectory_IsDropped()
+    {
+        // Як в оригіналі: вкладеність звіряється з усім вибором, а не лише з відібраним.
+        var dirSame = new CompareNode("d", true, true, false, false, NoChildren);
+        var plan = CompareCopyPlanner.Plan([dirSame, File("d\\x.txt")]);
+        Assert.Empty(plan.Groups);
+    }
+
+    [Fact]
+    public void TargetNewerOnDirectoryNode_IsIgnored()
+    {
+        var d = new CompareNode("d", true, true, true, true, NoChildren);
+        Assert.Empty(CompareCopyPlanner.Plan([d]).NewerOnTarget);
+    }
+
+    [Fact]
+    public void NewerFileUnderDirectoryMissingOnSource_IsNotListed()
+    {
+        var d = new CompareNode("d", true, false, true, false, [File("d\\n.txt", targetNewer: true)]);
+        Assert.Empty(CompareCopyPlanner.Plan([d]).NewerOnTarget);
+    }
+
+    [Fact]
+    public void IncompleteDirectory_IsReportedAsUnverified()
+    {
+        var d = new CompareNode("d", true, true, true, false, NoChildren, Incomplete: true);
+        var plan = CompareCopyPlanner.Plan([d]);
+        Assert.Equal(["d"], plan.UnverifiedOnTarget);
+        Assert.Equal(["d"], Assert.Single(plan.Groups).RelativeSources);
+    }
+
+    [Fact]
+    public void CompleteDirectory_IsNotUnverified()
+    {
+        Assert.Empty(CompareCopyPlanner.Plan([Dir("d", File("d\\a.txt"))]).UnverifiedOnTarget);
+    }
+
+    [Fact]
+    public void IncompleteDirectoryNotPicked_IsNotReported()
+    {
+        var d = new CompareNode("d", true, false, true, false, NoChildren, Incomplete: true);
+        Assert.Empty(CompareCopyPlanner.Plan([d]).UnverifiedOnTarget);
+    }
+
+    [Fact]
+    public void IncompleteDirectoryDeepInsidePickedDirectory_IsReported()
+    {
+        var inner = new CompareNode("d\\i", true, true, true, false, NoChildren, Incomplete: true);
+        Assert.Equal(["d\\i"], CompareCopyPlanner.Plan([Dir("d", inner)]).UnverifiedOnTarget);
+    }
 }

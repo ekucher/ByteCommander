@@ -2,8 +2,9 @@ namespace ByteCommander.Core.Compare;
 
 /// <summary>
 /// Вузол порівняння каталогів з погляду напрямку копіювання. OnSource — існує на стороні-джерелі;
-/// Differs — вміст відрізняється або відсутній на цілі (не «однакові» і не «не порівнювані»);
-/// TargetNewer — файл на цілі новіший за джерело.
+/// Differs — статус не «однакові» і не «не порівнювані» (істинне й для вузлів, відсутніх на джерелі,
+/// — такі відсікає OnSource); TargetNewer — файл на цілі новіший за джерело (для каталогу ігнорується);
+/// Incomplete — каталог не вдалося прочитати, дерево Children неповне.
 /// </summary>
 public sealed record CompareNode(
     string RelativePath,
@@ -11,13 +12,20 @@ public sealed record CompareNode(
     bool OnSource,
     bool Differs,
     bool TargetNewer,
-    IReadOnlyList<CompareNode> Children);
+    IReadOnlyList<CompareNode> Children,
+    bool Incomplete = false);
 
 /// <summary>Відносні джерела, що копіюються в один відносний каталог призначення.</summary>
 public sealed record CopyGroup(string RelativeDir, IReadOnlyList<string> RelativeSources);
 
-/// <summary>Групи копіювання й відносні шляхи файлів, де ціль новіша (їх буде перезаписано старішими).</summary>
-public sealed record CopyPlan(IReadOnlyList<CopyGroup> Groups, IReadOnlyList<string> NewerOnTarget);
+/// <summary>
+/// Групи копіювання; відносні шляхи файлів, де ціль новіша (їх буде перезаписано старішими);
+/// відносні шляхи каталогів з неповним деревом, для яких «новіше на цілі» невідоме.
+/// </summary>
+public sealed record CopyPlan(
+    IReadOnlyList<CopyGroup> Groups,
+    IReadOnlyList<string> NewerOnTarget,
+    IReadOnlyList<string> UnverifiedOnTarget);
 
 /// <summary>
 /// Планує копіювання з вибраних рядків порівняння каталогів. Лише планує: рішення, що робити з файлами,
@@ -40,8 +48,9 @@ public static class CompareCopyPlanner
             .ToList();
 
         var newer = new List<string>();
-        foreach (var n in picked) CollectNewer(n, newer);
-        return new CopyPlan(groups, newer);
+        var unverified = new List<string>();
+        foreach (var n in picked) Collect(n, newer, unverified);
+        return new CopyPlan(groups, newer, unverified);
     }
 
     // Відносні шляхи завжди з '\', тож не залежимо від платформи (на відміну від Path.GetDirectoryName).
@@ -51,9 +60,10 @@ public static class CompareCopyPlanner
         return i < 0 ? "" : relativePath[..i];
     }
 
-    static void CollectNewer(CompareNode node, List<string> result)
+    static void Collect(CompareNode node, List<string> newer, List<string> unverified)
     {
-        if (!node.IsDirectory && node.TargetNewer) result.Add(node.RelativePath);
-        foreach (var child in node.Children) CollectNewer(child, result);
+        if (!node.IsDirectory && node.TargetNewer) newer.Add(node.RelativePath);
+        if (node.IsDirectory && node.Incomplete) unverified.Add(node.RelativePath);
+        foreach (var child in node.Children) Collect(child, newer, unverified);
     }
 }
