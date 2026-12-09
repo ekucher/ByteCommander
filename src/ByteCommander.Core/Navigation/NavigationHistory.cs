@@ -5,8 +5,9 @@ namespace ByteCommander.Core.Navigation;
 /// Відтворює логіку FilePanel (Navigate з addHistory, HistoryStep, фолбеки без історії) без WPF.
 /// Шляхи порівнюються без урахування регістру, як у наявному коді.
 /// Нормалізація шляху (ExactPath.NormalizeDir) лежить на викликачі.
-/// Це внутрішня складова майбутньої PanelModel, а не публічний API модуля.
-/// Делегат переходу синхронний: це проміжний стан до async NavigateAsync (G5).
+/// Це внутрішня складова PanelModel, а не публічний API модуля.
+/// Делегат переходу синхронний (стан до G4-4); PanelModel викликає Back/Forward з делегатом «завжди вдало»
+/// лише після успішного асинхронного завантаження цілі, знайденої через PeekBack/PeekForward.
 /// </summary>
 public sealed class NavigationHistory
 {
@@ -57,6 +58,18 @@ public sealed class NavigationHistory
 
     /// <summary>Крок вперед; симетричний до <see cref="Back"/>.</summary>
     public string? Forward(Func<string, bool> tryNavigate) => Step(forward, back, tryNavigate);
+
+    /// <summary>
+    /// Каталог, до якого привели б <paramref name="steps"/> кроків назад (1 — найближчий); null, якщо стільки немає.
+    /// Стеки не змінює: <see cref="PanelModel{T}"/> спершу завантажує ціль і лише після успіху робить кроки.
+    /// </summary>
+    internal string? PeekBack(int steps) => Peek(back, steps);
+
+    /// <summary>Симетрично до <see cref="PeekBack"/> для «вперед».</summary>
+    internal string? PeekForward(int steps) => Peek(forward, steps);
+
+    static string? Peek(Stack<string> stack, int steps) =>
+        steps >= 1 && steps <= stack.Count ? stack.ElementAt(steps - 1) : null;
 
     string? Step(Stack<string> from, Stack<string> to, Func<string, bool> tryNavigate)
     {
