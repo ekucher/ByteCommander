@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
 
@@ -57,7 +58,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         var (real, alias) = Arrange($"alias-file-{kind}-{move}-{answer}", kind);
         var op = Op(answer);
 
-        op.Transfer(new[] { Path.Combine(real, "a.txt") }, Util.AsDirTarget(alias), move, default);
+        op.Transfer(new[] { Path.Combine(real, "a.txt") }, ExactPath.AsDirTarget(alias), move, default);
 
         AssertIntact(real, op);
     }
@@ -75,7 +76,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         var op = Op(answer);
 
         // Ціль — батько псевдоніма: каталог data «переноситься» туди, де він уже лежить.
-        op.Transfer(new[] { real }, Util.AsDirTarget(Path.GetDirectoryName(alias)!), move, default);
+        op.Transfer(new[] { real }, ExactPath.AsDirTarget(Path.GetDirectoryName(alias)!), move, default);
 
         AssertIntact(real, op);
     }
@@ -88,7 +89,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         var (real, alias) = Arrange($"alias-report-{kind}", kind);
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer(new[] { Path.Combine(real, "a.txt") }, Util.AsDirTarget(alias), true, default);
+        op.Transfer(new[] { Path.Combine(real, "a.txt") }, ExactPath.AsDirTarget(alias), true, default);
 
         Assert.Single(op.Errors);
         AssertIntact(real, op);
@@ -105,7 +106,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         var op = Op(ConflictChoice.Overwrite);
 
         Assert.Throws<IOException>(() =>
-            op.Transfer(new[] { real }, Util.AsDirTarget(Path.Combine(alias, "sub")), move, default));
+            op.Transfer(new[] { real }, ExactPath.AsDirTarget(Path.Combine(alias, "sub")), move, default));
 
         AssertIntact(real, op);
         Assert.False(Directory.Exists(Path.Combine(real, "sub", "data")));
@@ -149,7 +150,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         CreateJunction(Path.Combine(dstData, "sub"), Path.Combine(src, "sub"));
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer(new[] { src }, Util.AsDirTarget(Path.Combine(d, "dst")), move, default);
+        op.Transfer(new[] { src }, ExactPath.AsDirTarget(Path.Combine(d, "dst")), move, default);
 
         Assert.Equal("DATA-B", File.ReadAllText(Path.Combine(src, "sub", "b.txt")));
         Assert.True(Directory.Exists(Path.Combine(src, "sub", "empty")));
@@ -169,7 +170,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         File.WriteAllText(src, "DATA");
         CreateHardLink(dst, src);
 
-        Op(ConflictChoice.Overwrite).Transfer(new[] { src }, Util.AsDirTarget(Path.Combine(d, "dst")), move, default);
+        Op(ConflictChoice.Overwrite).Transfer(new[] { src }, ExactPath.AsDirTarget(Path.Combine(d, "dst")), move, default);
 
         Assert.Equal("DATA", File.ReadAllText(src));
         Assert.Equal("DATA", File.ReadAllText(dst));
@@ -185,7 +186,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         File.WriteAllText(file, "DATA");
         Assert.True(file.Length > 260);
 
-        Op(ConflictChoice.Overwrite).Transfer(new[] { file }, Util.AsDirTarget(ws.ViaOtherVolume(deep)), true, default);
+        Op(ConflictChoice.Overwrite).Transfer(new[] { file }, ExactPath.AsDirTarget(ws.ViaOtherVolume(deep)), true, default);
 
         Assert.Equal("DATA", File.ReadAllText(file));
     }
@@ -206,7 +207,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         File.WriteAllText(dst, "OLD");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer(new[] { src }, Util.AsDirTarget(ws.ViaOtherVolume(Path.Combine(d, "dst"))), move, default);
+        op.Transfer(new[] { src }, ExactPath.AsDirTarget(ws.ViaOtherVolume(Path.Combine(d, "dst"))), move, default);
 
         Assert.Empty(op.Errors);
         Assert.Equal("NEW", File.ReadAllText(dst));
@@ -224,7 +225,7 @@ public sealed class SelfAliasTests(TestWorkspace ws)
         CreateJunction(link, target);
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer(new[] { link }, Util.AsDirTarget(target), true, default);
+        op.Transfer(new[] { link }, ExactPath.AsDirTarget(target), true, default);
 
         Assert.Empty(op.Errors);
         Assert.False(Directory.Exists(link));

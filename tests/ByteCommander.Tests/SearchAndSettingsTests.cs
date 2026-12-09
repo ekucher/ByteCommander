@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Windows.Input;
+using ByteCommander.Core.Common;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
 namespace ByteCommander.Tests;
@@ -63,7 +65,7 @@ public sealed class UtilTests
     [InlineData(21, "файл")]
     [InlineData(112, "файлів")]
     public void Plural_Ukrainian(long n, string expected) =>
-        Assert.Equal(expected, Util.Plural(n, "файл", "файли", "файлів"));
+        Assert.Equal(expected, SizeFormat.Plural(n, "файл", "файли", "файлів"));
 
     [Theory]
     [InlineData("*.*", "report.txt", true)]
@@ -71,13 +73,13 @@ public sealed class UtilTests
     [InlineData("report", "my-report.txt", true)]
     [InlineData("*.cs", "App.xaml", false)]
     public void Masks(string mask, string name, bool expected) =>
-        Assert.Equal(expected, Util.MatchAny(Util.SplitMasks(mask), name));
+        Assert.Equal(expected, NameMask.MatchAny(NameMask.SplitMasks(mask), name));
 
     [Theory]
     [InlineData(@"C:\a\b\", @"C:\a", true)]
     [InlineData(@"C:\ab", @"C:\a", false)]
     public void IsSubPathOf(string child, string parent, bool expected) =>
-        Assert.Equal(expected, Util.IsSubPathOf(child, parent));
+        Assert.Equal(expected, ExactPath.IsSubPathOf(child, parent));
 
     [Theory]
     [InlineData(Key.F5, ModifierKeys.None, "F5")]
