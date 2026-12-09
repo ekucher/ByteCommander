@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using ByteCommander.Controls;
 using ByteCommander.Core.Commands;
+using ByteCommander.Core.Navigation;
 using ByteCommander.Models;
 using ByteCommander.Services;
 
@@ -18,6 +19,7 @@ public partial class MainWindow : Window
 {
     readonly AppSettings settings;
     CommandRegistry<Hotkey> commands = null!;
+    readonly PanelOptions panelOptions = new();
     readonly DispatcherTimer toastTimer;
     FilePanel active;
     int historyIndex;
@@ -29,7 +31,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         this.settings = settings;
-        FilePanel.ShowHidden = settings.ShowHidden;
+        panelOptions.ShowHidden = settings.ShowHidden;
         active = LeftPanel;
         historyIndex = settings.CommandHistory.Count;
 
@@ -84,8 +86,8 @@ public partial class MainWindow : Window
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var args = Environment.GetCommandLineArgs().Skip(1).Where(Directory.Exists).ToList();
 
-        LeftPanel.Init(settings.Left, home);
-        RightPanel.Init(settings.Right, sys);
+        LeftPanel.Init(settings.Left, home, panelOptions);
+        RightPanel.Init(settings.Right, sys, panelOptions);
         if (args.Count > 0) LeftPanel.Navigate(args[0]);
         if (args.Count > 1) RightPanel.Navigate(args[1]);
 
@@ -99,7 +101,7 @@ public partial class MainWindow : Window
         settings.Left = LeftPanel.GetState();
         settings.Right = RightPanel.GetState();
         settings.RightPanelActive = active == RightPanel;
-        settings.ShowHidden = FilePanel.ShowHidden;
+        settings.ShowHidden = panelOptions.ShowHidden;
         settings.Theme = ThemeManager.Current;
         settings.Maximized = WindowState == WindowState.Maximized;
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
@@ -684,17 +686,17 @@ public partial class MainWindow : Window
 
     void ToggleHidden()
     {
-        FilePanel.ShowHidden = !FilePanel.ShowHidden;
+        panelOptions.ShowHidden = !panelOptions.ShowHidden;
         UpdateHiddenButton();
         LeftPanel.Refresh();
         RightPanel.Refresh();
-        ShowToast(FilePanel.ShowHidden ? "Приховані файли показано" : "Приховані файли сховано");
+        ShowToast(panelOptions.ShowHidden ? "Приховані файли показано" : "Приховані файли сховано");
     }
 
     void UpdateHiddenButton()
     {
-        HiddenButton.Content = FilePanel.ShowHidden ? "\uE7B3" : "\uED1A";
-        HiddenButton.SetResourceReference(ForegroundProperty, FilePanel.ShowHidden ? ThemeKeys.AccentBrush : ThemeKeys.TextDimBrush);
+        HiddenButton.Content = panelOptions.ShowHidden ? "\uE7B3" : "\uED1A";
+        HiddenButton.SetResourceReference(ForegroundProperty, panelOptions.ShowHidden ? ThemeKeys.AccentBrush : ThemeKeys.TextDimBrush);
     }
 
     void SetTheme(AppTheme theme)

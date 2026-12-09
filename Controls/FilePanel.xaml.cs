@@ -13,8 +13,7 @@ namespace ByteCommander.Controls;
 /// <summary>Одна файлова панель: вкладки, хлібні крихти, список, позначення, швидкий пошук, фільтр, drag&amp;drop.</summary>
 public partial class FilePanel : UserControl
 {
-    public static bool ShowHidden;
-
+    Core.Navigation.PanelOptions options = null!;
     public ObservableCollection<PanelTab> Tabs { get; } = new();
     public PanelTab ActiveTab { get; private set; } = new();
     public string CurrentPath => ActiveTab.Location;
@@ -87,8 +86,9 @@ public partial class FilePanel : UserControl
     // Стан
     // =====================================================================
 
-    public void Init(PanelState state, string fallback)
+    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions)
     {
+        options = panelOptions;
         sortBy = Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name;
         sortDesc = state.SortDesc;
         foreach (var p in state.Tabs)
@@ -172,7 +172,7 @@ public partial class FilePanel : UserControl
         foreach (var fsi in di.EnumerateFileSystemInfos("*", opts))
         {
             var attrs = fsi.Attributes;
-            if (!ShowHidden && (attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+            if (!options.ShowHidden && (attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
             bool isDir = (attrs & FileAttributes.Directory) != 0;
             result.Add(new FileItem
             {

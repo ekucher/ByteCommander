@@ -26,7 +26,6 @@ AR-10 | Services/FileOperation.cs | 562
 AR-10 | Viewer/RowSources.cs | 602
 
 # AR-11: статичний mutable-стан
-AR-11 | Controls/FilePanel.xaml.cs#ShowHidden
 AR-11 | Controls/FilePanel.xaml.cs#dragSource
 AR-11 | Services/ThemeManager.cs#Current
 AR-11 | Services/ThemeManager.cs#IsDark
