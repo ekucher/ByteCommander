@@ -34,7 +34,7 @@ public partial class FilePanel : UserControl
     readonly Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
     bool suppressFilter;
-    FileSystemWatcher? watcher;
+    readonly DirectoryWatcher watcher = new();
     readonly DispatcherTimer refreshTimer;
     readonly DispatcherTimer quickTimer;
     string quick = "";
@@ -54,6 +54,7 @@ public partial class FilePanel : UserControl
             [SortKey.Size] = (ColSize, "Розмір"),
             [SortKey.Date] = (ColDate, "Змінено"),
         };
+        watcher.Changed += () => Dispatcher.InvokeAsync(ScheduleRefresh);
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         refreshTimer.Tick += (_, _) =>
         {
@@ -142,7 +143,7 @@ public partial class FilePanel : UserControl
             view.SetFilter("");
             FilterBar.Visibility = Visibility.Collapsed;
             ClearQuickSearch();
-            SetupWatcher(full);
+            watcher.Watch(full);
         }
 
         allItems = list;
@@ -202,32 +203,6 @@ public partial class FilePanel : UserControl
         Apply(curName, focus, curIdx);
         UpdateFree();
         UpdateStatus();
-    }
-
-    void SetupWatcher(string path)
-    {
-        watcher?.Dispose();
-        watcher = null;
-        try
-        {
-            var w = new FileSystemWatcher(path)
-            {
-                IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size |
-                               NotifyFilters.LastWrite | NotifyFilters.Attributes,
-            };
-            void Changed() => Dispatcher.InvokeAsync(ScheduleRefresh);
-            w.Created += (_, _) => Changed();
-            w.Deleted += (_, _) => Changed();
-            w.Changed += (_, _) => Changed();
-            w.Renamed += (_, _) => Changed();
-            w.EnableRaisingEvents = true;
-            watcher = w;
-        }
-        catch
-        {
-            // мережеві/віртуальні шляхи можуть не підтримувати спостереження
-        }
     }
 
     void ScheduleRefresh()
