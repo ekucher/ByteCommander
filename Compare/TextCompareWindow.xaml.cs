@@ -91,7 +91,7 @@ public partial class TextCompareWindow : Window
     public TextCompareWindow(string leftPath, string rightPath)
     {
         InitializeComponent();
-        Util.ApplyWindowTheme(this);
+        UiKit.ApplyWindowTheme(this);
         left = new Side { Path = leftPath };
         right = new Side { Path = rightPath };
         Loaded += async (_, _) => await LoadAsync();
@@ -132,7 +132,7 @@ public partial class TextCompareWindow : Window
     {
         var fi = new FileInfo(path);
         if (fi.Length > MaxTextBytes) return true;
-        using var fs = Util.OpenShared(path);
+        using var fs = SharedFile.OpenShared(path);
         var head = new byte[(int)Math.Min(fi.Length, 8192)];
         int n = fs.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
         return TextEncodings.LooksBinary(head.AsSpan(0, n));
@@ -146,10 +146,10 @@ public partial class TextCompareWindow : Window
         BinaryText.Text = "Порівняння…";
         var lp = left.Path;
         var rp = right.Path;
-        long? at = await Task.Run(() => Util.FirstDifference(lp, rp));
+        long? at = await Task.Run(() => SharedFile.FirstDifference(lp, rp));
         firstDifference = at;
         long ls = new FileInfo(lp).Length, rs = new FileInfo(rp).Length;
-        var sizes = $"Розміри: {Util.FormatSize(ls)} ({ls:N0} Б) / {Util.FormatSize(rs)} ({rs:N0} Б)";
+        var sizes = $"Розміри: {SizeFormat.FormatSize(ls)} ({ls:N0} Б) / {SizeFormat.FormatSize(rs)} ({rs:N0} Б)";
         BinaryText.Text = at is long off
             ? $"Файли відрізняються.\nПерша відмінність — байт {off:N0} (0x{off:X}).\n{sizes}"
             : $"Файли однакові (побайтно).\n{sizes}";
@@ -240,8 +240,8 @@ public partial class TextCompareWindow : Window
             StatusText.Text = optionsOn ? "Відмінностей немає (з урахуванням вибраних «ігнорувати…»)" : IdenticalContentStatus();
             return;
         }
-        var parts = new List<string> { Util.Count(diff.HunkStarts.Count, "відмінність", "відмінності", "відмінностей") };
-        if (diff.ChangedLines > 0) parts.Add($"змінено {Util.Count(diff.ChangedLines, "рядок", "рядки", "рядків")}");
+        var parts = new List<string> { SizeFormat.Count(diff.HunkStarts.Count, "відмінність", "відмінності", "відмінностей") };
+        if (diff.ChangedLines > 0) parts.Add($"змінено {SizeFormat.Count(diff.ChangedLines, "рядок", "рядки", "рядків")}");
         if (diff.DeletedLines > 0) parts.Add($"лише зліва {diff.DeletedLines}");
         if (diff.InsertedLines > 0) parts.Add($"лише справа {diff.InsertedLines}");
         if (diff.Approximate) parts.Add("відмінностей дуже багато — середину показано як одну заміну");

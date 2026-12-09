@@ -152,7 +152,7 @@ public static class FolderComparer
         bool same;
         try
         {
-            same = l.Length == r.Length && (o.ByContent ? Util.FilesEqual(l.FullName, r.FullName, ct) : sameTime);
+            same = l.Length == r.Length && (o.ByContent ? SharedFile.FilesEqual(l.FullName, r.FullName, ct) : sameTime);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
