@@ -68,6 +68,41 @@ public static class ExactPath
     public static bool SameVolume(string a, string b) =>
         string.Equals(Path.GetPathRoot(Plain(Path.GetFullPath(a))), Path.GetPathRoot(Plain(Path.GetFullPath(b))), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Батьківський каталог без звернення до диска; null для кореня (<c>C:\</c>, <c>\\srv\sh</c>, <c>\\?\C:\</c>).
+    /// Звичайний шлях спершу доповнюється до повного, <c>\\?\</c>-шлях лишається як є.
+    /// </summary>
+    public static string? ParentOf(string path)
+    {
+        var (trimmed, root) = Split(path);
+        return trimmed.Length <= root.Length ? null : Path.GetDirectoryName(trimmed);
+    }
+
+    /// <summary>
+    /// Ланцюжок від кореня до <paramref name="path"/> для хлібних крихт: ім'я сегмента й повний шлях до нього.
+    /// Ім'я кореня — без <c>\?\</c> і кінцевого «\» («C:», «\\srv\sh»). Диск не читається.
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Path)> Segments(string path)
+    {
+        var result = new List<(string Name, string Path)>();
+        var (cur, root) = Split(path);
+        while (cur.Length > root.Length)
+        {
+            result.Insert(0, (Path.GetFileName(cur), cur));
+            cur = Path.GetDirectoryName(cur)!;
+        }
+        result.Insert(0, (Plain(cur).TrimEnd('\\'), cur));
+        return result;
+    }
+
+    /// <summary>Повний шлях без кінцевих роздільників (корінь лишається) і його корінь.</summary>
+    static (string Trimmed, string Root) Split(string path)
+    {
+        var full = path.StartsWith(DevicePrefix, StringComparison.Ordinal) ? path : Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full) ?? "";
+        return (full.Length > root.Length ? full.TrimEnd('\\', '/') : full, root);
+    }
+
     /// <summary>"C:\a" → "C:\a\": шлях, який операції сприймають як каталог призначення.</summary>
     public static string AsDirTarget(string path) => path.TrimEnd('\\', '/') + "\\";
 
