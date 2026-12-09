@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using ByteCommander.Core.Compare;
 using ByteCommander.Services;
 
 namespace ByteCommander.Compare;
@@ -246,29 +247,25 @@ public partial class FolderCompareWindow : Window
     {
         if (root == null) return;
         var selected = List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry).ToList();
-        // Лише те, що є з боку-джерела і відрізняється; якщо вибрано і каталог, і щось усередині — досить каталогу.
-        var picked = selected
-            .Where(e => (toRight ? e.Left : e.Right) != null && e.Status is not (EntryStatus.Same or EntryStatus.NotCompared))
-            .Where(e => !selected.Any(p => p != e && p.IsDirectory && e.RelativePath.StartsWith(p.RelativePath + "\\", StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+        var plan = CompareCopyPlanner.Plan(selected.Select(e => CompareNodeMapper.ToNode(e, toRight)).ToList());
+        var picked = plan.Groups.SelectMany(g => g.RelativeSources).ToList();
         if (picked.Count == 0)
         {
             StatusText.Text = toRight ? "Немає вибраних відмінностей, які є зліва." : "Немає вибраних відмінностей, які є справа.";
             return;
         }
         string srcRoot = toRight ? LeftRoot : RightRoot, dstRoot = toRight ? RightRoot : LeftRoot;
-        var what = SizeFormat.Describe(picked.Select(p => p.RelativePath).ToList());
+        var what = SizeFormat.Describe(picked);
         if (!Prompts.Confirm(this, toRight ? "Копіювати праворуч" : "Копіювати ліворуч",
                 $"Скопіювати {what} {(toRight ? "зліва направо" : "справа наліво")}?\nНаявні файли з того боку буде замінено.", "Копіювати"))
             return;
 
-        var groups = picked.GroupBy(p => Path.GetDirectoryName(p.RelativePath) ?? "");
         var outcome = await new OperationRunner(new ProgressPresenter(this)).RunAsync("Копіювання", (_, _) => ConflictChoice.Overwrite, (op, ct) =>
         {
-            foreach (var g in groups)
+            foreach (var g in plan.Groups)
             {
-                var sources = g.Select(p => Path.Combine(srcRoot, p.RelativePath)).ToArray();
-                op.Transfer(sources, ExactPath.AsDirTarget(ExactPath.Exact(Path.Combine(dstRoot, g.Key))), move: false, ct);
+                var sources = g.RelativeSources.Select(p => Path.Combine(srcRoot, p)).ToArray();
+                op.Transfer(sources, ExactPath.AsDirTarget(ExactPath.Exact(Path.Combine(dstRoot, g.RelativeDir))), move: false, ct);
             }
         });
         StatusText.Text = outcome.Canceled ? "Копіювання скасовано" : $"Скопійовано: {outcome.Summary}";
