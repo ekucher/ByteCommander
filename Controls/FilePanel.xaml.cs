@@ -489,13 +489,12 @@ public partial class FilePanel : UserControl
 
     void UpdateFree()
     {
-        try
+        if (Drives.Free(CurrentPath) is var (label, free, total))
         {
-            var d = new DriveInfo(Path.GetPathRoot(CurrentPath)!);
-            FreeText.Text = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} вільно";
-            FreeText.ToolTip = $"{d.VolumeLabel}  ·  вільно {SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
+            FreeText.Text = $"{SizeFormat.FormatSize(free)} вільно";
+            FreeText.ToolTip = $"{label}  ·  вільно {SizeFormat.FormatSize(free)} з {SizeFormat.FormatSize(total)}";
         }
-        catch
+        else
         {
             FreeText.Text = "";
             FreeText.ToolTip = null;
@@ -559,27 +558,13 @@ public partial class FilePanel : UserControl
     public void ShowDriveMenu()
     {
         var menu = new ContextMenu();
-        foreach (var d in DriveInfo.GetDrives())
+        foreach (var d in Drives.List())
         {
-            var root = d.Name;
-            string label, extra = "";
-            try
-            {
-                if (d.IsReady)
-                {
-                    label = string.IsNullOrEmpty(d.VolumeLabel) ? DriveTypeName(d.DriveType) : d.VolumeLabel;
-                    extra = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
-                }
-                else label = DriveTypeName(d.DriveType) + " — не готовий";
-            }
-            catch
-            {
-                label = DriveTypeName(d.DriveType);
-            }
+            var root = d.Root;
             var mi = new MenuItem
             {
-                Header = $"_{root[0]}:   {UiKit.EscapeAccess(label)}",
-                InputGestureText = extra,
+                Header = $"_{root[0]}:   {UiKit.EscapeAccess(d.Label)}",
+                InputGestureText = d.Extra,
                 Icon = new Image { Source = ShellIcons.GetDrive(root), Width = 16, Height = 16 },
             };
             mi.Click += (_, _) =>
@@ -590,38 +575,19 @@ public partial class FilePanel : UserControl
             menu.Items.Add(mi);
         }
         menu.Items.Add(new Separator());
-        void Place(string glyph, string title, string? path)
+        foreach (var (glyph, title, path) in Drives.Places())
         {
-            if (string.IsNullOrEmpty(path) || !LocalPaths.DirectoryExists(path)) return;
             menu.Items.Add(UiKit.MakeMenuItem(glyph, title, null, () =>
             {
                 Navigate(path);
                 FocusList();
             }));
         }
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        Place("", "Домашній каталог", home);
-        Place("", "Робочий стіл", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-        Place("", "Документи", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-        Place("", "Завантаження", Path.Combine(home, "Downloads"));
-        Place("", "Зображення", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
-        Place("", "OneDrive", Environment.GetEnvironmentVariable("OneDrive"));
-        Place("", "Тимчасові файли", Path.GetTempPath());
 
         menu.PlacementTarget = DriveButton;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
     }
-
-    static string DriveTypeName(DriveType t) => t switch
-    {
-        DriveType.Fixed => "Локальний диск",
-        DriveType.Removable => "Знімний диск",
-        DriveType.Network => "Мережевий диск",
-        DriveType.CDRom => "Оптичний привід",
-        DriveType.Ram => "RAM-диск",
-        _ => "Диск",
-    };
 
     // =====================================================================
     // Фільтр і швидкий пошук
