@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
 
@@ -57,7 +58,7 @@ public static class NativeMethods
     public static int Recycle(IReadOnlyList<string> paths)
     {
         // SHFileOperation відкинув би крапку чи пробіл у кінці й видалив сусідній об’єкт.
-        if (paths.Any(Util.NeedsExact)) return RecycleUnsupportedName;
+        if (paths.Any(ExactPath.NeedsExact)) return RecycleUnsupportedName;
         var op = new SHFILEOPSTRUCT
         {
             wFunc = FO_DELETE,
@@ -93,7 +94,7 @@ public static class NativeMethods
 
     public static void ShowProperties(string path, IntPtr hwnd)
     {
-        if (Util.NeedsExact(path)) return;   // показала б властивості іншого об’єкта
+        if (ExactPath.NeedsExact(path)) return;   // показала б властивості іншого об’єкта
         var info = new SHELLEXECUTEINFO
         {
             cbSize = Marshal.SizeOf<SHELLEXECUTEINFO>(),
@@ -121,7 +122,7 @@ public static class NativeMethods
     /// <summary>Скільки імен (жорстких посилань) має файл; 1 — звичайний файл.</summary>
     public static int HardLinkCount(string path)
     {
-        using var fs = Util.OpenShared(path);
+        using var fs = SharedFile.OpenShared(path);
         return GetFileInformationByHandle(fs.SafeFileHandle, out var info) ? (int)info.NumberOfLinks : 1;
     }
 
@@ -135,7 +136,7 @@ public static class NativeMethods
     {
         try
         {
-            using var other = Util.OpenShared(path);
+            using var other = SharedFile.OpenShared(path);
             if (!GetFileInformationByHandle(handle, out var a) || !GetFileInformationByHandle(other.SafeFileHandle, out var b)) return null;
             return a.VolumeSerialNumber == b.VolumeSerialNumber && a.FileIndexHigh == b.FileIndexHigh && a.FileIndexLow == b.FileIndexLow;
         }
@@ -195,7 +196,7 @@ public static class NativeMethods
             {
                 // Імена повертаються відносно кореня тому: «\каталог\файл».
                 var name = root.TrimEnd('\\') + new string(buf, 0, Array.IndexOf(buf, '\0'));
-                if (!string.Equals(name, own, StringComparison.OrdinalIgnoreCase)) return Util.Exact(name);
+                if (!string.Equals(name, own, StringComparison.OrdinalIgnoreCase)) return ExactPath.Exact(name);
                 length = (uint)buf.Length;
             }
             while (FindNextFileNameW(find, ref length, buf));
