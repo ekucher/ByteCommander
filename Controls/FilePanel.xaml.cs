@@ -89,7 +89,7 @@ public partial class FilePanel : UserControl
         options = panelOptions;
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
+            if (!string.IsNullOrWhiteSpace(p) && LocalPaths.DirectoryExists(p))
                 Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
@@ -120,7 +120,7 @@ public partial class FilePanel : UserControl
         try
         {
             full = ExactPath.NormalizeDir(path);
-            list = LoadItems(full);
+            list = DirectoryListing.Load(full, options.ShowHidden);
         }
         catch (Exception ex)
         {
@@ -154,38 +154,6 @@ public partial class FilePanel : UserControl
         return true;
     }
 
-    List<FileItem> LoadItems(string path)
-    {
-        var di = new DirectoryInfo(path);
-        if (!di.Exists) throw new DirectoryNotFoundException("Каталог не існує.");
-
-        // Перевірка доступу (EnumerationOptions.IgnoreInaccessible приховав би помилку для самого каталогу).
-        using (var probe = Directory.EnumerateFileSystemEntries(path).GetEnumerator()) probe.MoveNext();
-
-        var result = new List<FileItem>();
-        if (di.Parent != null)
-            result.Add(new FileItem { Name = "..", FullPath = di.Parent.FullName, IsDirectory = true, IsParent = true, Icon = ShellIcons.Get("", true) });
-
-        var opts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0, RecurseSubdirectories = false };
-        foreach (var fsi in di.EnumerateFileSystemInfos("*", opts))
-        {
-            var attrs = fsi.Attributes;
-            if (!options.ShowHidden && (attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
-            bool isDir = (attrs & FileAttributes.Directory) != 0;
-            result.Add(new FileItem
-            {
-                Name = fsi.Name,
-                FullPath = ExactPath.Exact(fsi.FullName),
-                IsDirectory = isDir,
-                Size = isDir ? 0 : ((FileInfo)fsi).Length,
-                Modified = fsi.LastWriteTime,
-                Attributes = attrs,
-                Icon = ShellIcons.Get(fsi.FullName, isDir),
-            });
-        }
-        return result;
-    }
-
     void Apply(string? selectName, bool focus, int fallbackIndex = 0)
     {
         items = new ObservableCollection<FileItem>(view.Items);
@@ -214,13 +182,12 @@ public partial class FilePanel : UserControl
         List<FileItem> list;
         try
         {
-            list = LoadItems(displayedPath);
+            list = DirectoryListing.Load(displayedPath, options.ShowHidden);
         }
         catch
         {
             // Каталог зник — піднімаємось до найближчого існуючого.
-            string? p = displayedPath;
-            while (p != null && !Directory.Exists(p)) p = Path.GetDirectoryName(p);
+            string? p = LocalPaths.NearestExistingDirectory(displayedPath);
             Navigate(p ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), null, false);
             return;
         }
@@ -598,7 +565,7 @@ public partial class FilePanel : UserControl
             string full;
             try { full = Path.Combine(CurrentPath, t); }
             catch { full = t; }
-            if (File.Exists(full)) Navigate(Path.GetDirectoryName(full)!, Path.GetFileName(full));
+            if (LocalPaths.FileExists(full)) Navigate(Path.GetDirectoryName(full)!, Path.GetFileName(full));
             else Navigate(full);
             FocusList();
         }
@@ -650,7 +617,7 @@ public partial class FilePanel : UserControl
         menu.Items.Add(new Separator());
         void Place(string glyph, string title, string? path)
         {
-            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return;
+            if (string.IsNullOrEmpty(path) || !LocalPaths.DirectoryExists(path)) return;
             menu.Items.Add(UiKit.MakeMenuItem(glyph, title, null, () =>
             {
                 Navigate(path);
