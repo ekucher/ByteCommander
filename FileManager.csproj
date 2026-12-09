@@ -22,7 +22,15 @@
     <Compile Remove="tests\**" />
     <None Remove="tests\**" />
     <Page Remove="tests\**" />
+    <!-- Проєкт Core (src\ByteCommander.Core) збирається окремо й підключається через ProjectReference. -->
+    <Compile Remove="src\**" />
+    <None Remove="src\**" />
+    <Page Remove="src\**" />
     <InternalsVisibleTo Include="ByteCommander.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="src\ByteCommander.Core\ByteCommander.Core.csproj" />
   </ItemGroup>
 
 </Project>

@@ -13,9 +13,10 @@ namespace ByteCommander.ArchitectureTests;
 public class DependencyRules
 {
     // Збірка читається з диска як метадані (Mono.Cecil), без завантаження WPF у процес тестів.
-    // Types() без includeReferenced = лише типи завантажених збірок. З етапу G3 сюди додається ByteCommander.Core.dll.
+    // Types() без includeReferenced = лише типи завантажених збірок. Core (G3, WPF-free) додається через LoadAssembly.
     internal static readonly Architecture Arch = new ArchLoader()
         .LoadFilteredDirectory(AppContext.BaseDirectory, "ByteCommander.dll", SearchOption.TopDirectoryOnly)
+        .LoadAssembly(typeof(ByteCommander.Core.Common.SizeFormat).Assembly)
         .Build();
 
     /// <summary>

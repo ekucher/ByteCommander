@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ByteCommander.Core</AssemblyName>
+    <RootNamespace>ByteCommander.Core</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Внутрішні типи Core бачать лише тестові збірки (AGENTS.md, розділ 3, п. 6). -->
+    <InternalsVisibleTo Include="ByteCommander.Tests" />
+    <InternalsVisibleTo Include="ByteCommander.Core.Tests" />
+  </ItemGroup>
+
+</Project>
