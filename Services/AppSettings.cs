@@ -23,6 +23,16 @@ public sealed class WindowBounds
     public double Height { get; set; }
 }
 
+/// <summary>
+/// Прапорці можливостей, що вмикаються поступово (ADR-0016, ADR-0011 «Features»). Читаються один раз при старті.
+/// Відсутній у старому settings.json об'єкт або поле — типове значення (усе вимкнено).
+/// </summary>
+public sealed class FeatureFlags
+{
+    /// <summary>Навігація панелей через <c>PanelModel</c> (G4-5…G4-6). Типово вимкнено: працює попередній синхронний код.</summary>
+    public bool AsyncNavigation { get; set; }
+}
+
 public sealed class AppSettings
 {
     public PanelState Left { get; set; } = new();
@@ -34,6 +44,7 @@ public sealed class AppSettings
     public List<string> CommandHistory { get; set; } = new();
     public WindowBounds? Window { get; set; }
     public bool Maximized { get; set; }
+    public FeatureFlags Features { get; set; } = new();
 
     static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");

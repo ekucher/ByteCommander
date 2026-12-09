@@ -18,6 +18,8 @@ static class CompositionRoot
 
         services.AddSingleton(settings);
         services.AddSingleton(new PanelOptions { ShowHidden = settings.ShowHidden });
+        // "Features": null у файлі — так само, як відсутнє поле: усе вимкнено.
+        services.AddSingleton(sp => sp.GetRequiredService<AppSettings>().Features ?? new FeatureFlags());
         services.AddSingleton(sp => new BookmarkList(sp.GetRequiredService<AppSettings>().Bookmarks));
         services.AddSingleton(sp => new CommandHistory(sp.GetRequiredService<AppSettings>().CommandHistory));
 

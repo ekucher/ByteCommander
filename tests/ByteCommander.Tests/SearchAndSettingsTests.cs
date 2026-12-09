@@ -56,6 +56,63 @@ public sealed class SettingsTests
         Assert.True(ps.SortDesc);
         Assert.Contains("\"SortBy\":\"Size\"", JsonSerializer.Serialize(ps));
     }
+
+    // settings.json до G4-5: без об'єкта Features.
+    const string OldSettingsJson = """
+        {
+          "Left": { "Tabs": ["C:\\a", "C:\\b"], "ActiveTab": 1, "SortBy": "Date", "SortDesc": true },
+          "Right": { "Tabs": ["D:\\"], "ActiveTab": 0, "SortBy": "Name", "SortDesc": false },
+          "RightPanelActive": true,
+          "ShowHidden": true,
+          "Bookmarks": ["C:\\bm"],
+          "CommandHistory": ["dir"],
+          "Maximized": true
+        }
+        """;
+
+    [Fact]
+    public void OldSettingsWithoutFeatures_GetDefaultFlags_AndKeepOtherFields()
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>(OldSettingsJson)!;
+
+        Assert.NotNull(s.Features);
+        Assert.False(s.Features.AsyncNavigation);
+        Assert.Equal([@"C:\a", @"C:\b"], s.Left.Tabs);
+        Assert.Equal(1, s.Left.ActiveTab);
+        Assert.Equal(SortKey.Date, s.Left.SortBy);
+        Assert.True(s.Left.SortDesc);
+        Assert.True(s.RightPanelActive);
+        Assert.True(s.ShowHidden);
+        Assert.Equal([@"C:\bm"], s.Bookmarks);
+        Assert.True(s.Maximized);
+    }
+
+    [Fact]
+    public void FeaturesObjectWithoutField_GetsDefault()
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>("""{ "Features": {} }""")!;
+
+        Assert.False(s.Features.AsyncNavigation);
+    }
+
+    [Fact]
+    public void Features_RoundTrip_PreservesFlagAndExistingFields()
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>(OldSettingsJson)!;
+        s.Features.AsyncNavigation = true;
+
+        var json = JsonSerializer.Serialize(s);
+        var back = JsonSerializer.Deserialize<AppSettings>(json)!;
+
+        Assert.True(back.Features.AsyncNavigation);
+        Assert.Contains("\"Features\":{\"AsyncNavigation\":true}", json);
+        Assert.Equal(JsonSerializer.Serialize(s.Left), JsonSerializer.Serialize(back.Left));
+        Assert.Equal(JsonSerializer.Serialize(s.Right), JsonSerializer.Serialize(back.Right));
+        Assert.Equal(s.Bookmarks, back.Bookmarks);
+        Assert.Equal(s.CommandHistory, back.CommandHistory);
+        Assert.Equal(s.ShowHidden, back.ShowHidden);
+        Assert.Equal(s.Maximized, back.Maximized);
+    }
 }
 
 public sealed class FormattingAndPathTests
