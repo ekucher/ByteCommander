@@ -30,12 +30,17 @@ jobs:
       - name: Test
         run: dotnet test tests/ByteCommander.Tests -c Release --logger "trx;LogFileName=results.trx" --logger "console;verbosity=normal"
 
+      - name: Test Core
+        run: dotnet test tests/ByteCommander.Core.Tests -c Release --logger "trx;LogFileName=results.trx" --logger "console;verbosity=normal"
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: test-results
-          path: tests/ByteCommander.Tests/TestResults/*.trx
+          path: |
+            tests/ByteCommander.Tests/TestResults/*.trx
+            tests/ByteCommander.Core.Tests/TestResults/*.trx
 
       - name: Publish app
         run: dotnet publish FileManager.csproj -c Release -r win-x64 --self-contained false -o publish
@@ -45,3 +50,20 @@ jobs:
         with:
           name: ByteCommander-win-x64
           path: publish/
+
+  # Core не залежить від WPF і Win32 (G3): збірка й тести на Linux.
+  core-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Core
+        run: dotnet build src/ByteCommander.Core -c Release
+
+      - name: Test Core
+        run: dotnet test tests/ByteCommander.Core.Tests -c Release

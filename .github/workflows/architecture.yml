@@ -83,9 +83,12 @@ jobs:
         shell: pwsh
         run: |
           $base = if ($env:GITHUB_BASE_REF) { "origin/$env:GITHUB_BASE_REF" } else { 'HEAD~1' }
-          $files = @(git diff --name-only --diff-filter=ACMR $base -- '*.cs' | Where-Object { $_ -notlike 'tests/*' })
-          if ($files.Count -eq 0) { 'Немає змінених .cs застосунку'; exit 0 }
-          dotnet format FileManager.csproj --verify-no-changes --include $files
+          $all = @(git diff --name-only --diff-filter=ACMR $base -- '*.cs')
+          $core = @($all | Where-Object { $_ -like 'src/ByteCommander.Core/*' })
+          $files = @($all | Where-Object { $_ -notlike 'tests/*' -and $_ -notlike 'src/*' })
+          if ($files.Count -eq 0 -and $core.Count -eq 0) { 'Немає змінених .cs застосунку'; exit 0 }
+          if ($files.Count -gt 0) { dotnet format FileManager.csproj --verify-no-changes --include $files; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          if ($core.Count -gt 0) { dotnet format src/ByteCommander.Core/ByteCommander.Core.csproj --verify-no-changes --include $core }
 
   # Відомі вразливості NuGet (зокрема транзитивні) у тестових проєктах; застосунок пакетів не має.
   dependencies:
@@ -101,7 +104,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = $false
-          foreach ($p in 'tests/ByteCommander.Tests', 'tests/ByteCommander.ArchitectureTests') {
+          foreach ($p in 'tests/ByteCommander.Tests', 'tests/ByteCommander.Core.Tests', 'tests/ByteCommander.ArchitectureTests') {
             dotnet restore $p | Out-Null
             $out = dotnet list $p package --vulnerable --include-transitive 2>&1 | Out-String
             $out
@@ -122,7 +125,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Кросплатформність: компіляція застосунку на Linux (smoke). З кроку G3 тут же збирається й тестується Core.
+  # Кросплатформність: компіляція застосунку на Linux (smoke); Core збирається й тестується (без Windows-тестів).
   linux-build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
