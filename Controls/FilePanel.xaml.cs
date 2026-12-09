@@ -34,14 +34,16 @@ public partial class FilePanel : UserControl
     readonly Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
     bool suppressFilter;
-    FileSystemWatcher? watcher;
+    readonly DirectoryWatcher watcher = new();
     readonly DispatcherTimer refreshTimer;
     readonly DispatcherTimer quickTimer;
     string quick = "";
     bool isActivePanel;
     Point dragStart;
     FileItem? dragItem;
-    static FilePanel? dragSource;
+    /// <summary>Формат даних перетягування з Id панелі-джерела: скидання на ту саму панель не має ефекту.</summary>
+    const string DragSourceFormat = "ByteCommander.DragSourcePanel";
+    readonly string dragId = Guid.NewGuid().ToString("N");
 
     public FilePanel()
     {
@@ -54,6 +56,7 @@ public partial class FilePanel : UserControl
             [SortKey.Size] = (ColSize, "Розмір"),
             [SortKey.Date] = (ColDate, "Змінено"),
         };
+        watcher.Changed += () => Dispatcher.InvokeAsync(ScheduleRefresh);
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         refreshTimer.Tick += (_, _) =>
         {
@@ -89,7 +92,7 @@ public partial class FilePanel : UserControl
         options = panelOptions;
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
+            if (!string.IsNullOrWhiteSpace(p) && LocalPaths.DirectoryExists(p))
                 Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
@@ -120,7 +123,7 @@ public partial class FilePanel : UserControl
         try
         {
             full = ExactPath.NormalizeDir(path);
-            list = LoadItems(full);
+            list = DirectoryListing.Load(full, options.ShowHidden);
         }
         catch (Exception ex)
         {
@@ -142,7 +145,7 @@ public partial class FilePanel : UserControl
             view.SetFilter("");
             FilterBar.Visibility = Visibility.Collapsed;
             ClearQuickSearch();
-            SetupWatcher(full);
+            watcher.Watch(full);
         }
 
         allItems = list;
@@ -152,38 +155,6 @@ public partial class FilePanel : UserControl
         UpdateStatus();
         PathChanged?.Invoke(this, EventArgs.Empty);
         return true;
-    }
-
-    List<FileItem> LoadItems(string path)
-    {
-        var di = new DirectoryInfo(path);
-        if (!di.Exists) throw new DirectoryNotFoundException("Каталог не існує.");
-
-        // Перевірка доступу (EnumerationOptions.IgnoreInaccessible приховав би помилку для самого каталогу).
-        using (var probe = Directory.EnumerateFileSystemEntries(path).GetEnumerator()) probe.MoveNext();
-
-        var result = new List<FileItem>();
-        if (di.Parent != null)
-            result.Add(new FileItem { Name = "..", FullPath = di.Parent.FullName, IsDirectory = true, IsParent = true, Icon = ShellIcons.Get("", true) });
-
-        var opts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0, RecurseSubdirectories = false };
-        foreach (var fsi in di.EnumerateFileSystemInfos("*", opts))
-        {
-            var attrs = fsi.Attributes;
-            if (!options.ShowHidden && (attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
-            bool isDir = (attrs & FileAttributes.Directory) != 0;
-            result.Add(new FileItem
-            {
-                Name = fsi.Name,
-                FullPath = ExactPath.Exact(fsi.FullName),
-                IsDirectory = isDir,
-                Size = isDir ? 0 : ((FileInfo)fsi).Length,
-                Modified = fsi.LastWriteTime,
-                Attributes = attrs,
-                Icon = ShellIcons.Get(fsi.FullName, isDir),
-            });
-        }
-        return result;
     }
 
     void Apply(string? selectName, bool focus, int fallbackIndex = 0)
@@ -214,13 +185,12 @@ public partial class FilePanel : UserControl
         List<FileItem> list;
         try
         {
-            list = LoadItems(displayedPath);
+            list = DirectoryListing.Load(displayedPath, options.ShowHidden);
         }
         catch
         {
             // Каталог зник — піднімаємось до найближчого існуючого.
-            string? p = displayedPath;
-            while (p != null && !Directory.Exists(p)) p = Path.GetDirectoryName(p);
+            string? p = LocalPaths.NearestExistingDirectory(displayedPath);
             Navigate(p ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), null, false);
             return;
         }
@@ -235,32 +205,6 @@ public partial class FilePanel : UserControl
         Apply(curName, focus, curIdx);
         UpdateFree();
         UpdateStatus();
-    }
-
-    void SetupWatcher(string path)
-    {
-        watcher?.Dispose();
-        watcher = null;
-        try
-        {
-            var w = new FileSystemWatcher(path)
-            {
-                IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size |
-                               NotifyFilters.LastWrite | NotifyFilters.Attributes,
-            };
-            void Changed() => Dispatcher.InvokeAsync(ScheduleRefresh);
-            w.Created += (_, _) => Changed();
-            w.Deleted += (_, _) => Changed();
-            w.Changed += (_, _) => Changed();
-            w.Renamed += (_, _) => Changed();
-            w.EnableRaisingEvents = true;
-            watcher = w;
-        }
-        catch
-        {
-            // мережеві/віртуальні шляхи можуть не підтримувати спостереження
-        }
     }
 
     void ScheduleRefresh()
@@ -547,13 +491,12 @@ public partial class FilePanel : UserControl
 
     void UpdateFree()
     {
-        try
+        if (Drives.Free(CurrentPath) is var (label, free, total))
         {
-            var d = new DriveInfo(Path.GetPathRoot(CurrentPath)!);
-            FreeText.Text = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} вільно";
-            FreeText.ToolTip = $"{d.VolumeLabel}  ·  вільно {SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
+            FreeText.Text = $"{SizeFormat.FormatSize(free)} вільно";
+            FreeText.ToolTip = $"{label}  ·  вільно {SizeFormat.FormatSize(free)} з {SizeFormat.FormatSize(total)}";
         }
-        catch
+        else
         {
             FreeText.Text = "";
             FreeText.ToolTip = null;
@@ -598,7 +541,7 @@ public partial class FilePanel : UserControl
             string full;
             try { full = Path.Combine(CurrentPath, t); }
             catch { full = t; }
-            if (File.Exists(full)) Navigate(Path.GetDirectoryName(full)!, Path.GetFileName(full));
+            if (LocalPaths.FileExists(full)) Navigate(Path.GetDirectoryName(full)!, Path.GetFileName(full));
             else Navigate(full);
             FocusList();
         }
@@ -617,27 +560,13 @@ public partial class FilePanel : UserControl
     public void ShowDriveMenu()
     {
         var menu = new ContextMenu();
-        foreach (var d in DriveInfo.GetDrives())
+        foreach (var d in Drives.List())
         {
-            var root = d.Name;
-            string label, extra = "";
-            try
-            {
-                if (d.IsReady)
-                {
-                    label = string.IsNullOrEmpty(d.VolumeLabel) ? DriveTypeName(d.DriveType) : d.VolumeLabel;
-                    extra = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
-                }
-                else label = DriveTypeName(d.DriveType) + " — не готовий";
-            }
-            catch
-            {
-                label = DriveTypeName(d.DriveType);
-            }
+            var root = d.Root;
             var mi = new MenuItem
             {
-                Header = $"_{root[0]}:   {UiKit.EscapeAccess(label)}",
-                InputGestureText = extra,
+                Header = $"_{root[0]}:   {UiKit.EscapeAccess(d.Label)}",
+                InputGestureText = d.Extra,
                 Icon = new Image { Source = ShellIcons.GetDrive(root), Width = 16, Height = 16 },
             };
             mi.Click += (_, _) =>
@@ -648,38 +577,19 @@ public partial class FilePanel : UserControl
             menu.Items.Add(mi);
         }
         menu.Items.Add(new Separator());
-        void Place(string glyph, string title, string? path)
+        foreach (var (glyph, title, path) in Drives.Places())
         {
-            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return;
             menu.Items.Add(UiKit.MakeMenuItem(glyph, title, null, () =>
             {
                 Navigate(path);
                 FocusList();
             }));
         }
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        Place("", "Домашній каталог", home);
-        Place("", "Робочий стіл", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-        Place("", "Документи", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-        Place("", "Завантаження", Path.Combine(home, "Downloads"));
-        Place("", "Зображення", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
-        Place("", "OneDrive", Environment.GetEnvironmentVariable("OneDrive"));
-        Place("", "Тимчасові файли", Path.GetTempPath());
 
         menu.PlacementTarget = DriveButton;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
     }
-
-    static string DriveTypeName(DriveType t) => t switch
-    {
-        DriveType.Fixed => "Локальний диск",
-        DriveType.Removable => "Знімний диск",
-        DriveType.Network => "Мережевий диск",
-        DriveType.CDRom => "Оптичний привід",
-        DriveType.Ram => "RAM-диск",
-        _ => "Диск",
-    };
 
     // =====================================================================
     // Фільтр і швидкий пошук
@@ -828,15 +738,8 @@ public partial class FilePanel : UserControl
     // Миша, контекстне меню, drag & drop
     // =====================================================================
 
-    static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
-    {
-        while (d != null && d is not T)
-            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
-        return d as T;
-    }
-
     static FileItem? ItemFromEvent(RoutedEventArgs e) =>
-        FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject)?.DataContext as FileItem;
+        UiKit.FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject)?.DataContext as FileItem;
 
     void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -882,15 +785,8 @@ public partial class FilePanel : UserControl
         var targets = dragItem.IsMarked ? items.Where(i => i.IsMarked).ToList() : new List<FileItem> { dragItem };
         dragItem = null;
         var data = new DataObject(DataFormats.FileDrop, targets.Select(t => t.FullPath).ToArray());
-        dragSource = this;
-        try
-        {
-            DragDrop.DoDragDrop(List, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
-        }
-        finally
-        {
-            dragSource = null;
-        }
+        data.SetData(DragSourceFormat, dragId);
+        DragDrop.DoDragDrop(List, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
     }
 
     void List_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -951,28 +847,21 @@ public partial class FilePanel : UserControl
     {
         var it = ItemFromEvent(e);
         if (it is { IsDirectory: true }) return it.FullPath;
-        if (dragSource == this) return null; // на порожнє місце своєї ж панелі — нічого
+        if (e.Data.GetDataPresent(DragSourceFormat) && e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого
         return CurrentPath;
     }
 
-    static DragDropEffects ChooseEffect(DragEventArgs e, string[] files, string target)
-    {
-        bool move;
-        if ((e.KeyStates & DragDropKeyStates.ShiftKey) != 0) move = true;
-        else if ((e.KeyStates & DragDropKeyStates.ControlKey) != 0) move = false;
-        else move = ExactPath.SameVolume(files[0], target); // як у Провіднику: той самий диск — переміщення
-
-        foreach (var f in files)
+    static DragDropEffects ChooseEffect(DragEventArgs e, string[] files, string target) =>
+        DropPolicy.Choose(files, target,
+            shift: (e.KeyStates & DragDropKeyStates.ShiftKey) != 0,
+            ctrl: (e.KeyStates & DragDropKeyStates.ControlKey) != 0,
+            allowCopy: (e.AllowedEffects & DragDropEffects.Copy) != 0,
+            allowMove: (e.AllowedEffects & DragDropEffects.Move) != 0) switch
         {
-            if (ExactPath.PathEquals(f, target) || ExactPath.IsSubPathOf(target, f)) return DragDropEffects.None;
-            if (move && ExactPath.PathEquals(Path.GetDirectoryName(f) ?? "", target)) return DragDropEffects.None;
-        }
-
-        var eff = move ? DragDropEffects.Move : DragDropEffects.Copy;
-        if ((e.AllowedEffects & eff) == 0)
-            eff = (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : DragDropEffects.None;
-        return eff;
-    }
+            DropAction.Move => DragDropEffects.Move,
+            DropAction.Copy => DragDropEffects.Copy,
+            _ => DragDropEffects.None,
+        };
 
     void List_DragOver(object sender, DragEventArgs e)
     {
