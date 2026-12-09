@@ -64,8 +64,11 @@ public static class FolderComparer
     {
         var root = new FolderEntry
         {
-            Name = "", RelativePath = "", IsDirectory = true,
-            Left = new DirectoryInfo(left), Right = new DirectoryInfo(right),
+            Name = "",
+            RelativePath = "",
+            IsDirectory = true,
+            Left = new DirectoryInfo(left),
+            Right = new DirectoryInfo(right),
         };
         Fill(root, options, ct, progress);
         return root;
@@ -131,8 +134,11 @@ public static class FolderComparer
         bool isDir = (l ?? r) is DirectoryInfo;
         var e = new FolderEntry
         {
-            Name = name, RelativePath = parentRel.Length == 0 ? name : Path.Combine(parentRel, name),
-            IsDirectory = isDir, Left = l, Right = r,
+            Name = name,
+            RelativePath = parentRel.Length == 0 ? name : Path.Combine(parentRel, name),
+            IsDirectory = isDir,
+            Left = l,
+            Right = r,
             Status = l == null ? EntryStatus.RightOnly : r == null ? EntryStatus.LeftOnly : EntryStatus.Same,
         };
         if (isDir)
