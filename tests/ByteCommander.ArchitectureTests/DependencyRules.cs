@@ -66,7 +66,7 @@ public class DependencyRules
                 .Or().HaveFullName("System.IO.DriveInfo").Or().HaveFullName("System.IO.FileStream")
                 .Or().HaveFullName("System.IO.FileSystemWatcher"))));
 
-    [Fact] // AR-05: сервіси не залежать від вікон (зараз OperationRunner → ProgressWindow).
+    [Fact] // AR-05: сервіси не залежать від вікон (OperationRunner працює через IOperationPresenter).
     public void Services_do_not_depend_on_windows() =>
         Baseline.Assert("AR-05", Violations(
             Types().That().ResideInNamespaceOrBelow("ByteCommander.Services")
