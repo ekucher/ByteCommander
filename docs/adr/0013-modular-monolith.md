@@ -72,3 +72,17 @@ Architecture tests: Core не посилається на WPF/Win32; немає 
 Відкат — revert PR (поведінка не змінюється, наявні гарячі клавіші збережено).
 
 **Перевірка.** `tests/ByteCommander.Tests/Core/CommandRegistryTests.cs`, `tests/ByteCommander.Tests/AppCommandTableTests.cs`; AR-13 (Core не посилається на `ByteCommander.*` поза `Core`).
+
+### Доповнення (G2b): командний рядок у `Core.Commands`
+
+**Рішення власника.** Розбір командного рядка (`cd <шлях>`, перехід на диск `X:`, решта — запуск оболонкою) і історія введених команд
+належать до `Core.Commands`, а не до `MainWindow`. `Core/Commands/CommandLine.cs` (CONFIRMED): `CommandLineParser.Parse(line) → CommandLineIntent`
+(`Drive`, `ChangeDir`, `Other`), `CommandLineParser.AppendName`, `CommandHistory` (`Add`, `Older`, `Newer`, `Trim`). Виконання (`Process.Start`)
+лишається в `Platform/Windows/ShellProcesses.cs`, діалоги введення — в `Services/UserInput.cs`; Core залежить лише від BCL.
+
+**Що ще винесено на цьому кроці (див. `modules.md`).** `Core/Compare/ComparePairResolver.cs`, `Core/Navigation/BookmarkList.cs`,
+`Core/Operations/ArchiveNaming.cs`. Нові модулі й збірки не додано, матрицю залежностей не змінено.
+
+**Наслідки.** Тип `Command<TKey>`/реєстр не змінено. `NameValidator` досі не підключений до діалогів імен (окремий fix-PR, F-06).
+
+**Перевірка.** Тести `ByteCommander.Tests` (836) і `ByteCommander.ArchitectureTests` (12) зелені локально на Windows; CI — UNKNOWN.
