@@ -16,7 +16,7 @@ public partial class App : Application
 
         DispatcherUnhandledException += (_, ex) =>
         {
-            Dialogs.Error(MainWindow, "Неочікувана помилка:\n" + ex.Exception.Message);
+            Prompts.Error(MainWindow, "Неочікувана помилка:\n" + ex.Exception.Message);
             ex.Handled = true;
         };
 
@@ -33,7 +33,7 @@ public partial class App : Application
             {
                 // Інакше закриття діалогу (останнього вікна) завершить застосунок з кодом 0 раніше за Shutdown(2).
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                Dialogs.Error(null, file == null
+                Prompts.Error(null, file == null
                     ? "Не вказано файл для перегляду.\n\nВикористання: ByteCommander.exe --view <файл>"
                     : $"Файл не знайдено:\n{file}");
                 Shutdown(2);
@@ -56,7 +56,7 @@ public partial class App : Application
             if (!files && !dirs)
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                Dialogs.Error(null, "Вкажіть два файли або два каталоги, що існують.\n\nВикористання: ByteCommander.exe --diff <ліве> <праве>"
+                Prompts.Error(null, "Вкажіть два файли або два каталоги, що існують.\n\nВикористання: ByteCommander.exe --diff <ліве> <праве>"
                     + (rawArgs.Length > 0 ? "\n\n" + string.Join("\n", rawArgs.Select((a, i) => (paths[i] is { } p && (File.Exists(p) || Directory.Exists(p)) ? "✓ " : "✗ ") + a)) : ""));
                 Shutdown(2);
                 return;

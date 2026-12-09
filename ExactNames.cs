@@ -21,17 +21,17 @@ static class ExactNames
     public static void RecycleError(Window owner, int rc)
     {
         if (rc == NativeMethods.RecycleUnsupportedName)
-            Dialogs.Error(owner, "Кошик не працює з іменами, що закінчуються крапкою чи пробілом. Нічого не видалено.\n\n"
+            Prompts.Error(owner, "Кошик не працює з іменами, що закінчуються крапкою чи пробілом. Нічого не видалено.\n\n"
                                  + "Видаліть такі об’єкти назавжди (Shift+F8).");
         else
-            Dialogs.Error(owner, $"Не вдалося видалити (код 0x{rc:X}).");
+            Prompts.Error(owner, $"Не вдалося видалити (код 0x{rc:X}).");
     }
 
     /// <summary>true — меню Провідника для цих об’єктів недоступне (про це вже повідомлено).</summary>
     public static bool RefuseShellMenu(Window owner, IEnumerable<FileItem> targets)
     {
         if (!targets.Any(t => ExactPath.NeedsExact(t.FullPath))) return false;
-        Dialogs.Error(owner, "Контекстне меню Windows недоступне для імен, що закінчуються крапкою чи пробілом.");
+        Prompts.Error(owner, "Контекстне меню Windows недоступне для імен, що закінчуються крапкою чи пробілом.");
         return true;
     }
 }

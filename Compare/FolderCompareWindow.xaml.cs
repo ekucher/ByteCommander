@@ -258,7 +258,7 @@ public partial class FolderCompareWindow : Window
         }
         string srcRoot = toRight ? LeftRoot : RightRoot, dstRoot = toRight ? RightRoot : LeftRoot;
         var what = SizeFormat.Describe(picked.Select(p => p.RelativePath).ToList());
-        if (!Dialogs.Confirm(this, toRight ? "Копіювати праворуч" : "Копіювати ліворуч",
+        if (!Prompts.Confirm(this, toRight ? "Копіювати праворуч" : "Копіювати ліворуч",
                 $"Скопіювати {what} {(toRight ? "зліва направо" : "справа наліво")}?\nНаявні файли з того боку буде замінено.", "Копіювати"))
             return;
 

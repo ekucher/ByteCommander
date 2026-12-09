@@ -4,7 +4,7 @@ using ByteCommander.Services;
 namespace ByteCommander;
 
 /// <summary>
-/// Показ файлової операції у WPF: <see cref="ProgressWindow"/> на час виконання і <see cref="Dialogs.Error"/> для помилок.
+/// Показ файлової операції у WPF: <see cref="ProgressWindow"/> на час виконання і <see cref="Prompts.Error"/> для помилок.
 /// Створюється на кожну операцію (вікно прогресу — стан цього екземпляра).
 /// </summary>
 public sealed class ProgressPresenter(Window owner) : IOperationPresenter
@@ -19,5 +19,5 @@ public sealed class ProgressPresenter(Window owner) : IOperationPresenter
 
     public void Finish() => window?.Finish();
 
-    public void ShowError(string message) => Dialogs.Error(owner, message);
+    public void ShowError(string message) => Prompts.Error(owner, message);
 }
