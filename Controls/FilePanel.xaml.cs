@@ -163,8 +163,11 @@ public partial class FilePanel : UserControl
         List.ItemsSource = items;
 
         int idx = fallbackIndex;
-        if (selectName != null && items.FirstOrDefault(x => string.Equals(x.Name, selectName, StringComparison.OrdinalIgnoreCase)) is { } found)
-            idx = items.IndexOf(found);
+        if (selectName != null)
+        {
+            var found = items.FirstOrDefault(x => string.Equals(x.Name, selectName, StringComparison.OrdinalIgnoreCase));
+            if (found != null) idx = items.IndexOf(found);
+        }
         Select(idx, focus);
     }
 
@@ -176,7 +179,10 @@ public partial class FilePanel : UserControl
         bool focus = List.IsKeyboardFocusWithin;
 
         List<FileItem> list;
-        try { list = DirectoryListing.Load(displayedPath, options.ShowHidden); }
+        try
+        {
+            list = DirectoryListing.Load(displayedPath, options.ShowHidden);
+        }
         catch
         {
             // Каталог зник — піднімаємось до найближчого існуючого.
@@ -217,12 +223,15 @@ public partial class FilePanel : UserControl
 
     public void GoUp()
     {
-        if (ExactPath.ParentOf(CurrentPath) is { } parent) Navigate(parent, ExactPath.Segments(CurrentPath)[^1].Name);
+        var parent = ExactPath.ParentOf(CurrentPath);
+        if (parent == null) return;
+        Navigate(parent, ExactPath.Segments(CurrentPath)[^1].Name);
     }
 
     public void GoRoot()
     {
-        if (Path.GetPathRoot(CurrentPath) is { } r) Navigate(r);
+        var r = Path.GetPathRoot(CurrentPath);
+        if (r != null) Navigate(r);
     }
 
     public void GoBack() => HistoryStep(ActiveTab.History.Back);
@@ -519,14 +528,18 @@ public partial class FilePanel : UserControl
             var t = UserInput.Expand(PathBox.Text);
             EndEditPath();
             if (t.Length == 0) { FocusList(); return; }
-            string full; try { full = Path.Combine(CurrentPath, t); } catch { full = t; }
+            string full;
+            try { full = Path.Combine(CurrentPath, t); }
+            catch { full = t; }
             if (LocalPaths.FileExists(full)) Navigate(Path.GetDirectoryName(full)!, Path.GetFileName(full));
             else Navigate(full);
             FocusList();
         }
         else if (e.Key == Key.Escape)
         {
-            e.Handled = true; EndEditPath(); FocusList();
+            e.Handled = true;
+            EndEditPath();
+            FocusList();
         }
     }
 

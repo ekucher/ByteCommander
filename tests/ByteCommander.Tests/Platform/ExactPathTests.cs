@@ -322,6 +322,9 @@ public sealed class ExactPathTests
     }
 
     // ----- ParentOf / Segments: чисті рядкові операції (раніше — через DirectoryInfo) -----
+    // Примітка: кейси з кінцевим роздільником (@"C:\a\b\") фіксують НОВУ поведінку (кінцевий роздільник відкидається);
+    // старий DirectoryInfo давав для такого входу «C:\a\b», тобто еквівалентності зі старим кодом тут немає.
+    // У панель такий вхід не потрапляє: CurrentPath завжди проходить ExactPath.NormalizeDir.
 
     [Theory]
     [InlineData(@"C:\", null)]

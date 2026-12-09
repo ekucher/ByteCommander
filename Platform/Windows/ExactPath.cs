@@ -100,7 +100,9 @@ public static class ExactPath
     {
         var full = path.StartsWith(DevicePrefix, StringComparison.Ordinal) ? path : Path.GetFullPath(path);
         var root = Path.GetPathRoot(full) ?? "";
-        return (full.Length > root.Length ? full.TrimEnd('\\', '/') : full, root);
+        if (full.Length <= root.Length) return (full, root);
+        var trimmed = full.TrimEnd('\\', '/');
+        return (trimmed.Length < root.Length ? root : trimmed, root);
     }
 
     /// <summary>"C:\a" → "C:\a\": шлях, який операції сприймають як каталог призначення.</summary>
