@@ -18,8 +18,13 @@ public class CompositionRootTests
 
         Assert.Same(settings, provider.GetRequiredService<AppSettings>());
         Assert.True(provider.GetRequiredService<PanelOptions>().ShowHidden);
-        Assert.NotNull(provider.GetRequiredService<BookmarkList>());
-        Assert.NotNull(provider.GetRequiredService<CommandHistory>());
+        var bookmarks = provider.GetRequiredService<BookmarkList>();
+        Assert.Equal([@"C:\x"], bookmarks.Items);
+        Assert.Equal(1, provider.GetRequiredService<CommandHistory>().Count);
+
+        // Закладки пишуться в той самий список, що зберігається в settings.json.
+        bookmarks.Toggle(@"C:\y");
+        Assert.Contains(@"C:\y", settings.Bookmarks);
     }
 
     [Fact]

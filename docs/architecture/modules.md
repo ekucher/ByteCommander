@@ -7,7 +7,7 @@
 >
 > **G3-1:** проєкт Core виділено: код лежить у `src/ByteCommander.Core` (net10.0, збірка `ByteCommander.Core`), тести — у
 > `tests/ByteCommander.Core.Tests`. Простори імен `ByteCommander.Core.*` не змінилися, тож шляхи `Core/…` у колонках «Є в коді»
-> нижче читаються як `src/ByteCommander.Core/…`. Порти платформи, composition root (DI) і PublicApi — наступні кроки G3.
+> нижче читаються як `src/ByteCommander.Core/…`. Виконано: проєкт Core, PublicApi/BannedApi-аналізатори, composition root (DI). Лишилось: порти платформи (з’являться разом з `IFileProvider`, G5) і перемикання architecture-tests на blocking.
 
 ## Спільна модель помилок
 

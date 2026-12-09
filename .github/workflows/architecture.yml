@@ -90,7 +90,7 @@ jobs:
           if ($files.Count -gt 0) { dotnet format FileManager.csproj --verify-no-changes --include $files; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           if ($core.Count -gt 0) { dotnet format src/ByteCommander.Core/ByteCommander.Core.csproj --verify-no-changes --include $core }
 
-  # Відомі вразливості NuGet (зокрема транзитивні) у тестових проєктах; застосунок пакетів не має.
+  # Відомі вразливості NuGet (зокрема транзитивні) у проєктах; застосунок має лише Microsoft.Extensions.DependencyInjection (перевіряється транзитивно через ByteCommander.Tests).
   dependencies:
     runs-on: windows-latest
     timeout-minutes: 10
