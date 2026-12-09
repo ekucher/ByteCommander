@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -243,8 +242,7 @@ public partial class MainWindow : Window
     void ShowBackgroundMenu(FilePanel panel)
     {
         SetActive(panel);
-        bool canPaste;
-        try { canPaste = Clipboard.ContainsFileDropList(); } catch { canPaste = false; }
+        bool canPaste = FileClipboard.CanPaste();
         var m = new ContextMenu();
         m.Items.Add(MenuItemFor("file.mkdir"));
         m.Items.Add(MenuItemFor("file.new"));
@@ -619,14 +617,9 @@ public partial class MainWindow : Window
     {
         var targets = active.GetTargets();
         if (targets.Count == 0) return;
-        var sc = new StringCollection();
-        sc.AddRange(targets.Select(t => t.FullPath).ToArray());
-        var data = new DataObject();
-        data.SetFileDropList(sc);
-        data.SetData("Preferred DropEffect", new MemoryStream(BitConverter.GetBytes(cut ? 2 : 5)));
         try
         {
-            Clipboard.SetDataObject(data, true);
+            FileClipboard.SetFiles(targets.Select(t => t.FullPath).ToList(), cut);
             ShowToast($"{(cut ? "Вирізано" : "Скопійовано")} у буфер: {SizeFormat.Describe(targets.Select(t => t.Name).ToList())}");
         }
         catch (Exception ex)
@@ -637,24 +630,7 @@ public partial class MainWindow : Window
 
     void ClipboardPaste()
     {
-        string[] files;
-        bool move = false;
-        try
-        {
-            if (!Clipboard.ContainsFileDropList()) return;
-            files = Clipboard.GetFileDropList().Cast<string>().ToArray();
-            if (Clipboard.GetData("Preferred DropEffect") is MemoryStream ms && ms.Length >= 4)
-            {
-                var b = new byte[4];
-                ms.Read(b, 0, 4);
-                move = (BitConverter.ToInt32(b, 0) & 2) != 0;
-            }
-        }
-        catch
-        {
-            return;
-        }
-        if (files.Length == 0) return;
+        if (FileClipboard.TryGetFiles() is not var (files, move) || files.Length == 0) return;
         _ = PasteAsync(files, move);
     }
 
@@ -664,7 +640,7 @@ public partial class MainWindow : Window
         // «Вирізати» знімаємо з буфера лише після повного успіху — інакше користувач може повторити вставку.
         if (move && completed)
         {
-            try { Clipboard.Clear(); } catch { }
+            FileClipboard.TryClear();
         }
     }
 
@@ -672,12 +648,8 @@ public partial class MainWindow : Window
     {
         var targets = active.GetTargets();
         var text = targets.Count == 0 ? active.CurrentPath : string.Join(Environment.NewLine, targets.Select(t => t.FullPath));
-        try
-        {
-            Clipboard.SetText(text);
+        if (FileClipboard.TrySetText(text))
             ShowToast(targets.Count > 1 ? $"Скопійовано {targets.Count} шляхів" : "Шлях скопійовано: " + text);
-        }
-        catch { }
     }
 
     // =====================================================================
