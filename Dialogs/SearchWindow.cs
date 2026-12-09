@@ -1,13 +1,14 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ByteCommander.Core.Search;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
 namespace ByteCommander.Dialogs;
@@ -35,6 +36,7 @@ public sealed class SearchWindow : Window
     readonly ConcurrentQueue<SearchHit> pending = new();
     readonly DispatcherTimer flush;
     readonly Stopwatch sw = new();
+    readonly SearchEngine engine = new(ExactPath.Exact, p => SharedFile.OpenShared(p, FileOptions.SequentialScan), TextEncodings.LegacyCyrillic);
     CancellationTokenSource? cts;
     int scanned;
 
@@ -207,69 +209,18 @@ public sealed class SearchWindow : Window
 
     void Worker(string root, string[] masks, string text, bool recurse, CancellationToken ct)
     {
-        var opts = recurse
-            ? SharedFile.DeepScan
-            : new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
-        foreach (var fsi in new DirectoryInfo(root).EnumerateFileSystemInfos("*", opts))
+        var query = new SearchQuery(root, masks, text, recurse);
+        foreach (var h in engine.Search(query, n => Volatile.Write(ref scanned, n), ct))
         {
-            ct.ThrowIfCancellationRequested();
-            Interlocked.Increment(ref scanned);
-            bool isDir = fsi is DirectoryInfo;
-            if (!NameMask.MatchAny(masks, fsi.Name)) continue;
-            if (text.Length > 0 && (isDir || !FileContains(ExactPath.Exact(fsi.FullName), text, ct))) continue;
             pending.Enqueue(new SearchHit
             {
-                Name = fsi.Name,
-                Folder = Path.GetDirectoryName(fsi.FullName) ?? "",
-                FullPath = ExactPath.Exact(fsi.FullName),
-                IsDirectory = isDir,
-                SizeText = isDir ? "<DIR>" : SizeFormat.FormatSize(((FileInfo)fsi).Length),
-                DateText = fsi.LastWriteTime.ToString("dd.MM.yyyy HH:mm"),
+                Name = h.Name,
+                Folder = h.Folder,
+                FullPath = h.FullPath,
+                IsDirectory = h.IsDirectory,
+                SizeText = h.IsDirectory ? "<DIR>" : SizeFormat.FormatSize(h.Size),
+                DateText = h.Modified.ToString("dd.MM.yyyy HH:mm"),
             });
         }
-    }
-
-    /// <summary>
-    /// Чи містить файл текст (без урахування регістру). Спершу UTF-8 / UTF-16 за BOM;
-    /// якщо BOM немає, а шуканий текст не-ASCII, — ще Windows-1251 і CP866.
-    /// </summary>
-    internal static bool FileContains(string path, string text, CancellationToken ct)
-    {
-        try
-        {
-            if (new FileInfo(path).Length > 256L * 1024 * 1024) return false;
-            if (Scan(path, text, Encoding.UTF8, detectBom: true, ct, out bool hadBom)) return true;
-            if (hadBom || text.All(c => c < 128)) return false;
-            foreach (var enc in TextEncodings.LegacyCyrillic)
-                if (Scan(path, text, enc, detectBom: false, ct, out _)) return true;
-        }
-        catch (OperationCanceledException) { throw; }
-        catch { }
-        return false;
-    }
-
-    static bool Scan(string path, string text, Encoding encoding, bool detectBom, CancellationToken ct, out bool hadBom)
-    {
-        using var sr = new StreamReader(SharedFile.OpenShared(path, FileOptions.SequentialScan), encoding, detectBom, bufferSize: 1 << 16);
-        var buf = new char[1 << 16];
-        string carry = "";
-        int n;
-        bool first = true;
-        hadBom = false;
-        while ((n = sr.Read(buf, 0, buf.Length)) > 0)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (first)
-            {
-                // StreamReader змінює CurrentEncoding лише якщо знайшов BOM (UTF-8 з BOM, UTF-16, UTF-32)
-                hadBom = detectBom && (sr.CurrentEncoding is not UTF8Encoding || TextEncodings.FileHasUtf8Bom(path));
-                first = false;
-            }
-            var chunk = carry + new string(buf, 0, n);
-            if (chunk.Contains(text, StringComparison.OrdinalIgnoreCase)) return true;
-            int keep = Math.Min(chunk.Length, text.Length - 1);
-            carry = chunk[^keep..];
-        }
-        return false;
     }
 }
