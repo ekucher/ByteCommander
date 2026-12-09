@@ -34,11 +34,16 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 | Operations | `ByteCommander.Core.Operations` |
 | Compare | `ByteCommander.Core.Compare` |
 | Search | `ByteCommander.Core.Search` |
+| Commands (допоміжний підпростір, ADR-0013, доповнення G2) | `ByteCommander.Core.Commands` |
 | Platform.Win | `ByteCommander.Platform.Windows` (папка `Platform/Windows` у застосунку) |
 | Themes | `ByteCommander.Themes` |
 | FeatureUI | `ByteCommander.Viewer`, `ByteCommander.Compare` (вікна), `ByteCommander.Dialogs`, `ByteCommander.Search` |
 | Panels | `ByteCommander.Controls` |
 | Shell | `ByteCommander` (`MainWindow`, `Commands`, `App`) |
+
+Підпростір `ByteCommander.Core.Commands` (`CommandRegistry<TKey>`, `Command<TKey>`) не є окремим модулем матриці: він залежить
+лише від `Core.Common` і BCL, не посилається на `System.Windows*` і на `ByteCommander.*` поза `Core` (AR-13). Жест клавіші
+(`Hotkey`) лишається в Shell і підставляється як `TKey`. Самі правила й матриця цим не змінюються.
 
 ## Загальні заборони
 

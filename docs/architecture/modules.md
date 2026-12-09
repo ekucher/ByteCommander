@@ -81,6 +81,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Відповідальність | Модель панелі без WPF: поточний каталог, вкладки, історія назад/вперед, сортування, фільтр, позначення, швидкий пошук як предикат, асинхронне завантаження каталогу з таймаутом і скасуванням попереднього. |
 | Межі | Не малює, не знає про `ListView`, іконки, drag&drop, контекстне меню Провідника. |
 | Звідки | `FilePanel.Navigate/LoadItems/Refresh/Compare/HistoryStep/*Tab*/Mark*/SetSort`, `PanelTab` |
+| Є в коді (G2a, `Core/Navigation`) | `PanelView<T> where T : IPanelEntry` (фільтр, сортування через `PanelSortKey`, позначення `MarkAll/Invert/MarkByMask`, `Targets`, `Status`, `FilterStatus`, `QuickFind`; натуральне порівняння імен приходить `IComparer<string>`), `IPanelEntry`, `PanelOptions` (`ShowHidden` + подія `Changed`; екземпляр на вікно замість `static FilePanel.ShowHidden`). `NavigationHistory` (Visit/Replace/Back/Forward з делегатом переходу) — внутрішня складова майбутньої `PanelModel`, а не публічний контракт. `PanelModel`, вкладки й `NavigateAsync` — G4. |
 | Публічний API | `PanelModel { CurrentPath; Items; Tabs; NavigateAsync(path, select, ct); RefreshAsync; GoBack/GoForward/GoUp; SetSort; SetFilter; Mark… }`, `PanelEntry` (без `ImageSource`) |
 | Залежності | Common, Vfs |
 | Помилки | недоступний каталог → `NavigationResult.Failed(code)`; модель лишається на попередньому каталозі |
@@ -96,6 +97,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Відповідальність | Планування й виконання файлових операцій: копіювання, переміщення, видалення (кошик/назавжди), перейменування, створення каталогів, ZIP; конфлікти; `DeletePolicy`; `NameValidator`; черга (ADR-2). |
 | Межі | Єдиний шлях зміни файлів. Rename/MkDir/NewFile/Recycle теж ідуть сюди (зараз в обхід). |
 | Звідки | `FileOperation`, `ProgressState`, `ConflictChoice`, `OperationRunner` (без UI-частини), `MainWindow.Rename/MakeDir/Delete` |
+| Є в коді (G2a) | `NameValidator.Validate(name, NameKind) → NameCheck` у `Core/Operations` (чиста функція; без аргументу провайдера, на відміну від цільового підпису нижче); одиничні операції в `Services/FileOperation.Items.cs`: `Rename`, `CreateDirectory`, `CreateEmptyFile`, `Recycle` (статичні методи `FileOperation`, ще не `IOperationService`; `MainWindow` викликає їх замість прямої роботи з диском). `NameValidator` у UI ще не підключено. |
 | Публічний API | `IOperationService { PlanAsync(request, ct) → OperationPlan; ExecuteAsync(plan, IConflictResolver, IProgress<OperationProgress>, ct) → OperationResult }`; `DeletePolicy.Check(plan)`; `NameValidator.Validate(name, provider)` |
 | Залежності | Common, Vfs, Text (кодування імен ZIP) |
 | Можливості | План обирає стратегію за `MountCapabilities`: ServerCopy → серверне копіювання; AtomicRename → temp+rename, інакше попередження «перезапис не атомарний»; Recycle відсутній → лише явне «назавжди». |
@@ -111,6 +113,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Порівняння текстів (Майєрс) і каталогів; планувальник копіювання з результату порівняння (без перезапису новіших — F-01). |
 | Звідки | `TextDiff`, `FolderComparer`, `DiffArguments`, логіка `FolderCompareWindow.CopyAsync`, `TextCompareWindow.Side.Load` |
+| Є в коді (G2a, `Core/Compare`) | `CompareCopyPlanner.Plan(IReadOnlyList<CompareNode>) → CopyPlan` (`CopyGroup`-и, `NewerOnTarget`, `UnverifiedOnTarget` для непрочитаних каталогів); лише планує, рішення про новіші файли ціли приймає виклик. Фактичний підпис відрізняється від цільового нижче; у `FolderCompareWindow` ще не підключено. |
 | Публічний API | `TextDiff.Compare`, `FolderComparer.CompareAsync(left, right, options, ct)`, `CompareCopyPlanner.Plan(tree, direction) → (OperationRequest, NewerOnTarget[])` |
 | Залежності | Common, Vfs, Text, Operations (лише типи запиту) |
 | Помилки | недоступна сторона → результат з позначкою, не виняток |
@@ -125,6 +128,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Обхід дерева, фільтри (маски, текст; пізніше дати, розмір, regex), потокові результати. |
 | Звідки | `SearchWindow.Worker`, `SearchWindow.FileContains` |
+| Є в коді (G2a, `Core/Search`) | `SearchEngine` (конструктор: `exactPath`, `openShared`, `legacyEncodings`), `SearchQuery`, `SearchHit`; `Search(query, Action<int> scanned, ct) → IEnumerable<SearchHit>`, `FileContains`. **Проміжний синхронний API**: контракт `ISearchEngine`/`IAsyncEnumerable` нижче — на G5. У `SearchWindow` ще не підключено. |
 | Публічний API | `ISearchEngine.SearchAsync(root, SearchQuery, ct) → IAsyncEnumerable<SearchHit>` |
 | Залежності | Common, Vfs, Text |
 | Обмеження | ліміт розміру файла для пошуку вмісту (зараз 256 МБ) — параметр запиту |
@@ -155,6 +159,19 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Безпека | секрети ніколи не зберігаються в JSON (ADR-5) |
 | Тести | сумісність (наявний тест), пошкоджений, порожній, майбутня версія схеми |
 | Версіонування | `SchemaVersion`; невідомі поля зберігаються |
+
+## Commands (підпростір Core, ADR-0013, доповнення G2)
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Реєстр команд застосунку з унікальними `Id` і клавішами без залежності від WPF. |
+| Звідки | реєстр команд у `MainWindow`, `Commands.cs` |
+| Публічний API | `CommandRegistry<TKey>` (`Add`, `All`, `Get(id)`, `TryGetByKey`), `Command<TKey>` (`Id`, `Title`, `Glyph`, `Run`, `PanelKeys`, `Keys`; конструктор internal) |
+| Межі | `TKey` узагальнений: `Hotkey` і жести лишаються в UI (`Commands.cs`: `CommandRegistry<Hotkey>`). `RequiredCapabilities` ще немає (G5). |
+| Залежності | лише BCL / Common |
+| Помилки | дубль `Id` чи клавіші → `InvalidOperationException` (реєстр не змінюється); порожній `Id` → `ArgumentException`; невідомий `Id` у `Get` → `KeyNotFoundException` |
+| Тести | `CommandRegistryTests`, `AppCommandTableTests` |
+| Версіонування | внутрішній |
 
 ## Presentation (застосунок)
 
