@@ -1,7 +1,7 @@
 using System.Windows;
 using ByteCommander.Services;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 /// <summary>
 /// Показ файлової операції у WPF: <see cref="ProgressWindow"/> на час виконання і <see cref="Prompts.Error"/> для помилок.
