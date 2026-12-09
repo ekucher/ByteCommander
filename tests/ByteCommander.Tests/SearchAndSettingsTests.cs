@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows.Input;
 using ByteCommander.Core.Common;
+using ByteCommander.Core.Search;
 using ByteCommander.Dialogs;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
@@ -11,6 +12,8 @@ namespace ByteCommander.Tests;
 [Collection(WorkspaceCollection.Name)]
 public sealed class ContentSearchTests(TestWorkspace ws)
 {
+    readonly SearchEngine engine = new(ExactPath.Exact, p => SharedFile.OpenShared(p, FileOptions.SequentialScan), TextEncodings.LegacyCyrillic);
+
     [Theory]
     [InlineData("u8.txt", "СВІТ")]
     [InlineData("w1251.txt", "світ")]
@@ -18,7 +21,7 @@ public sealed class ContentSearchTests(TestWorkspace ws)
     public void FindsTextInEncoding(string file, string query)
     {
         var d = Prepare();
-        Assert.True(SearchWindow.FileContains(Path.Combine(d, file), query, default));
+        Assert.True(engine.FileContains(Path.Combine(d, file), query, default));
     }
 
     [Theory]
@@ -27,7 +30,7 @@ public sealed class ContentSearchTests(TestWorkspace ws)
     public void NoFalsePositives(string file, string query)
     {
         var d = Prepare();
-        Assert.False(SearchWindow.FileContains(Path.Combine(d, file), query, default));
+        Assert.False(engine.FileContains(Path.Combine(d, file), query, default));
     }
 
     string Prepare()
