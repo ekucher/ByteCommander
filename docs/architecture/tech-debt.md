@@ -24,14 +24,14 @@
 | ID | Порушення | Пріоритет | Доказ | Крок |
 |---|---|---|---|---|
 | AV-01 | Тривалі файлові операції в UI-потоці (Navigate, Refresh, Init, меню дисків/закладок, UpdateFree, `CalcSize` без скасування) | P0 | `Controls/FilePanel.xaml.cs:114,159,225,493`, `MainWindow.xaml.cs:868` | G4 |
-| AV-02 | `Util` — універсальний клас із 6 підсистем (формат, шляхи, маски, порівняння файлів, атомарний запис, Shell, WPF-фабрика) | P1 | `Util.cs` | G1 |
+| AV-02 | ~~`Util` — універсальний клас із 6 підсистем~~ — закрито: `Util.cs` видалено; код розділено на `SizeFormat`, `NameMask` (`Core/Common`), `ExactPath` (`Platform/Windows`), `SharedFile`, `AtomicWrite` (`Services`), `UiKit` (`Themes`), `ShellLauncher` (`Dialogs`) | P1 | `Core/Common/`, `Platform/Windows/ExactPath.cs`, `Services/SharedFile.cs`, `Services/AtomicWrite.cs` | G1 (P1, P4–P7) |
 | AV-03 | `MainWindow` — God class (команди, операції, конфлікти, буфер, командний рядок, закладки, теми, порівняння) | P1 | 925 рядків, > 90 методів | G2 |
 | AV-04 | `FilePanel` — God class (UI + диск + watcher + вкладки + історія + сортування + фільтр + drag&drop) | P0 | 1 067 рядків | G2 → G4 |
-| AV-05 | Цикли: SCC-1 (MainWindow, FilePanel, Dialogs, SearchWindow, ViewerWindow, обидва вікна порівняння), SCC-2 (Util ↔ NativeMethods) | P1 | `Dialogs/SearchWindow.cs:28`, `Services/NativeMethods.cs:118`, `Util.cs:168` | G1 |
+| AV-05 | ~~Цикли: SCC-1 (MainWindow, FilePanel, Dialogs, SearchWindow, ViewerWindow, обидва вікна порівняння), SCC-2 (Util ↔ NativeMethods)~~ — закрито: `SearchWindow` отримує делегат `goToFile` замість `MainWindow`, `NativeMethods` не залежить від `Util`; правило AR-08 стежить за відсутністю циклів між типами | P1 | `Dialogs/SearchWindow.cs`, `tests/ByteCommander.ArchitectureTests/CycleRules.cs` | G1 (P2, P6, T1) |
 | AV-06 | ~~Сервіс залежить від UI: `OperationRunner` → `ProgressWindow`, `Dialogs.Error`~~ — закрито: `OperationRunner` працює через `IOperationPresenter` (реалізація `Dialogs/ProgressPresenter.cs`) | P1 | `Services/IOperationPresenter.cs` | G1 (P3) |
 | AV-07 | Глобальний mutable-стан: `ShowHidden`, `dragSource`, статична подія `ThemeManager.Changed`, `ShellIcons.Cache` без синхронізації | P1 | `Controls/FilePanel.xaml.cs:16,47`, `Services/ThemeManager.cs:22–26`, `Services/ShellIcons.cs:12` | G2, G3 |
 | AV-08 | Немає абстракції ФС: 200 звернень до System.IO у 17 файлах | P0 | ADR-0001 | G5 |
-| AV-09 | Платформний код у доменній логіці (`StrCmpLogicalW`, `HardLinkCount`, `IsSameFile`, `ImageSource` у моделі, роздільник `\`) | P1 | `Compare/FolderComparer.cs:107`, `Util.cs:168`, `Viewer/RowSources.cs:45`, `Models/FileItem.cs:16` | G3 |
+| AV-09 | Платформний код у доменній логіці (`StrCmpLogicalW`, `HardLinkCount`, `IsSameFile`, `ImageSource` у моделі, роздільник `\`) | P1 | `Compare/FolderComparer.cs:107`, `Services/AtomicWrite.cs:41`, `Viewer/RowSources.cs:45`, `Models/FileItem.cs:16` | G3 |
 | AV-10 | Бізнес-логіка в code-behind (пошук, збереження документа, планування копіювання з порівняння — причина F-01, валідація імені — причина F-06) | P1 | `Dialogs/SearchWindow.cs:178,234`, `Dialogs/ViewerWindow.cs:491`, `Compare/FolderCompareWindow.xaml.cs:245–275`, `MainWindow.xaml.cs:469` | G2 |
 | AV-11 | Обхід рушія операцій: Rename, MakeDir, NewFile, кошик, вставка з буфера | P1 | `MainWindow.xaml.cs:433–548` | G2 → G6 |
 | AV-12 | Дублювання: політика конфліктів, запуск процесів, порівняння шляхів, ад-хок `Task.Run` | P2 | grep | G1–G2 |

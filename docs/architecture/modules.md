@@ -38,7 +38,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Найменші спільні типи без I/O: форматування розміру, плюралізація, маски імен, `ItemError`, `OperationResult`, порти платформи (`INaturalStringComparer`, `IClock`). |
 | Межі | Не містить I/O, WPF, бізнес-правил конкретних модулів. Новий тип сюди — лише якщо ним користуються ≥ 2 модулі. |
-| Звідки | `Util.FormatSize/Plural/Count/Describe/MatchAny`, частина `Util.PathEquals` |
+| Звідки | `SizeFormat` (FormatSize/Plural/Count/Describe) і `NameMask` у `Core/Common`, частина `ExactPath.PathEquals` |
 | Публічний API | `SizeFormat`, `Plural`, `NameMask`, порти, типи помилок |
 | Залежності | лише BCL |
 | Помилки | без винятків, крім `ArgumentException` |
@@ -67,7 +67,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Поле | Контракт |
 |---|---|
 | Відповідальність | `LocalFileProvider` над `System.IO` (NTFS/ReFS/SMB-UNC на Windows; ext4/APFS — для Core-тестів на Linux). |
-| Звідки | `FilePanel.LoadItems`, частини `FileOperation`, `Util.WriteViaTemp/OpenShared/ScanFiles`, `NativeMethods.HardLinkCount` (через порт `IFileIdentity`) |
+| Звідки | `FilePanel.LoadItems`, частини `FileOperation`, `AtomicWrite.WriteViaTemp`, `SharedFile.OpenShared/ScanFiles`, `NativeMethods.HardLinkCount` (через порт `IFileIdentity`) |
 | Залежності | Common, Vfs; платформа — через порти `IFileIdentity`, `IRecycleBin` |
 | Можливості | Read, Write, Delete, Rename, AtomicRename, Seek, Resume, Symlinks, Watch; Recycle — якщо зареєстровано `IRecycleBin`; CaseSensitive — за ФС кореня |
 | Безпека | Атомарний запис через temp + rename (`IWriteSession`), збереження hardlink/атрибутів як у `WriteViaTemp`; `FileShare` як зараз. |
