@@ -49,7 +49,10 @@ public static class Util
     /// <summary>Рекурсивний обхід: з прихованими/системними, без падіння на недоступних, з обмеженням глибини.</summary>
     public static readonly EnumerationOptions DeepScan = new()
     {
-        RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0, MaxRecursionDepth = 64,
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = 0,
+        MaxRecursionDepth = 64,
     };
 
     /// <summary>Усі файли каталогу рекурсивно (з перевіркою скасування між файлами).</summary>
@@ -251,7 +254,10 @@ public static class Util
 
     public static TextBlock Glyph(string glyph, double size = 14) => new()
     {
-        Text = glyph, FontFamily = IconFont, FontSize = size, VerticalAlignment = VerticalAlignment.Center,
+        Text = glyph,
+        FontFamily = IconFont,
+        FontSize = size,
+        VerticalAlignment = VerticalAlignment.Center,
     };
 
     public static MenuItem MakeMenuItem(string glyph, string header, string? gesture, Action action, bool enabled = true)
