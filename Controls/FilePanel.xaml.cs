@@ -847,7 +847,7 @@ public partial class FilePanel : UserControl
     {
         var it = ItemFromEvent(e);
         if (it is { IsDirectory: true }) return it.FullPath;
-        if (e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого
+        if (e.Data.GetDataPresent(DragSourceFormat) && e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого
         return CurrentPath;
     }
 
