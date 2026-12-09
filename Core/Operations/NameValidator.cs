@@ -18,8 +18,9 @@ public sealed record NameCheck(bool Ok, string? Error);
 /// Чиста функція: без доступу до диска й без залежностей від платформи.
 /// </summary>
 /// <remarks>
-/// Кінцеві крапка й пробіл у сегменті ДОЗВОЛЕНІ: програма підтримує такі імена через точні шляхи <c>\\?\</c>
-/// (Platform/Windows/ExactPath.cs, ExactNames.cs), тому відхиляти їх тут не можна.
+/// Кінцеві крапка й пробіл у сегменті тут НЕ відхиляються, щоб не змінювати поведінку поза F-05/F-06.
+/// Як саме зберігати такі імена (точні шляхи <c>\\?\</c> чи заборона) — окреме рішення при підключенні;
+/// зараз UI обрізає пробіли через Trim().
 /// </remarks>
 public static class NameValidator
 {
@@ -40,8 +41,13 @@ public static class NameValidator
             return CheckSegment(name);
         }
 
-        foreach (var segment in name.Split(SeparatorChars.ToCharArray()))
+        var parts = name.Split(SeparatorChars.ToCharArray());
+        if (parts[0].Length == 0) return Fail("Шлях не може починатися з роздільника «\\» або «/».");
+
+        foreach (var segment in parts)
         {
+            // Кінцевий і подвійний роздільники пропускаємо: так сьогодні приймає створення каталогів.
+            if (segment.Length == 0) continue;
             var check = CheckSegment(segment);
             if (!check.Ok) return check;
         }
@@ -52,7 +58,7 @@ public static class NameValidator
     static NameCheck CheckSegment(string segment)
     {
         if (string.IsNullOrWhiteSpace(segment))
-            return Fail("Порожній елемент шляху: зайвий роздільник «\\» або «/».");
+            return Fail("Елемент шляху складається лише з пробілів.");
 
         // «.», «..», «...» і подібні: посилання на каталоги, а не імена. «..» вивело б за межі батьківського каталогу.
         if (segment.All(c => c is '.' or ' '))
@@ -75,10 +81,11 @@ public static class NameValidator
     static HashSet<string> BuildReservedNames()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CON", "PRN", "AUX", "NUL" };
-        for (var i = 1; i <= 9; i++)
+        // Надрядкові цифри ¹²³ (U+00B9, U+00B2, U+00B3) Windows теж вважає зарезервованими.
+        foreach (var digit in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³" })
         {
-            names.Add("COM" + i);
-            names.Add("LPT" + i);
+            names.Add("COM" + digit);
+            names.Add("LPT" + digit);
         }
         return names;
     }

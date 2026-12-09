@@ -1,5 +1,4 @@
 using ByteCommander.Core.Operations;
-using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Tests.Core;
 
@@ -13,9 +12,12 @@ public sealed class NameValidatorTests
     [InlineData("file name")]
     [InlineData("a")]
     [InlineData("a.b.c")]
-    [InlineData("a.")] // кінцева крапка дозволена: точні шляхи \\?\ її підтримують
-    [InlineData("a ")] // кінцевий пробіл дозволений з тієї самої причини
+    [InlineData("a.")] // кінцева крапка не відхиляється (поведінка поза F-05/F-06 не змінюється)
+    [InlineData("a ")] // кінцевий пробіл не відхиляється з тієї самої причини
     [InlineData("ConsoleX")] // зарезервована назва — лише точний збіг базового імені
+    [InlineData(".gitignore")]
+    [InlineData("..a")]
+    [InlineData("a..b")]
     public void Segment_ValidNames_Pass(string name)
     {
         var check = NameValidator.Validate(name, NameKind.Segment);
@@ -43,6 +45,8 @@ public sealed class NameValidatorTests
     [InlineData("Com1")]
     [InlineData("COM1 ")]
     [InlineData("lpt9.log")]
+    [InlineData("COM¹")] // надрядкова цифра: зарезервована
+    [InlineData("lpt³.txt")]
     [InlineData(" ")]
     [InlineData("")]
     [InlineData(null)]
@@ -60,6 +64,12 @@ public sealed class NameValidatorTests
     [InlineData("a.")]
     [InlineData("папка\\файл.txt")]
     [InlineData("a\\b.c\\d ")]
+    [InlineData("a\\\\b")] // подвійний роздільник: пропускається, як сьогодні в MkDir
+    [InlineData("a\\")] // кінцевий роздільник: пропускається
+    [InlineData("a/")]
+    [InlineData(".gitignore")]
+    [InlineData("..a")]
+    [InlineData("a..b")]
     public void RelativePath_ValidPaths_Pass(string name)
     {
         var check = NameValidator.Validate(name, NameKind.RelativePath);
@@ -73,13 +83,14 @@ public sealed class NameValidatorTests
     [InlineData("a\\..\\b")] // F-06: «..» в середині теж виводить за межі
     [InlineData("a\\.\\b")]
     [InlineData("x:y")] // F-05
-    [InlineData("a\\\\b")] // порожній сегмент
     [InlineData("\\a")] // ведучий роздільник
-    [InlineData("a\\")] // кінцевий роздільник
+    [InlineData("/a")]
     [InlineData("a\\ \\b")] // сегмент із самих пробілів
+    [InlineData("a\\ ")] // кінцевий сегмент із самих пробілів
     [InlineData("CON\\a")]
     [InlineData("a\\nul.txt")]
     [InlineData("a\\b<c")]
+    [InlineData("COM²\\x")] // надрядкова цифра в сегменті шляху
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
@@ -91,13 +102,9 @@ public sealed class NameValidatorTests
     }
 
     [Fact]
-    public void TrailingDotAndSpace_AreAllowed_BecauseExactPathHandlesThem()
+    public void TrailingDot_IsNotRejected()
     {
-        // Регресійна прив’язка до коду: якщо ExactPath перестане вважати такі імена «точними», дозвіл стане помилковим.
-        Assert.True(ExactPath.NeedsExact(@"C:\dir\a."));
-        Assert.StartsWith(@"\\?\", ExactPath.Exact(@"C:\dir\a."), StringComparison.Ordinal);
         Assert.True(NameValidator.Validate("a.", NameKind.Segment).Ok);
-        Assert.True(NameValidator.Validate("a ", NameKind.Segment).Ok);
     }
 
     [Fact]
