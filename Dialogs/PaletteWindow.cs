@@ -29,7 +29,7 @@ public sealed class PaletteWindow : Window
         SetResourceReference(BorderBrushProperty, ThemeKeys.AccentBrush);
         BorderThickness = new Thickness(1);
         SetResourceReference(ForegroundProperty, ThemeKeys.TextBrush);
-        Util.ApplyUiFont(this);
+        UiKit.ApplyUiFont(this);
         UseLayoutRounding = true;
         WindowStartupLocation = WindowStartupLocation.Manual;
 
@@ -137,7 +137,7 @@ public sealed class PaletteWindow : Window
     static ListBoxItem MakeRow(PaletteEntry e)
     {
         var row = new DockPanel();
-        var glyph = Util.Glyph(e.Glyph, 14);
+        var glyph = UiKit.Glyph(e.Glyph, 14);
         glyph.Width = 28;
         glyph.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.AccentBrush);
         var hint = new TextBlock { Text = e.Hint, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
