@@ -10,8 +10,15 @@ public sealed record SearchQuery(string Root, string[] Masks, string Text, bool 
 public sealed record SearchHit(string Name, string Folder, string FullPath, bool IsDirectory, long Size, DateTime Modified);
 
 /// <summary>
+/// <para>
 /// Пошук файлів і каталогів за маскою та (опційно) текстом у вмісті, без урахування регістру.
 /// Платформні можливості (точний шлях, відкриття з розділеним доступом, застарілі кодування) приймає ззовні.
+/// </para>
+/// <para>
+/// Проміжний синхронний API: контракт модуля (SearchAsync/IAsyncEnumerable + провайдер, docs/architecture/modules.md)
+/// буде досягнуто на етапі G5; обхід диска зараз іде напряму через System.IO, делегати — лише для платформного.
+/// Колбек <c>scanned</c> отримує абсолютний лічильник (не приріст); адаптер у вікні має записувати його потокобезпечно.
+/// </para>
 /// </summary>
 public sealed class SearchEngine(Func<string, string> exactPath, Func<string, Stream> openShared, IReadOnlyList<Encoding> legacyEncodings)
 {
@@ -69,6 +76,8 @@ public sealed class SearchEngine(Func<string, string> exactPath, Func<string, St
                 if (Scan(path, text, enc, detectBom: false, ct, out _)) return true;
         }
         catch (OperationCanceledException) { throw; }
+        // Недоступний, заблокований чи пошкоджений файл не є збігом і не повинен зупиняти пошук.
+        // Поведінка дослівно як у SearchWindow, де було порожнє catch.
         catch (Exception) { return false; }
         return false;
     }

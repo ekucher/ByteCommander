@@ -74,6 +74,17 @@ public sealed class SearchEngineTests : IDisposable
     }
 
     [Fact]
+    public void FileContains_Windows1251_TextAcrossBufferBoundary()
+    {
+        // Однобайтове кодування: кордон буфера (65536 символів) припадає рівно на байт 65536 - 3.
+        var enc = Encoding.GetEncoding(1251);
+        var p = Path.Combine(root, "w1251-big.txt");
+        File.WriteAllBytes(p, enc.GetBytes(new string('я', (1 << 16) - 3) + "ГРАНИЦЯ" + new string('ю', 100)));
+        Assert.True(Engine().FileContains(p, "границя", default));
+        Assert.False(Engine().FileContains(p, "границю", default));
+    }
+
+    [Fact]
     public void FileContains_MissingFileIsFalse() =>
         Assert.False(Engine().FileContains(Path.Combine(root, "nope.txt"), "x", default));
 
