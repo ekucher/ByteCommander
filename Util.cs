@@ -1,69 +1,26 @@
 using System.Diagnostics;
-using System.IO.Enumeration;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using ByteCommander.Core.Common;
 
 namespace ByteCommander;
 
 public static class Util
 {
-    static readonly string[] Units = { "Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ" };
+    public static string FormatSize(long bytes) => SizeFormat.FormatSize(bytes);
 
-    public static string FormatSize(long bytes)
-    {
-        if (bytes < 1024) return $"{bytes} Б";
-        double v = bytes;
-        int i = 0;
-        while (v >= 1024 && i < Units.Length - 1) { v /= 1024; i++; }
-        return v >= 100 ? $"{v:0} {Units[i]}" : $"{v:0.#} {Units[i]}";
-    }
+    public static string Plural(long n, string one, string few, string many) => SizeFormat.Plural(n, one, few, many);
 
-    /// <summary>Українська множина: 1 файл, 2 файли, 5 файлів.</summary>
-    public static string Plural(long n, string one, string few, string many)
-    {
-        n = Math.Abs(n) % 100;
-        var n1 = n % 10;
-        if (n > 10 && n < 20) return many;
-        if (n1 > 1 && n1 < 5) return few;
-        if (n1 == 1) return one;
-        return many;
-    }
+    public static string Count(long n, string one, string few, string many) => SizeFormat.Count(n, one, few, many);
 
-    public static string Count(long n, string one, string few, string many) => $"{n} {Plural(n, one, few, many)}";
+    public static string Describe(IReadOnlyList<string> names) => SizeFormat.Describe(names);
 
-    public static string Describe(IReadOnlyList<string> names) =>
-        names.Count == 1 ? $"«{names[0]}»" : Count(names.Count, "об’єкт", "об’єкти", "об’єктів");
+    public static bool NeedsExact(string path) => ExactPath.NeedsExact(path);
 
-    const string DevicePrefix = @"\\?\", UncDevicePrefix = @"\\?\UNC\";
+    public static string Exact(string path) => ExactPath.Exact(path);
 
-    /// <summary>
-    /// Чи має якась частина шляху крапку або пробіл у кінці. Звичайні виклики Windows такі символи відкидають,
-    /// тож «a.» без префікса <c>\\?\</c> означало б сусідній файл «a».
-    /// </summary>
-    public static bool NeedsExact(string path)
-    {
-        foreach (var part in Plain(path).Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries))
-            if (part is not ("." or "..") && part[^1] is '.' or ' ') return true;
-        return false;
-    }
-
-    /// <summary>
-    /// Шлях, отриманий із файлової системи, у вигляді, який веде саме до цього об’єкта: за потреби з префіксом
-    /// <c>\\?\</c>. Не застосовувати до того, що набрав користувач: там зайва крапка — це описка.
-    /// </summary>
-    public static string Exact(string path)
-    {
-        if (path.StartsWith(DevicePrefix) || !NeedsExact(path) || !Path.IsPathFullyQualified(path)) return path;
-        var p = path.Replace('/', '\\');
-        return p.StartsWith(@"\\") ? UncDevicePrefix + p[2..] : DevicePrefix + p;
-    }
-
-    /// <summary>Той самий шлях без префікса <c>\\?\</c> — для показу й порівняння рядків.</summary>
-    public static string Plain(string path) =>
-        path.StartsWith(UncDevicePrefix) ? @"\\" + path[UncDevicePrefix.Length..]
-        : path.StartsWith(DevicePrefix) ? path[DevicePrefix.Length..]
-        : path;
+    public static string Plain(string path) => ExactPath.Plain(path);
 
     /// <summary>Той самий елемент переліку, але з точним шляхом (див. <see cref="Exact(string)"/>).</summary>
     public static FileSystemInfo Exact(FileSystemInfo item)
@@ -73,53 +30,20 @@ public static class Util
         return item is DirectoryInfo ? new DirectoryInfo(path) : new FileInfo(path);
     }
 
-    public static string NormalizeDir(string path)
-    {
-        if (path.StartsWith(DevicePrefix))
-        {
-            // Точний шлях із панелі: пробіл у кінці — частина імені, а не зайвий символ.
-            if (NeedsExact(path)) return path.TrimEnd('\\', '/');
-            path = Plain(path);
-        }
-        path = path.Trim().Trim('"');
-        if (path.Length == 2 && path[1] == ':') path += "\\";
-        var full = Path.GetFullPath(path);
-        var root = Path.GetPathRoot(full);
-        if (!string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
-            full = full.TrimEnd('\\', '/');
-        return full;
-    }
+    public static string NormalizeDir(string path) => ExactPath.NormalizeDir(path);
 
-    static string Canon(string p) => Plain(Path.GetFullPath(p)).TrimEnd('\\', '/');
+    public static bool PathEquals(string a, string b) => ExactPath.PathEquals(a, b);
 
-    public static bool PathEquals(string a, string b) =>
-        string.Equals(Canon(a), Canon(b), StringComparison.OrdinalIgnoreCase);
+    public static bool IsSubPathOf(string child, string parent) => ExactPath.IsSubPathOf(child, parent);
 
-    public static bool IsSubPathOf(string child, string parent) =>
-        (Canon(child) + "\\").StartsWith(Canon(parent) + "\\", StringComparison.OrdinalIgnoreCase);
-
-    public static bool SameVolume(string a, string b) =>
-        string.Equals(Path.GetPathRoot(Plain(Path.GetFullPath(a))), Path.GetPathRoot(Plain(Path.GetFullPath(b))), StringComparison.OrdinalIgnoreCase);
+    public static bool SameVolume(string a, string b) => ExactPath.SameVolume(a, b);
 
     /// <summary>Екранування підкреслень, щоб WPF не робив із них клавіші доступу.</summary>
     public static string EscapeAccess(string s) => s.Replace("_", "__");
 
-    /// <summary>"*.txt; *.log" → ["*.txt","*.log"]. Маска без * і ? шукається як підрядок.</summary>
-    public static string[] SplitMasks(string s)
-    {
-        var parts = s.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(m => m == "*.*" ? "*" : m)
-            .Select(m => m.IndexOfAny(new[] { '*', '?' }) < 0 ? $"*{m}*" : m)
-            .ToArray();
-        return parts.Length == 0 ? new[] { "*" } : parts;
-    }
+    public static string[] SplitMasks(string s) => NameMask.SplitMasks(s);
 
-    public static bool MatchAny(string[] masks, string name)
-    {
-        foreach (var m in masks)
-            if (FileSystemName.MatchesSimpleExpression(m, name, ignoreCase: true)) return true;
-        return false;
-    }
+    public static bool MatchAny(string[] masks, string name) => NameMask.MatchAny(masks, name);
 
     /// <summary>Рекурсивний обхід: з прихованими/системними, без падіння на недоступних, з обмеженням глибини.</summary>
     public static readonly EnumerationOptions DeepScan = new()
@@ -276,8 +200,7 @@ public static class Util
         try { if (File.Exists(path)) File.Delete(path); } catch { }
     }
 
-    /// <summary>"C:\a" → "C:\a\": шлях, який операції сприймають як каталог призначення.</summary>
-    public static string AsDirTarget(string path) => path.TrimEnd('\\', '/') + "\\";
+    public static string AsDirTarget(string path) => ExactPath.AsDirTarget(path);
 
     public static void ShellOpen(string path, string? workDir = null)
     {
