@@ -637,7 +637,7 @@ public partial class MainWindow : Window
     /// </summary>
     void CompareFiles()
     {
-        switch (ComparePairResolver.Resolve(Snapshot(active), Snapshot(Other), active == LeftPanel,
+        switch (ComparePairResolver.Resolve(Snapshot(active), Snapshot(Other, withTargets: false), active == LeftPanel,
                     LocalPaths.FileExists, LocalPaths.DirectoryExists))
         {
             case CompareRequest.Files f:
@@ -656,8 +656,11 @@ public partial class MainWindow : Window
         }
     }
 
-    static PanelSnapshot Snapshot(FilePanel p) => new(p.CurrentPath,
-        p.GetTargets().Select(i => i.ToEntry()).ToList(), p.CurrentItem?.ToEntry());
+    /// <summary>Знімок панелі для резолвера; цілі потрібні лише активній панелі.</summary>
+    static PanelSnapshot Snapshot(FilePanel p, bool withTargets = true) => new(p.CurrentPath,
+        withTargets ? p.GetTargets().Select(Entry).ToList() : [], p.CurrentItem is { } it ? Entry(it) : null);
+
+    static PanelEntry Entry(FileItem it) => new(it.Name, it.FullPath, it.IsDirectory, it.IsParent);
 
     /// <summary>Shift+F2: каталоги обох панелей.</summary>
     void CompareFolders() => OpenFolderCompare(LeftPanel.CurrentPath, RightPanel.CurrentPath);
