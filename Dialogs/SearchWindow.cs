@@ -161,7 +161,7 @@ public sealed class SearchWindow : Window
         var root = where.Text.Trim().Trim('"');
         if (!Directory.Exists(root))
         {
-            Dialogs.Error(this, $"Каталог «{root}» не існує.");
+            Prompts.Error(this, $"Каталог «{root}» не існує.");
             return;
         }
         var masks = NameMask.SplitMasks(mask.Text);
