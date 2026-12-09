@@ -107,6 +107,42 @@ public sealed class AppCommandTableTests
     }
 
     [Fact]
+    public void FKeyBar_EveryCommand_IsKnown_AndHasAKey()
+    {
+        var r = Build();
+
+        Assert.NotEmpty(AppCommandTable.FKeyBar);
+        Assert.All(AppCommandTable.FKeyBar, e =>
+        {
+            Assert.NotEmpty(e.Label);
+            Assert.True(r.Get(e.Id).Keys.Count >= 1, $"У команди «{e.Id}» немає клавіш: F-панель бере Keys[0].");
+        });
+    }
+
+    [Fact]
+    public void FKeyBar_KeepsOrderAndLabels()
+        => Assert.Equal(new[]
+        {
+            ("app.palette", "Команди"), ("file.rename", "Перейм."), ("file.view", "Перегляд"), ("file.edit", "Редагув."),
+            ("file.copy", "Копіювати"), ("file.move", "Перемістити"), ("file.mkdir", "Каталог"), ("file.delete", "Видалити"),
+            ("search.files", "Пошук"), ("bookmarks.show", "Закладки"),
+        }, AppCommandTable.FKeyBar.ToArray());
+
+    [Fact]
+    public void ToolbarTags_InMainWindowXaml_AreKnownCommandIds()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "FileManager.csproj"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+
+        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(dir.FullName, "MainWindow.xaml"));
+        var tags = xaml.Descendants().Select(e => e.Attribute("Tag")?.Value).Where(t => t != null).ToArray();
+        var r = Build();
+
+        Assert.NotEmpty(tags);
+        Assert.All(tags, t => Assert.Contains(r.All, c => c.Id == t));
+    }
+    [Fact]
     public void Build_MissingAction_Throws()
     {
         var actions = Golden.Skip(1).ToDictionary(g => g.Id, _ => (Action)(() => { }));

@@ -51,7 +51,8 @@ public partial class MainWindow : Window
         };
 
         BuildCommands();
-        BuildFKeyBar();
+        foreach (var (id, label) in AppCommandTable.FKeyBar)
+            FKeyBar.Children.Add(UiKit.MakeFKeyButton(commands.Get(id), label));
         UpdateHiddenButton();
         RestoreWindowBounds();
     }
@@ -207,29 +208,6 @@ public partial class MainWindow : Window
         foreach (var t in new[] { AppTheme.System, AppTheme.Dark, AppTheme.Light })
             actions[AppCommandTable.ThemeId(t)] = () => SetTheme(t);
         commands = AppCommandTable.Build(actions);
-    }
-
-    void BuildFKeyBar()
-    {
-        (Command<Hotkey> cmd, string label)[] bar =
-        {
-            (commands.Get("app.palette"), "Команди"), (commands.Get("file.rename"), "Перейм."), (commands.Get("file.view"), "Перегляд"), (commands.Get("file.edit"), "Редагув."),
-            (commands.Get("file.copy"), "Копіювати"), (commands.Get("file.move"), "Перемістити"), (commands.Get("file.mkdir"), "Каталог"), (commands.Get("file.delete"), "Видалити"),
-            (commands.Get("search.files"), "Пошук"), (commands.Get("bookmarks.show"), "Закладки"),
-        };
-        foreach (var (cmd, label) in bar)
-        {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var keyText = new TextBlock { Text = cmd.Keys[0].ToString(), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 6, 0) };
-            keyText.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.AccentBrush);
-            sp.Children.Add(keyText);
-            var labelText = new TextBlock { Text = label };
-            labelText.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
-            sp.Children.Add(labelText);
-            var b = new Button { Content = sp, Style = (Style)FindResource(StyleKeys.FKeyButton), ToolTip = cmd.Title };
-            b.Click += (_, _) => cmd.Run();
-            FKeyBar.Children.Add(b);
-        }
     }
 
     MenuItem MenuItemFor(string id, bool enabled = true)
@@ -815,22 +793,6 @@ public partial class MainWindow : Window
     }
 
     // ---------- Кнопки панелі інструментів ----------
-    void Back_Click(object s, RoutedEventArgs e) => active.GoBack();
-    void Forward_Click(object s, RoutedEventArgs e) => active.GoForward();
-    void Up_Click(object s, RoutedEventArgs e) => active.GoUp();
-    void Refresh_Click(object s, RoutedEventArgs e) => active.Refresh();
-    void MkDir_Click(object s, RoutedEventArgs e) => MakeDir();
-    void Copy_Click(object s, RoutedEventArgs e) => CopyMove(false);
-    void Move_Click(object s, RoutedEventArgs e) => CopyMove(true);
-    void Rename_Click(object s, RoutedEventArgs e) => Rename();
-    void Delete_Click(object s, RoutedEventArgs e) => Delete(false);
-    void Search_Click(object s, RoutedEventArgs e) => ShowSearch();
-    void Bookmarks_Click(object s, RoutedEventArgs e) => ShowBookmarks();
-    void Pack_Click(object s, RoutedEventArgs e) => Pack();
-    void Swap_Click(object s, RoutedEventArgs e) => SwapPanels();
-    void Hidden_Click(object s, RoutedEventArgs e) => ToggleHidden();
-    void Terminal_Click(object s, RoutedEventArgs e) => OpenTerminal();
-    void Palette_Click(object s, RoutedEventArgs e) => ShowPalette();
-    void Compare_Click(object s, RoutedEventArgs e) => CompareFiles();
+    void Toolbar_Click(object s, RoutedEventArgs e) => commands.Get((string)((FrameworkElement)s).Tag).Run();
     void Theme_Click(object s, RoutedEventArgs e) => CycleTheme();
 }
