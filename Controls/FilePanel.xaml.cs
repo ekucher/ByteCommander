@@ -176,10 +176,6 @@ public partial class FilePanel : UserControl
         if (displayedPath.Length == 0) return;
         var curName = CurrentItem?.Name;
         int curIdx = Math.Max(List.SelectedIndex, 0);
-        var marked = items.Where(i => i.IsMarked).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var sizes = allItems.Where(i => i.IsDirectory && i.DirSize is not null)
-                            .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-                            .ToDictionary(g => g.Key, g => g.First().DirSize, StringComparer.OrdinalIgnoreCase);
         bool focus = List.IsKeyboardFocusWithin;
 
         List<FileItem> list;
@@ -195,11 +191,7 @@ public partial class FilePanel : UserControl
             return;
         }
 
-        foreach (var i in list)
-        {
-            if (marked.Contains(i.Name)) i.IsMarked = true;
-            if (sizes.TryGetValue(i.Name, out var s)) i.DirSize = s;
-        }
+        FileItem.CarryOver(items, allItems, list);
         allItems = list;
         view.SetItems(list);
         Apply(curName, focus, curIdx);
@@ -231,9 +223,9 @@ public partial class FilePanel : UserControl
 
     public void GoUp()
     {
-        var parent = Directory.GetParent(CurrentPath);
+        var parent = ExactPath.ParentOf(CurrentPath);
         if (parent == null) return;
-        Navigate(parent.FullName, new DirectoryInfo(CurrentPath).Name);
+        Navigate(parent, ExactPath.Segments(CurrentPath)[^1].Name);
     }
 
     public void GoRoot()
@@ -461,9 +453,7 @@ public partial class FilePanel : UserControl
         DriveIcon.Source = ShellIcons.GetDrive(root);
 
         CrumbPanel.Children.Clear();
-        var segs = new List<(string name, string path)>();
-        for (var di = new DirectoryInfo(path); di != null; di = di.Parent)
-            segs.Insert(0, (di.Parent == null ? ExactPath.Plain(di.FullName).TrimEnd('\\') : di.Name, di.FullName));
+        var segs = ExactPath.Segments(path);
 
         for (int i = 0; i < segs.Count; i++)
         {
@@ -474,8 +464,8 @@ public partial class FilePanel : UserControl
                 sep.Margin = new Thickness(1, 1, 1, 0);
                 CrumbPanel.Children.Add(sep);
             }
-            var target = segs[i].path;
-            var b = new Button { Content = new TextBlock { Text = segs[i].name }, Style = (Style)FindResource(StyleKeys.CrumbButton) };
+            var target = segs[i].Path;
+            var b = new Button { Content = new TextBlock { Text = segs[i].Name }, Style = (Style)FindResource(StyleKeys.CrumbButton) };
             if (i == segs.Count - 1) b.FontWeight = FontWeights.SemiBold;
             b.Click += (_, _) =>
             {
@@ -535,7 +525,7 @@ public partial class FilePanel : UserControl
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            var t = Environment.ExpandEnvironmentVariables(PathBox.Text.Trim().Trim('"'));
+            var t = UserInput.Expand(PathBox.Text);
             EndEditPath();
             if (t.Length == 0) { FocusList(); return; }
             string full;

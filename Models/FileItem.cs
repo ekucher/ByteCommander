@@ -75,6 +75,23 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
 
     public long EffectiveSize => IsDirectory ? dirSize ?? 0 : Size;
 
+    /// <summary>
+    /// Переносить стан зі старого списку в щойно прочитаний (оновлення панелі): позначки — з <paramref name="marksFrom"/>,
+    /// розміри каталогів — з <paramref name="sizesFrom"/>; імена порівнюються без урахування регістру.
+    /// </summary>
+    public static void CarryOver(IEnumerable<FileItem> marksFrom, IEnumerable<FileItem> sizesFrom, IEnumerable<FileItem> to)
+    {
+        var marked = marksFrom.Where(i => i.IsMarked).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sizes = sizesFrom.Where(i => i.IsDirectory && i.DirSize is not null)
+                             .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+                             .ToDictionary(g => g.Key, g => g.First().DirSize, StringComparer.OrdinalIgnoreCase);
+        foreach (var i in to)
+        {
+            if (marked.Contains(i.Name)) i.IsMarked = true;
+            if (sizes.TryGetValue(i.Name, out var s)) i.DirSize = s;
+        }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
     void Raise([CallerMemberName] string? p = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
 }

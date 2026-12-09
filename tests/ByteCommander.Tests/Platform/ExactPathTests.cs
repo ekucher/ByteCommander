@@ -329,4 +329,52 @@ public sealed class ExactPathTests
         Assert.Throws<ArgumentException>(() => ExactPath.IsSubPathOf("", @"C:\a"));
         Assert.Throws<ArgumentException>(() => ExactPath.SameVolume("", @"C:\a"));
     }
+
+    // ----- ParentOf / Segments: чисті рядкові операції (раніше — через DirectoryInfo) -----
+    // Примітка: кейси з кінцевим роздільником (@"C:\a\b\") фіксують НОВУ поведінку (кінцевий роздільник відкидається);
+    // старий DirectoryInfo давав для такого входу «C:\a\b», тобто еквівалентності зі старим кодом тут немає.
+    // У панель такий вхід не потрапляє: CurrentPath завжди проходить ExactPath.NormalizeDir.
+
+    [Theory]
+    [InlineData(@"C:\", null)]
+    [InlineData(@"C:\a", @"C:\")]
+    [InlineData(@"C:\a\b", @"C:\a")]
+    [InlineData(@"C:\a\b\", @"C:\a")]
+    [InlineData(@"\\srv\sh\x", @"\\srv\sh")]
+    [InlineData(@"\\srv\sh", null)]
+    [InlineData(@"\\?\C:\x", @"\\?\C:\")]
+    [InlineData(@"\\?\C:\", null)]
+    [InlineData(@"\\?\C:\a.\b.", @"\\?\C:\a.")]
+    [InlineData(@"\\?\UNC\srv\sh\x", @"\\?\UNC\srv\sh")]
+    [InlineData(@"C:\a.", @"C:\")]
+    public void ParentOf_IsPureStringOperation(string path, string? expected) =>
+        Assert.Equal(expected, ExactPath.ParentOf(path));
+
+    [Fact]
+    public void Segments_DriveRoot_IsSingleSegmentWithoutBackslash() =>
+        Assert.Equal([("C:", @"C:\")], ExactPath.Segments(@"C:\"));
+
+    [Fact]
+    public void Segments_Nested_GoesFromRootDown() =>
+        Assert.Equal([("C:", @"C:\"), ("a", @"C:\a"), ("b", @"C:\a\b")], ExactPath.Segments(@"C:\a\b\"));
+
+    [Fact]
+    public void Segments_Unc_RootIsShare() =>
+        Assert.Equal([(@"\\srv\sh", @"\\srv\sh"), ("x", @"\\srv\sh\x")], ExactPath.Segments(@"\\srv\sh\x"));
+
+    [Fact]
+    public void Segments_DevicePath_KeepsPrefixInPathsButNotInRootName() =>
+        Assert.Equal([("C:", @"\\?\C:\"), ("x", @"\\?\C:\x")], ExactPath.Segments(@"\\?\C:\x"));
+
+    [Fact]
+    public void Segments_DeviceUnc_RootNameIsPlainUnc() =>
+        Assert.Equal([(@"\\srv\sh", @"\\?\UNC\srv\sh"), ("x", @"\\?\UNC\srv\sh\x")], ExactPath.Segments(@"\\?\UNC\srv\sh\x"));
+
+    [Fact]
+    public void Segments_DevicePathWithTrailingDots_KeepsNamesVerbatim() =>
+        Assert.Equal([("C:", @"\\?\C:\"), ("a.", @"\\?\C:\a."), ("b.", @"\\?\C:\a.\b.")], ExactPath.Segments(@"\\?\C:\a.\b."));
+
+    [Fact]
+    public void Segments_PlainPathWithTrailingDot_IsNormalizedLikeWindows() =>
+        Assert.Equal([("C:", @"C:\"), ("a", @"C:\a")], ExactPath.Segments(@"C:\a."));
 }
