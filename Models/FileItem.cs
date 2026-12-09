@@ -54,8 +54,8 @@ public sealed class FileItem : INotifyPropertyChanged
     public string Extension => IsDirectory ? "" : Path.GetExtension(Name).TrimStart('.').ToLowerInvariant();
 
     public string SizeText => IsParent ? "" :
-        IsDirectory ? (isSizeCalculating ? "…" : dirSize is long s ? Util.FormatSize(s) : "<DIR>") :
-        Util.FormatSize(Size);
+        IsDirectory ? (isSizeCalculating ? "…" : dirSize is long s ? SizeFormat.FormatSize(s) : "<DIR>") :
+        SizeFormat.FormatSize(Size);
 
     public string DateText => IsParent ? "" : Modified.ToString("dd.MM.yyyy HH:mm");
 

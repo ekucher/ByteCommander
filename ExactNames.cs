@@ -5,7 +5,7 @@ using ByteCommander.Services;
 namespace ByteCommander;
 
 /// <summary>
-/// Дії для імен із крапкою чи пробілом у кінці (див. <see cref="Util.NeedsExact"/>): Провідник, кошик і
+/// Дії для імен із крапкою чи пробілом у кінці (див. <see cref="ExactPath.NeedsExact"/>): Провідник, кошик і
 /// контекстне меню Windows прочитали б їх як сусідній об’єкт без цього кінця.
 /// </summary>
 static class ExactNames
@@ -14,7 +14,7 @@ static class ExactNames
     public static string Parent(string path)
     {
         var parent = Path.GetDirectoryName(path)!;
-        return Util.NeedsExact(parent) ? parent : Util.Plain(parent);
+        return ExactPath.NeedsExact(parent) ? parent : ExactPath.Plain(parent);
     }
 
     /// <summary>Показати помилку кошика (код <paramref name="rc"/> ≠ 0 і не «скасовано»).</summary>
@@ -30,7 +30,7 @@ static class ExactNames
     /// <summary>true — меню Провідника для цих об’єктів недоступне (про це вже повідомлено).</summary>
     public static bool RefuseShellMenu(Window owner, IEnumerable<FileItem> targets)
     {
-        if (!targets.Any(t => Util.NeedsExact(t.FullPath))) return false;
+        if (!targets.Any(t => ExactPath.NeedsExact(t.FullPath))) return false;
         Dialogs.Error(owner, "Контекстне меню Windows недоступне для імен, що закінчуються крапкою чи пробілом.");
         return true;
     }
