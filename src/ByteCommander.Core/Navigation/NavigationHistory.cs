@@ -68,6 +68,21 @@ public sealed class NavigationHistory
     /// <summary>Симетрично до <see cref="PeekBack"/> для «вперед».</summary>
     internal string? PeekForward(int steps) => Peek(forward, steps);
 
+    /// <summary>
+    /// Безповоротно відкидає запис на відстані <paramref name="offset"/> (від'ємне — «назад», додатне — «вперед»),
+    /// як <see cref="Back"/> відкидає запис, перехід до якого не вдався. Current не змінюється.
+    /// </summary>
+    internal void Discard(int offset)
+    {
+        var stack = offset < 0 ? back : forward;
+        int steps = Math.Abs(offset);
+        if (steps < 1 || steps > stack.Count) return;
+        var above = new Stack<string>();
+        for (int i = 1; i < steps; i++) above.Push(stack.Pop());
+        stack.Pop();
+        while (above.Count > 0) stack.Push(above.Pop());
+    }
+
     static string? Peek(Stack<string> stack, int steps) =>
         steps >= 1 && steps <= stack.Count ? stack.ElementAt(steps - 1) : null;
 

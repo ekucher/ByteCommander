@@ -32,7 +32,7 @@ namespace ByteCommander.Core.Navigation;
 /// не ініціював і обробляти виняток йому нема чого.
 /// </para>
 /// </summary>
-public sealed class PanelModel<TEntry> where TEntry : IPanelEntry
+public sealed partial class PanelModel<TEntry> where TEntry : IPanelEntry
 {
     /// <summary>Таймаут завантаження каталогу за замовчуванням.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
@@ -162,15 +162,19 @@ public sealed class PanelModel<TEntry> where TEntry : IPanelEntry
 
     /// <summary>
     /// Крок назад. Якщо незавершений запит — теж крок історії, ціль рахується від очікуваного курсора
-    /// (два Back поспіль під час очікування = два кроки). Історія змінюється лише після успішного завантаження;
-    /// на помилці запис лишається в історії. Немає куди — <see cref="NavigationStatus.Skipped"/>.
+    /// (два Back поспіль під час очікування = два кроки). Історія змінюється лише після успішного завантаження.
+    /// Як у FilePanel.HistoryStep: запис, що не завантажився (Failed), відкидається з історії, про нього повідомляє
+    /// <paramref name="onEntryFailed"/> (UI показує діалог), і пробується наступний; таймаут запис не відкидає.
+    /// Жоден не вдався — Failed з останньою помилкою. Немає куди — <see cref="NavigationStatus.Skipped"/>.
     /// </summary>
-    public Task<NavigationResult> BackAsync(CancellationToken ct = default) => StepAsync(-1, ct);
+    public Task<NavigationResult> BackAsync(Action<string, Exception>? onEntryFailed = null, CancellationToken ct = default) =>
+        StepAsync(-1, onEntryFailed, ct);
 
     /// <summary>Крок вперед; симетричний до <see cref="BackAsync"/>.</summary>
-    public Task<NavigationResult> ForwardAsync(CancellationToken ct = default) => StepAsync(+1, ct);
+    public Task<NavigationResult> ForwardAsync(Action<string, Exception>? onEntryFailed = null, CancellationToken ct = default) =>
+        StepAsync(+1, onEntryFailed, ct);
 
-    Task<NavigationResult> StepAsync(int direction, CancellationToken ct)
+    Task<NavigationResult> StepAsync(int direction, Action<string, Exception>? onEntryFailed, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Request req;
@@ -184,7 +188,7 @@ public sealed class PanelModel<TEntry> where TEntry : IPanelEntry
                 _ => history.Current,
             };
             if (target == null) return Task.FromResult(NavigationResult.Skipped);
-            req = new Request(RequestKind.HistoryStep, target, offset, null);
+            req = new Request(RequestKind.HistoryStep, target, offset, null) { OnEntryFailed = onEntryFailed };
         }
         return Start(req, ct);
     }
@@ -230,13 +234,43 @@ public sealed class PanelModel<TEntry> where TEntry : IPanelEntry
         }
     }
 
+    /// <summary>
+    /// Для кроку історії — як старий NavigationHistory.Step: невдалий (Failed) запис безповоротно відкидається,
+    /// викличник отримує сповіщення про кожен такий запис, і пробується наступний на тій самій відстані.
+    /// Таймаут, витіснення й скасування записів не відкидають: каталог міг бути живим, просто повільним
+    /// або перехід перервано, тож консервативно лишаємо його в історії.
+    /// Жоден не вдався — Failed з останньою помилкою, Current не змінюється.
+    /// </summary>
     async Task<NavigationResult> LoadAndApplyAsync(Request req, CancellationToken ct)
+    {
+        while (true)
+        {
+            var result = await LoadOnceAsync(req, ct);
+            if (result.Status != NavigationStatus.Failed || req.Kind != RequestKind.HistoryStep || req.HistoryOffset == 0)
+                return result;
+
+            var failed = req.Path;
+            string? next;
+            lock (gate)
+            {
+                if (!IsCurrent(req)) return NavigationResult.Superseded;
+                history.Discard(req.HistoryOffset);
+                next = req.HistoryOffset < 0 ? history.PeekBack(-req.HistoryOffset) : history.PeekForward(req.HistoryOffset);
+                if (next != null) req.Path = next;
+            }
+            req.OnEntryFailed?.Invoke(failed, result.Error!);
+            if (next == null) return result;
+        }
+    }
+
+    async Task<NavigationResult> LoadOnceAsync(Request req, CancellationToken ct)
     {
         var token = req.Cts.Token;
         Listing<TEntry> listing;
         try
         {
             Task<Listing<TEntry>> task;
+            req.AddShare();
             try
             {
                 task = load(req.Path, token);
@@ -281,7 +315,7 @@ public sealed class PanelModel<TEntry> where TEntry : IPanelEntry
 
     /// <summary>
     /// Коли делегат нарешті завершиться (навіть покинутий), спостерігає його виняток (без UnobservedTaskException)
-    /// і звільняє свою частку токена. Інша частка — у RunAsync; токен звільняється, коли обидві віддано.
+    /// і звільняє свою частку токена. Ще одна частка — у RunAsync; токен звільняється, коли всі віддано.
     /// </summary>
     static void ReleaseWhenDone(Task task, Request req) =>
         task.ContinueWith(static (t, state) =>
@@ -346,35 +380,5 @@ public sealed class PanelModel<TEntry> where TEntry : IPanelEntry
     {
         var trimmed = path.TrimEnd(Separators);
         return trimmed[(trimmed.LastIndexOfAny(Separators) + 1)..];
-    }
-
-    enum RequestKind { Record, Replace, HistoryStep, Refresh }
-
-    sealed class Request(RequestKind kind, string path, int historyOffset, string? selectName)
-    {
-        public RequestKind Kind { get; } = kind;
-        public string Path { get; } = path;
-
-        /// <summary>Для кроку історії: скільки кроків від застосованого курсора (від'ємне — назад).</summary>
-        public int HistoryOffset { get; } = historyOffset;
-
-        public string? SelectName { get; } = selectName;
-
-        /// <summary>Номер покоління: застосовується лише запит із останнім номером.</summary>
-        public long Generation { get; set; }
-
-        public CancellationTokenSource Cts { get; set; } = null!;
-
-        /// <summary>Продовження викликача не виконуються всередині моделі (зокрема під її блокуванням).</summary>
-        public TaskCompletionSource<NavigationResult> Completion { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        // Дві частки токена: делегат завантаження і RunAsync. Звільняється, коли обидві віддано.
-        int shares = 2;
-
-        public void Release()
-        {
-            if (Interlocked.Decrement(ref shares) == 0) Cts.Dispose();
-        }
     }
 }

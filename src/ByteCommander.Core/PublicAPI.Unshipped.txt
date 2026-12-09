@@ -16,11 +16,11 @@ ByteCommander.Core.Navigation.NavigationStatus.Skipped = 4 -> ByteCommander.Core
 ByteCommander.Core.Navigation.NavigationStatus.Superseded = 3 -> ByteCommander.Core.Navigation.NavigationStatus
 ByteCommander.Core.Navigation.NavigationStatus.TimedOut = 2 -> ByteCommander.Core.Navigation.NavigationStatus
 ByteCommander.Core.Navigation.PanelModel<TEntry>
-ByteCommander.Core.Navigation.PanelModel<TEntry>.BackAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.BackAsync(System.Action<string!, System.Exception!>? onEntryFailed = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
 ByteCommander.Core.Navigation.PanelModel<TEntry>.CanGoBack.get -> bool
 ByteCommander.Core.Navigation.PanelModel<TEntry>.CanGoForward.get -> bool
 ByteCommander.Core.Navigation.PanelModel<TEntry>.CurrentPath.get -> string?
-ByteCommander.Core.Navigation.PanelModel<TEntry>.ForwardAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.ForwardAsync(System.Action<string!, System.Exception!>? onEntryFailed = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
 ByteCommander.Core.Navigation.PanelModel<TEntry>.GoUpAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
 ByteCommander.Core.Navigation.PanelModel<TEntry>.IsLoading.get -> bool
 ByteCommander.Core.Navigation.PanelModel<TEntry>.NavigateAsync(string! path, string? selectName = null, ByteCommander.Core.Navigation.HistoryMode mode = ByteCommander.Core.Navigation.HistoryMode.Record, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!

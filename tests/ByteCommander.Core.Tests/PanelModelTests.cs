@@ -29,14 +29,44 @@ public sealed class PanelModelTests
 
     sealed class FakeLoader
     {
+        readonly object gate = new();
+        readonly List<(int Count, TaskCompletionSource<LoadCall> Tcs)> waiters = new();
+
         public List<LoadCall> Calls { get; } = new();
-        public LoadCall Last => Calls[^1];
+
+        public LoadCall Last
+        {
+            get
+            {
+                lock (gate) return Calls[^1];
+            }
+        }
 
         public Task<Listing<Entry>> Load(string path, CancellationToken ct)
         {
             var tcs = new TaskCompletionSource<Listing<Entry>>();
-            Calls.Add(new LoadCall(path, tcs, ct));
+            var call = new LoadCall(path, tcs, ct);
+            List<TaskCompletionSource<LoadCall>> ready;
+            lock (gate)
+            {
+                Calls.Add(call);
+                ready = waiters.Where(w => w.Count == Calls.Count).Select(w => w.Tcs).ToList();
+                waiters.RemoveAll(w => w.Count == Calls.Count);
+            }
+            foreach (var w in ready) w.TrySetResult(call);
             return tcs.Task;
+        }
+
+        /// <summary>Завершується, коли відбудеться виклик номер <paramref name="count"/> (з 1).</summary>
+        public Task<LoadCall> WaitForCall(int count)
+        {
+            lock (gate)
+            {
+                if (Calls.Count >= count) return Task.FromResult(Calls[count - 1]);
+                var tcs = new TaskCompletionSource<LoadCall>(TaskCreationOptions.RunContinuationsAsynchronously);
+                waiters.Add((count, tcs));
+                return tcs.Task;
+            }
         }
     }
 
@@ -347,18 +377,103 @@ public sealed class PanelModelTests
         Assert.False(m.CanGoForward);
     }
 
+    /// <summary>Виклик завантажувача номер <paramref name="count"/> (після відкинутого запису він іде в продовженні).</summary>
+    async Task<LoadCall> NextCall(int count)
+    {
+        var call = await loader.WaitForCall(count).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(count, loader.Calls.Count);
+        return call;
+    }
+
     [Fact]
-    public async Task BackFailure_KeepsEntryInHistory()
+    public async Task BackDeadEntry_IsDiscarded_AndNextEntryIsTried()
+    {
+        var m = await Visited(@"C:\a", @"C:\b", @"C:\c");
+        var failed = new List<string>();
+
+        var task = m.BackAsync((p, _) => failed.Add(p));
+        int n = loader.Calls.Count;
+        loader.Last.Fail(new DirectoryNotFoundException());
+        var second = await NextCall(n + 1);
+        Assert.Equal(@"C:\a", second.Path);
+        second.Complete();
+
+        Assert.Equal(NavigationStatus.Loaded, (await task).Status);
+        Assert.Equal(@"C:\a", m.CurrentPath);
+        Assert.Equal([@"C:\b"], failed);
+        Assert.False(m.CanGoBack);
+        // Мертвий «b» відкинуто: вперед лише «c».
+        _ = m.ForwardAsync();
+        Assert.Equal(@"C:\c", loader.Last.Path);
+    }
+
+    [Fact]
+    public async Task BackAllEntriesDead_FailedWithLastError_HistoryEmptied_CurrentKept()
+    {
+        var m = await Visited(@"C:\a", @"C:\b", @"C:\c");
+        var failed = new List<string>();
+        var last = new DirectoryNotFoundException("a");
+
+        var task = m.BackAsync((p, _) => failed.Add(p));
+        int n = loader.Calls.Count;
+        loader.Last.Fail(new DirectoryNotFoundException("b"));
+        (await NextCall(n + 1)).Fail(last);
+        var result = await task;
+
+        Assert.Equal(NavigationStatus.Failed, result.Status);
+        Assert.Same(last, result.Error);
+        Assert.Equal([@"C:\b", @"C:\a"], failed);
+        Assert.Equal(@"C:\c", m.CurrentPath);
+        Assert.False(m.CanGoBack);
+        Assert.False(m.CanGoForward);
+    }
+
+    [Fact]
+    public async Task BackSearchCanceledByCaller_DoesNotDiscardEntryBeingLoaded()
+    {
+        var m = await Visited(@"C:\a", @"C:\b", @"C:\c");
+        using var cts = new CancellationTokenSource();
+
+        var task = m.BackAsync(ct: cts.Token);
+        int n = loader.Calls.Count;
+        loader.Last.Fail(new DirectoryNotFoundException());
+        await NextCall(n + 1);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+
+        Assert.True(m.CanGoBack);
+        _ = m.BackAsync();
+        Assert.Equal(@"C:\a", loader.Last.Path);
+    }
+
+    [Fact]
+    public async Task BackSuperseded_DoesNotDiscardEntry()
+    {
+        var m = await Visited(@"C:\a", @"C:\b");
+        var back = m.BackAsync();
+
+        _ = m.NavigateAsync(@"C:\other");
+        loader.Calls[^2].Fail(new DirectoryNotFoundException());
+
+        Assert.Equal(NavigationStatus.Superseded, (await back).Status);
+        Assert.True(m.CanGoBack);
+        _ = m.BackAsync();
+        Assert.Equal(@"C:\a", loader.Last.Path);
+    }
+
+    [Fact]
+    public async Task BackTimeout_DoesNotDiscardEntry()
     {
         var m = await Visited(@"C:\a", @"C:\b");
 
         var task = m.BackAsync();
-        loader.Last.Fail(new DirectoryNotFoundException());
+        time.Advance(PanelModel<Entry>.DefaultTimeout);
 
-        Assert.Equal(NavigationStatus.Failed, (await task).Status);
+        Assert.Equal(NavigationStatus.TimedOut, (await task).Status);
         Assert.Equal(@"C:\b", m.CurrentPath);
         Assert.True(m.CanGoBack);
-        Assert.False(m.CanGoForward);
+        _ = m.BackAsync();
+        Assert.Equal(@"C:\a", loader.Last.Path);
     }
 
     [Fact]
