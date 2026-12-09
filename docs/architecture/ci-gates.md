@@ -15,7 +15,8 @@
 | Форматування | `dotnet format --verify-no-changes` | невідомо | лише змінені файли | весь код після одного PR «лише форматування» |
 | Unit та integration | xUnit (наявний `CI / build-test`) | усі наявні тести зелені (452 на кроці G1) | blocking (як зараз) | + Core.Tests на Windows і Linux (G3-1: `ByteCommander.Core.Tests`, 268 тестів; крок у `build-test` і job `core-linux`) |
 | Contract-тести провайдерів | `FileProviderContractTests<T>` | — | з G5 | кожен новий провайдер проходить той самий набір |
-| Сумісність API | PublicApiAnalyzers; ApiCompat для Plugin SDK | — | з G3 | ApiCompat з фази 6 |
+| Сумісність API | PublicApiAnalyzers; ApiCompat для Plugin SDK | Core: `PublicAPI.Shipped.txt` — увесь публічний API v0.4-baseline (363 записи), `Unshipped.txt` порожній; RS0016/RS0017/RS0037 — `error` у `src/ByteCommander.Core/.editorconfig` | blocking для Core (G3) | ApiCompat з фази 6 |
+| Заборонені API (Core) | BannedApiAnalyzers, `build/BannedSymbols.Core.txt` | поточний Core порушень не має | blocking для Core (RS0030 — `error`, G3) | розширення списку — через PR до `BannedSymbols.Core.txt` |
 | Вразливості залежностей | `dotnet list package --vulnerable --include-transitive`, NuGetAudit (G0b), Dependabot | невідомо | High/Critical — падає | Moderate — report |
 | Секрети | gitleaks + GitHub secret scanning / push protection (налаштування — за дозволом) | повна історія в першому прогоні | неблокуюче до G0b | blocking |
 | Кросплатформна збірка | job `core-linux` (ubuntu-latest); компіляція WPF з `EnableWindowsTargeting=true` | G3-1: проєкт Core є, job `core-linux` збирає й тестує його | з G3 | macOS — лише з CLI |
@@ -27,6 +28,12 @@
 або якщо рядок із baseline більше не відтворюється (борг виправлено — приберіть рядок). Фактичний стан кожного прогону
 пишеться в `architecture-baseline.actual.txt` (артефакт `architecture-baseline-actual`).
 Для аналізаторів — `build/analyzers-baseline.json` (кількість за ID правила), перший запуск з `-Update` його створює.
+
+## PublicApi і BannedApi у Core
+
+Пакети `Microsoft.CodeAnalysis.PublicApiAnalyzers` і `Microsoft.CodeAnalysis.BannedApiAnalyzers` (5.6.0, `PrivateAssets=all`) підключені в `ByteCommander.Core.csproj`.
+Зміна публічного API Core без запису в `PublicAPI.Unshipped.txt` ламає збірку (RS0016); видалений чи перейменований символ, що лишився у файлі, — теж (RS0017).
+Якщо спільний `Directory.Build.props` (копія `build/proposed`) уже підключив ці пакети, csproj додає їх лише за відсутності, тож NU1504 і дубля `AdditionalFiles` немає — збірка чиста з файлом і без нього.
 
 ## Required checks (після G0b і K-9)
 

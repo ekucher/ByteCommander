@@ -15,4 +15,17 @@
     <InternalsVisibleTo Include="ByteCommander.Core.Tests" />
   </ItemGroup>
 
+  <!-- Аналізатори публічного API й заборонених символів (ADR-0015, ADR-0019). Якщо спільний Directory.Build.props
+       (build/proposed) уже підключив пакети, повторно їх не додаємо, щоб не отримати NU1504 і дубль AdditionalFiles. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity','Microsoft.CodeAnalysis.PublicApiAnalyzers'))' == ''" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all"
+                      Condition="'@(PackageReference->WithMetadataValue('Identity','Microsoft.CodeAnalysis.BannedApiAnalyzers'))' == ''" />
+    <AdditionalFiles Include="..\..\build\BannedSymbols.Core.txt" Link="BannedSymbols.Core.txt"
+                     Condition="'@(AdditionalFiles->WithMetadataValue('Filename','BannedSymbols.Core'))' == ''" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+
 </Project>

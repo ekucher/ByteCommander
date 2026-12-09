@@ -1,0 +1,8 @@
+# Правила лише для ByteCommander.Core (ADR-0015, ADR-0019). Кореневий .editorconfig не змінюється.
+[*.cs]
+# PublicApiAnalyzers: зміна публічного API без запису у PublicAPI.*.txt блокує збірку.
+dotnet_diagnostic.RS0016.severity = error
+dotnet_diagnostic.RS0017.severity = error
+dotnet_diagnostic.RS0037.severity = error
+# BannedApiAnalyzers: заборонені символи з build/BannedSymbols.Core.txt.
+dotnet_diagnostic.RS0030.severity = error

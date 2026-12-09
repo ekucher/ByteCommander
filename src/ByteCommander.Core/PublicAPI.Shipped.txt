@@ -1,0 +1,364 @@
+#nullable enable
+ByteCommander.Core.Commands.Command<TKey>
+ByteCommander.Core.Commands.Command<TKey>.<Clone>$() -> ByteCommander.Core.Commands.Command<TKey>!
+ByteCommander.Core.Commands.Command<TKey>.Equals(ByteCommander.Core.Commands.Command<TKey>? other) -> bool
+ByteCommander.Core.Commands.Command<TKey>.Glyph.get -> string!
+ByteCommander.Core.Commands.Command<TKey>.Id.get -> string!
+ByteCommander.Core.Commands.Command<TKey>.Keys.get -> System.Collections.Generic.IReadOnlyList<TKey>!
+ByteCommander.Core.Commands.Command<TKey>.PanelKeys.get -> string?
+ByteCommander.Core.Commands.Command<TKey>.Run.get -> System.Action!
+ByteCommander.Core.Commands.Command<TKey>.Title.get -> string!
+ByteCommander.Core.Commands.CommandHistory
+ByteCommander.Core.Commands.CommandHistory.Add(string! command) -> void
+ByteCommander.Core.Commands.CommandHistory.CommandHistory(System.Collections.Generic.List<string!>! entries) -> void
+ByteCommander.Core.Commands.CommandHistory.Count.get -> int
+ByteCommander.Core.Commands.CommandHistory.Newer() -> string!
+ByteCommander.Core.Commands.CommandHistory.Older() -> string!
+ByteCommander.Core.Commands.CommandLineIntent
+ByteCommander.Core.Commands.CommandLineIntent.ChangeDir
+ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.ChangeDir(string! RawArg) -> void
+ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.Deconstruct(out string! RawArg) -> void
+ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.Equals(ByteCommander.Core.Commands.CommandLineIntent.ChangeDir? other) -> bool
+ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.RawArg.get -> string!
+ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.RawArg.init -> void
+ByteCommander.Core.Commands.CommandLineIntent.CommandLineIntent(ByteCommander.Core.Commands.CommandLineIntent! original) -> void
+ByteCommander.Core.Commands.CommandLineIntent.Drive
+ByteCommander.Core.Commands.CommandLineIntent.Drive.Deconstruct(out string! Root) -> void
+ByteCommander.Core.Commands.CommandLineIntent.Drive.Drive(string! Root) -> void
+ByteCommander.Core.Commands.CommandLineIntent.Drive.Equals(ByteCommander.Core.Commands.CommandLineIntent.Drive? other) -> bool
+ByteCommander.Core.Commands.CommandLineIntent.Drive.Root.get -> string!
+ByteCommander.Core.Commands.CommandLineIntent.Drive.Root.init -> void
+ByteCommander.Core.Commands.CommandLineIntent.Other
+ByteCommander.Core.Commands.CommandLineIntent.Other.Deconstruct(out string! Text) -> void
+ByteCommander.Core.Commands.CommandLineIntent.Other.Equals(ByteCommander.Core.Commands.CommandLineIntent.Other? other) -> bool
+ByteCommander.Core.Commands.CommandLineIntent.Other.Other(string! Text) -> void
+ByteCommander.Core.Commands.CommandLineIntent.Other.Text.get -> string!
+ByteCommander.Core.Commands.CommandLineIntent.Other.Text.init -> void
+ByteCommander.Core.Commands.CommandLineParser
+ByteCommander.Core.Commands.CommandRegistry<TKey>
+ByteCommander.Core.Commands.CommandRegistry<TKey>.Add(string! id, string! title, string! glyph, System.Action! run, string? panelKeys, params TKey[]! keys) -> ByteCommander.Core.Commands.Command<TKey>!
+ByteCommander.Core.Commands.CommandRegistry<TKey>.All.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Commands.Command<TKey>!>!
+ByteCommander.Core.Commands.CommandRegistry<TKey>.CommandRegistry() -> void
+ByteCommander.Core.Commands.CommandRegistry<TKey>.Get(string! id) -> ByteCommander.Core.Commands.Command<TKey>!
+ByteCommander.Core.Commands.CommandRegistry<TKey>.TryGetByKey(TKey key, out ByteCommander.Core.Commands.Command<TKey>! command) -> bool
+ByteCommander.Core.Common.NameMask
+ByteCommander.Core.Common.SizeFormat
+ByteCommander.Core.Compare.CompareCopyPlanner
+ByteCommander.Core.Compare.CompareNode
+ByteCommander.Core.Compare.CompareNode.<Clone>$() -> ByteCommander.Core.Compare.CompareNode!
+ByteCommander.Core.Compare.CompareNode.Children.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>!
+ByteCommander.Core.Compare.CompareNode.Children.init -> void
+ByteCommander.Core.Compare.CompareNode.CompareNode(string! RelativePath, bool IsDirectory, bool OnSource, bool Differs, bool TargetNewer, System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>! Children, bool Incomplete = false) -> void
+ByteCommander.Core.Compare.CompareNode.Deconstruct(out string! RelativePath, out bool IsDirectory, out bool OnSource, out bool Differs, out bool TargetNewer, out System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>! Children, out bool Incomplete) -> void
+ByteCommander.Core.Compare.CompareNode.Differs.get -> bool
+ByteCommander.Core.Compare.CompareNode.Differs.init -> void
+ByteCommander.Core.Compare.CompareNode.Equals(ByteCommander.Core.Compare.CompareNode? other) -> bool
+ByteCommander.Core.Compare.CompareNode.Incomplete.get -> bool
+ByteCommander.Core.Compare.CompareNode.Incomplete.init -> void
+ByteCommander.Core.Compare.CompareNode.IsDirectory.get -> bool
+ByteCommander.Core.Compare.CompareNode.IsDirectory.init -> void
+ByteCommander.Core.Compare.CompareNode.OnSource.get -> bool
+ByteCommander.Core.Compare.CompareNode.OnSource.init -> void
+ByteCommander.Core.Compare.CompareNode.RelativePath.get -> string!
+ByteCommander.Core.Compare.CompareNode.RelativePath.init -> void
+ByteCommander.Core.Compare.CompareNode.TargetNewer.get -> bool
+ByteCommander.Core.Compare.CompareNode.TargetNewer.init -> void
+ByteCommander.Core.Compare.ComparePairResolver
+ByteCommander.Core.Compare.CompareRequest
+ByteCommander.Core.Compare.CompareRequest.AskFile
+ByteCommander.Core.Compare.CompareRequest.AskFile.ActiveIsLeft.get -> bool
+ByteCommander.Core.Compare.CompareRequest.AskFile.ActiveIsLeft.init -> void
+ByteCommander.Core.Compare.CompareRequest.AskFile.AskFile(string! Suggested, string! CurrentFile, bool ActiveIsLeft) -> void
+ByteCommander.Core.Compare.CompareRequest.AskFile.Complete(string! otherFile) -> ByteCommander.Core.Compare.CompareRequest.Files!
+ByteCommander.Core.Compare.CompareRequest.AskFile.CurrentFile.get -> string!
+ByteCommander.Core.Compare.CompareRequest.AskFile.CurrentFile.init -> void
+ByteCommander.Core.Compare.CompareRequest.AskFile.Deconstruct(out string! Suggested, out string! CurrentFile, out bool ActiveIsLeft) -> void
+ByteCommander.Core.Compare.CompareRequest.AskFile.Equals(ByteCommander.Core.Compare.CompareRequest.AskFile? other) -> bool
+ByteCommander.Core.Compare.CompareRequest.AskFile.Suggested.get -> string!
+ByteCommander.Core.Compare.CompareRequest.AskFile.Suggested.init -> void
+ByteCommander.Core.Compare.CompareRequest.CompareRequest(ByteCommander.Core.Compare.CompareRequest! original) -> void
+ByteCommander.Core.Compare.CompareRequest.Files
+ByteCommander.Core.Compare.CompareRequest.Files.Deconstruct(out string! Left, out string! Right) -> void
+ByteCommander.Core.Compare.CompareRequest.Files.Equals(ByteCommander.Core.Compare.CompareRequest.Files? other) -> bool
+ByteCommander.Core.Compare.CompareRequest.Files.Files(string! Left, string! Right) -> void
+ByteCommander.Core.Compare.CompareRequest.Files.Left.get -> string!
+ByteCommander.Core.Compare.CompareRequest.Files.Left.init -> void
+ByteCommander.Core.Compare.CompareRequest.Files.Right.get -> string!
+ByteCommander.Core.Compare.CompareRequest.Files.Right.init -> void
+ByteCommander.Core.Compare.CompareRequest.Folders
+ByteCommander.Core.Compare.CompareRequest.Folders.Deconstruct(out string! Left, out string! Right) -> void
+ByteCommander.Core.Compare.CompareRequest.Folders.Equals(ByteCommander.Core.Compare.CompareRequest.Folders? other) -> bool
+ByteCommander.Core.Compare.CompareRequest.Folders.Folders(string! Left, string! Right) -> void
+ByteCommander.Core.Compare.CompareRequest.Folders.Left.get -> string!
+ByteCommander.Core.Compare.CompareRequest.Folders.Left.init -> void
+ByteCommander.Core.Compare.CompareRequest.Folders.Right.get -> string!
+ByteCommander.Core.Compare.CompareRequest.Folders.Right.init -> void
+ByteCommander.Core.Compare.CopyGroup
+ByteCommander.Core.Compare.CopyGroup.<Clone>$() -> ByteCommander.Core.Compare.CopyGroup!
+ByteCommander.Core.Compare.CopyGroup.CopyGroup(string! RelativeDir, System.Collections.Generic.IReadOnlyList<string!>! RelativeSources) -> void
+ByteCommander.Core.Compare.CopyGroup.Deconstruct(out string! RelativeDir, out System.Collections.Generic.IReadOnlyList<string!>! RelativeSources) -> void
+ByteCommander.Core.Compare.CopyGroup.Equals(ByteCommander.Core.Compare.CopyGroup? other) -> bool
+ByteCommander.Core.Compare.CopyGroup.RelativeDir.get -> string!
+ByteCommander.Core.Compare.CopyGroup.RelativeDir.init -> void
+ByteCommander.Core.Compare.CopyGroup.RelativeSources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Compare.CopyGroup.RelativeSources.init -> void
+ByteCommander.Core.Compare.CopyPlan
+ByteCommander.Core.Compare.CopyPlan.<Clone>$() -> ByteCommander.Core.Compare.CopyPlan!
+ByteCommander.Core.Compare.CopyPlan.CopyPlan(System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CopyGroup!>! Groups, System.Collections.Generic.IReadOnlyList<string!>! NewerOnTarget, System.Collections.Generic.IReadOnlyList<string!>! UnverifiedOnTarget) -> void
+ByteCommander.Core.Compare.CopyPlan.Deconstruct(out System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CopyGroup!>! Groups, out System.Collections.Generic.IReadOnlyList<string!>! NewerOnTarget, out System.Collections.Generic.IReadOnlyList<string!>! UnverifiedOnTarget) -> void
+ByteCommander.Core.Compare.CopyPlan.Equals(ByteCommander.Core.Compare.CopyPlan? other) -> bool
+ByteCommander.Core.Compare.CopyPlan.Groups.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CopyGroup!>!
+ByteCommander.Core.Compare.CopyPlan.Groups.init -> void
+ByteCommander.Core.Compare.CopyPlan.NewerOnTarget.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Compare.CopyPlan.NewerOnTarget.init -> void
+ByteCommander.Core.Compare.CopyPlan.UnverifiedOnTarget.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Compare.CopyPlan.UnverifiedOnTarget.init -> void
+ByteCommander.Core.Compare.PanelEntry
+ByteCommander.Core.Compare.PanelEntry.<Clone>$() -> ByteCommander.Core.Compare.PanelEntry!
+ByteCommander.Core.Compare.PanelEntry.Deconstruct(out string! Name, out string! FullPath, out bool IsDirectory, out bool IsParent) -> void
+ByteCommander.Core.Compare.PanelEntry.Equals(ByteCommander.Core.Compare.PanelEntry? other) -> bool
+ByteCommander.Core.Compare.PanelEntry.FullPath.get -> string!
+ByteCommander.Core.Compare.PanelEntry.FullPath.init -> void
+ByteCommander.Core.Compare.PanelEntry.IsDirectory.get -> bool
+ByteCommander.Core.Compare.PanelEntry.IsDirectory.init -> void
+ByteCommander.Core.Compare.PanelEntry.IsParent.get -> bool
+ByteCommander.Core.Compare.PanelEntry.IsParent.init -> void
+ByteCommander.Core.Compare.PanelEntry.Name.get -> string!
+ByteCommander.Core.Compare.PanelEntry.Name.init -> void
+ByteCommander.Core.Compare.PanelEntry.PanelEntry(string! Name, string! FullPath, bool IsDirectory, bool IsParent) -> void
+ByteCommander.Core.Compare.PanelSnapshot
+ByteCommander.Core.Compare.PanelSnapshot.<Clone>$() -> ByteCommander.Core.Compare.PanelSnapshot!
+ByteCommander.Core.Compare.PanelSnapshot.Current.get -> ByteCommander.Core.Compare.PanelEntry?
+ByteCommander.Core.Compare.PanelSnapshot.Current.init -> void
+ByteCommander.Core.Compare.PanelSnapshot.CurrentPath.get -> string!
+ByteCommander.Core.Compare.PanelSnapshot.CurrentPath.init -> void
+ByteCommander.Core.Compare.PanelSnapshot.Deconstruct(out string! CurrentPath, out System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.PanelEntry!>! Targets, out ByteCommander.Core.Compare.PanelEntry? Current) -> void
+ByteCommander.Core.Compare.PanelSnapshot.Equals(ByteCommander.Core.Compare.PanelSnapshot? other) -> bool
+ByteCommander.Core.Compare.PanelSnapshot.PanelSnapshot(string! CurrentPath, System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.PanelEntry!>! Targets, ByteCommander.Core.Compare.PanelEntry? Current) -> void
+ByteCommander.Core.Compare.PanelSnapshot.Targets.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.PanelEntry!>!
+ByteCommander.Core.Compare.PanelSnapshot.Targets.init -> void
+ByteCommander.Core.Navigation.BookmarkChange
+ByteCommander.Core.Navigation.BookmarkChange.Added = 0 -> ByteCommander.Core.Navigation.BookmarkChange
+ByteCommander.Core.Navigation.BookmarkChange.Removed = 1 -> ByteCommander.Core.Navigation.BookmarkChange
+ByteCommander.Core.Navigation.BookmarkList
+ByteCommander.Core.Navigation.BookmarkList.BookmarkList(System.Collections.Generic.List<string!>! items) -> void
+ByteCommander.Core.Navigation.BookmarkList.Contains(string! path) -> bool
+ByteCommander.Core.Navigation.BookmarkList.Items.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Navigation.BookmarkList.Toggle(string! path) -> ByteCommander.Core.Navigation.BookmarkChange
+ByteCommander.Core.Navigation.IPanelEntry
+ByteCommander.Core.Navigation.IPanelEntry.EffectiveSize.get -> long
+ByteCommander.Core.Navigation.IPanelEntry.Extension.get -> string!
+ByteCommander.Core.Navigation.IPanelEntry.IsDirectory.get -> bool
+ByteCommander.Core.Navigation.IPanelEntry.IsMarked.get -> bool
+ByteCommander.Core.Navigation.IPanelEntry.IsMarked.set -> void
+ByteCommander.Core.Navigation.IPanelEntry.IsParent.get -> bool
+ByteCommander.Core.Navigation.IPanelEntry.Modified.get -> System.DateTime
+ByteCommander.Core.Navigation.IPanelEntry.Name.get -> string!
+ByteCommander.Core.Navigation.NavigationHistory
+ByteCommander.Core.Navigation.NavigationHistory.Back(System.Func<string!, bool>! tryNavigate) -> string?
+ByteCommander.Core.Navigation.NavigationHistory.CanGoBack.get -> bool
+ByteCommander.Core.Navigation.NavigationHistory.CanGoForward.get -> bool
+ByteCommander.Core.Navigation.NavigationHistory.Current.get -> string?
+ByteCommander.Core.Navigation.NavigationHistory.Forward(System.Func<string!, bool>! tryNavigate) -> string?
+ByteCommander.Core.Navigation.NavigationHistory.NavigationHistory() -> void
+ByteCommander.Core.Navigation.NavigationHistory.Replace(string! path) -> void
+ByteCommander.Core.Navigation.NavigationHistory.Visit(string! path) -> void
+ByteCommander.Core.Navigation.PanelOptions
+ByteCommander.Core.Navigation.PanelOptions.Changed -> System.Action?
+ByteCommander.Core.Navigation.PanelOptions.PanelOptions() -> void
+ByteCommander.Core.Navigation.PanelOptions.ShowHidden.get -> bool
+ByteCommander.Core.Navigation.PanelOptions.ShowHidden.set -> void
+ByteCommander.Core.Navigation.PanelSortKey
+ByteCommander.Core.Navigation.PanelSortKey.Date = 3 -> ByteCommander.Core.Navigation.PanelSortKey
+ByteCommander.Core.Navigation.PanelSortKey.Ext = 1 -> ByteCommander.Core.Navigation.PanelSortKey
+ByteCommander.Core.Navigation.PanelSortKey.Name = 0 -> ByteCommander.Core.Navigation.PanelSortKey
+ByteCommander.Core.Navigation.PanelSortKey.Size = 2 -> ByteCommander.Core.Navigation.PanelSortKey
+ByteCommander.Core.Navigation.PanelView<T>
+ByteCommander.Core.Navigation.PanelView<T>.Filter.get -> string!
+ByteCommander.Core.Navigation.PanelView<T>.FilterStatus() -> string!
+ByteCommander.Core.Navigation.PanelView<T>.Invert() -> void
+ByteCommander.Core.Navigation.PanelView<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
+ByteCommander.Core.Navigation.PanelView<T>.MarkAll(bool mark) -> void
+ByteCommander.Core.Navigation.PanelView<T>.MarkByMask(string! masks, bool select) -> void
+ByteCommander.Core.Navigation.PanelView<T>.PanelView(System.Collections.Generic.IComparer<string!>! nameComparer) -> void
+ByteCommander.Core.Navigation.PanelView<T>.QuickFind(string! prefix, int startIndex = 0) -> int?
+ByteCommander.Core.Navigation.PanelView<T>.SetFilter(string? filter) -> void
+ByteCommander.Core.Navigation.PanelView<T>.SetItems(System.Collections.Generic.IEnumerable<T>! items) -> void
+ByteCommander.Core.Navigation.PanelView<T>.SetSort(ByteCommander.Core.Navigation.PanelSortKey key, bool descending) -> void
+ByteCommander.Core.Navigation.PanelView<T>.SortBy.get -> ByteCommander.Core.Navigation.PanelSortKey
+ByteCommander.Core.Navigation.PanelView<T>.SortDescending.get -> bool
+ByteCommander.Core.Navigation.PanelView<T>.Status() -> string!
+ByteCommander.Core.Navigation.PanelView<T>.Targets(T? cursor) -> System.Collections.Generic.IReadOnlyList<T>!
+ByteCommander.Core.Navigation.PanelView<T>.ToggleSort(ByteCommander.Core.Navigation.PanelSortKey key) -> void
+ByteCommander.Core.Operations.ArchiveNaming
+ByteCommander.Core.Operations.NameCheck
+ByteCommander.Core.Operations.NameCheck.<Clone>$() -> ByteCommander.Core.Operations.NameCheck!
+ByteCommander.Core.Operations.NameCheck.Deconstruct(out bool Ok, out string? Error) -> void
+ByteCommander.Core.Operations.NameCheck.Equals(ByteCommander.Core.Operations.NameCheck? other) -> bool
+ByteCommander.Core.Operations.NameCheck.Error.get -> string?
+ByteCommander.Core.Operations.NameCheck.Error.init -> void
+ByteCommander.Core.Operations.NameCheck.NameCheck(bool Ok, string? Error) -> void
+ByteCommander.Core.Operations.NameCheck.Ok.get -> bool
+ByteCommander.Core.Operations.NameCheck.Ok.init -> void
+ByteCommander.Core.Operations.NameKind
+ByteCommander.Core.Operations.NameKind.RelativePath = 1 -> ByteCommander.Core.Operations.NameKind
+ByteCommander.Core.Operations.NameKind.Segment = 0 -> ByteCommander.Core.Operations.NameKind
+ByteCommander.Core.Operations.NameValidator
+ByteCommander.Core.Search.SearchEngine
+ByteCommander.Core.Search.SearchEngine.FileContains(string! path, string! text, System.Threading.CancellationToken ct) -> bool
+ByteCommander.Core.Search.SearchEngine.Search(ByteCommander.Core.Search.SearchQuery! query, System.Action<int>! scanned, System.Threading.CancellationToken ct) -> System.Collections.Generic.IEnumerable<ByteCommander.Core.Search.SearchHit!>!
+ByteCommander.Core.Search.SearchEngine.SearchEngine(System.Func<string!, string!>! exactPath, System.Func<string!, System.IO.Stream!>! openShared, System.Collections.Generic.IReadOnlyList<System.Text.Encoding!>! legacyEncodings) -> void
+ByteCommander.Core.Search.SearchHit
+ByteCommander.Core.Search.SearchHit.<Clone>$() -> ByteCommander.Core.Search.SearchHit!
+ByteCommander.Core.Search.SearchHit.Deconstruct(out string! Name, out string! Folder, out string! FullPath, out bool IsDirectory, out long Size, out System.DateTime Modified) -> void
+ByteCommander.Core.Search.SearchHit.Equals(ByteCommander.Core.Search.SearchHit? other) -> bool
+ByteCommander.Core.Search.SearchHit.Folder.get -> string!
+ByteCommander.Core.Search.SearchHit.Folder.init -> void
+ByteCommander.Core.Search.SearchHit.FullPath.get -> string!
+ByteCommander.Core.Search.SearchHit.FullPath.init -> void
+ByteCommander.Core.Search.SearchHit.IsDirectory.get -> bool
+ByteCommander.Core.Search.SearchHit.IsDirectory.init -> void
+ByteCommander.Core.Search.SearchHit.Modified.get -> System.DateTime
+ByteCommander.Core.Search.SearchHit.Modified.init -> void
+ByteCommander.Core.Search.SearchHit.Name.get -> string!
+ByteCommander.Core.Search.SearchHit.Name.init -> void
+ByteCommander.Core.Search.SearchHit.SearchHit(string! Name, string! Folder, string! FullPath, bool IsDirectory, long Size, System.DateTime Modified) -> void
+ByteCommander.Core.Search.SearchHit.Size.get -> long
+ByteCommander.Core.Search.SearchHit.Size.init -> void
+ByteCommander.Core.Search.SearchQuery
+ByteCommander.Core.Search.SearchQuery.<Clone>$() -> ByteCommander.Core.Search.SearchQuery!
+ByteCommander.Core.Search.SearchQuery.Deconstruct(out string! Root, out string![]! Masks, out string! Text, out bool Recurse, out long MaxContentBytes) -> void
+ByteCommander.Core.Search.SearchQuery.Equals(ByteCommander.Core.Search.SearchQuery? other) -> bool
+ByteCommander.Core.Search.SearchQuery.Masks.get -> string![]!
+ByteCommander.Core.Search.SearchQuery.Masks.init -> void
+ByteCommander.Core.Search.SearchQuery.MaxContentBytes.get -> long
+ByteCommander.Core.Search.SearchQuery.MaxContentBytes.init -> void
+ByteCommander.Core.Search.SearchQuery.Recurse.get -> bool
+ByteCommander.Core.Search.SearchQuery.Recurse.init -> void
+ByteCommander.Core.Search.SearchQuery.Root.get -> string!
+ByteCommander.Core.Search.SearchQuery.Root.init -> void
+ByteCommander.Core.Search.SearchQuery.SearchQuery(string! Root, string![]! Masks, string! Text, bool Recurse, long MaxContentBytes = 268435456) -> void
+ByteCommander.Core.Search.SearchQuery.Text.get -> string!
+ByteCommander.Core.Search.SearchQuery.Text.init -> void
+abstract ByteCommander.Core.Commands.CommandLineIntent.<Clone>$() -> ByteCommander.Core.Commands.CommandLineIntent!
+abstract ByteCommander.Core.Compare.CompareRequest.<Clone>$() -> ByteCommander.Core.Compare.CompareRequest!
+const ByteCommander.Core.Operations.ArchiveNaming.ZipExtension = ".zip" -> string!
+const ByteCommander.Core.Search.SearchEngine.DefaultMaxContentBytes = 268435456 -> long
+override ByteCommander.Core.Commands.Command<TKey>.Equals(object? obj) -> bool
+override ByteCommander.Core.Commands.Command<TKey>.GetHashCode() -> int
+override ByteCommander.Core.Commands.Command<TKey>.ToString() -> string!
+override ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.<Clone>$() -> ByteCommander.Core.Commands.CommandLineIntent.ChangeDir!
+override ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.Equals(object? obj) -> bool
+override ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.GetHashCode() -> int
+override ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.ToString() -> string!
+override ByteCommander.Core.Commands.CommandLineIntent.Drive.<Clone>$() -> ByteCommander.Core.Commands.CommandLineIntent.Drive!
+override ByteCommander.Core.Commands.CommandLineIntent.Drive.Equals(object? obj) -> bool
+override ByteCommander.Core.Commands.CommandLineIntent.Drive.GetHashCode() -> int
+override ByteCommander.Core.Commands.CommandLineIntent.Drive.ToString() -> string!
+override ByteCommander.Core.Commands.CommandLineIntent.Equals(object? obj) -> bool
+override ByteCommander.Core.Commands.CommandLineIntent.GetHashCode() -> int
+override ByteCommander.Core.Commands.CommandLineIntent.Other.<Clone>$() -> ByteCommander.Core.Commands.CommandLineIntent.Other!
+override ByteCommander.Core.Commands.CommandLineIntent.Other.Equals(object? obj) -> bool
+override ByteCommander.Core.Commands.CommandLineIntent.Other.GetHashCode() -> int
+override ByteCommander.Core.Commands.CommandLineIntent.Other.ToString() -> string!
+override ByteCommander.Core.Commands.CommandLineIntent.ToString() -> string!
+override ByteCommander.Core.Compare.CompareNode.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CompareNode.GetHashCode() -> int
+override ByteCommander.Core.Compare.CompareNode.ToString() -> string!
+override ByteCommander.Core.Compare.CompareRequest.AskFile.<Clone>$() -> ByteCommander.Core.Compare.CompareRequest.AskFile!
+override ByteCommander.Core.Compare.CompareRequest.AskFile.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CompareRequest.AskFile.GetHashCode() -> int
+override ByteCommander.Core.Compare.CompareRequest.AskFile.ToString() -> string!
+override ByteCommander.Core.Compare.CompareRequest.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CompareRequest.Files.<Clone>$() -> ByteCommander.Core.Compare.CompareRequest.Files!
+override ByteCommander.Core.Compare.CompareRequest.Files.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CompareRequest.Files.GetHashCode() -> int
+override ByteCommander.Core.Compare.CompareRequest.Files.ToString() -> string!
+override ByteCommander.Core.Compare.CompareRequest.Folders.<Clone>$() -> ByteCommander.Core.Compare.CompareRequest.Folders!
+override ByteCommander.Core.Compare.CompareRequest.Folders.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CompareRequest.Folders.GetHashCode() -> int
+override ByteCommander.Core.Compare.CompareRequest.Folders.ToString() -> string!
+override ByteCommander.Core.Compare.CompareRequest.GetHashCode() -> int
+override ByteCommander.Core.Compare.CompareRequest.ToString() -> string!
+override ByteCommander.Core.Compare.CopyGroup.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CopyGroup.GetHashCode() -> int
+override ByteCommander.Core.Compare.CopyGroup.ToString() -> string!
+override ByteCommander.Core.Compare.CopyPlan.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.CopyPlan.GetHashCode() -> int
+override ByteCommander.Core.Compare.CopyPlan.ToString() -> string!
+override ByteCommander.Core.Compare.PanelEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.PanelEntry.GetHashCode() -> int
+override ByteCommander.Core.Compare.PanelEntry.ToString() -> string!
+override ByteCommander.Core.Compare.PanelSnapshot.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.PanelSnapshot.GetHashCode() -> int
+override ByteCommander.Core.Compare.PanelSnapshot.ToString() -> string!
+override ByteCommander.Core.Operations.NameCheck.Equals(object? obj) -> bool
+override ByteCommander.Core.Operations.NameCheck.GetHashCode() -> int
+override ByteCommander.Core.Operations.NameCheck.ToString() -> string!
+override ByteCommander.Core.Search.SearchHit.Equals(object? obj) -> bool
+override ByteCommander.Core.Search.SearchHit.GetHashCode() -> int
+override ByteCommander.Core.Search.SearchHit.ToString() -> string!
+override ByteCommander.Core.Search.SearchQuery.Equals(object? obj) -> bool
+override ByteCommander.Core.Search.SearchQuery.GetHashCode() -> int
+override ByteCommander.Core.Search.SearchQuery.ToString() -> string!
+override sealed ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.Equals(ByteCommander.Core.Commands.CommandLineIntent? other) -> bool
+override sealed ByteCommander.Core.Commands.CommandLineIntent.Drive.Equals(ByteCommander.Core.Commands.CommandLineIntent? other) -> bool
+override sealed ByteCommander.Core.Commands.CommandLineIntent.Other.Equals(ByteCommander.Core.Commands.CommandLineIntent? other) -> bool
+override sealed ByteCommander.Core.Compare.CompareRequest.AskFile.Equals(ByteCommander.Core.Compare.CompareRequest? other) -> bool
+override sealed ByteCommander.Core.Compare.CompareRequest.Files.Equals(ByteCommander.Core.Compare.CompareRequest? other) -> bool
+override sealed ByteCommander.Core.Compare.CompareRequest.Folders.Equals(ByteCommander.Core.Compare.CompareRequest? other) -> bool
+static ByteCommander.Core.Commands.Command<TKey>.operator !=(ByteCommander.Core.Commands.Command<TKey>? left, ByteCommander.Core.Commands.Command<TKey>? right) -> bool
+static ByteCommander.Core.Commands.Command<TKey>.operator ==(ByteCommander.Core.Commands.Command<TKey>? left, ByteCommander.Core.Commands.Command<TKey>? right) -> bool
+static ByteCommander.Core.Commands.CommandHistory.Trim(System.Collections.Generic.List<string!>! list, int max) -> System.Collections.Generic.List<string!>!
+static ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.operator !=(ByteCommander.Core.Commands.CommandLineIntent.ChangeDir? left, ByteCommander.Core.Commands.CommandLineIntent.ChangeDir? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.ChangeDir.operator ==(ByteCommander.Core.Commands.CommandLineIntent.ChangeDir? left, ByteCommander.Core.Commands.CommandLineIntent.ChangeDir? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.Drive.operator !=(ByteCommander.Core.Commands.CommandLineIntent.Drive? left, ByteCommander.Core.Commands.CommandLineIntent.Drive? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.Drive.operator ==(ByteCommander.Core.Commands.CommandLineIntent.Drive? left, ByteCommander.Core.Commands.CommandLineIntent.Drive? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.Other.operator !=(ByteCommander.Core.Commands.CommandLineIntent.Other? left, ByteCommander.Core.Commands.CommandLineIntent.Other? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.Other.operator ==(ByteCommander.Core.Commands.CommandLineIntent.Other? left, ByteCommander.Core.Commands.CommandLineIntent.Other? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.operator !=(ByteCommander.Core.Commands.CommandLineIntent? left, ByteCommander.Core.Commands.CommandLineIntent? right) -> bool
+static ByteCommander.Core.Commands.CommandLineIntent.operator ==(ByteCommander.Core.Commands.CommandLineIntent? left, ByteCommander.Core.Commands.CommandLineIntent? right) -> bool
+static ByteCommander.Core.Commands.CommandLineParser.AppendName(string! line, string! name) -> string!
+static ByteCommander.Core.Commands.CommandLineParser.Parse(string! line) -> ByteCommander.Core.Commands.CommandLineIntent!
+static ByteCommander.Core.Common.NameMask.MatchAny(string![]! masks, string! name) -> bool
+static ByteCommander.Core.Common.NameMask.SplitMasks(string! s) -> string![]!
+static ByteCommander.Core.Common.SizeFormat.Count(long n, string! one, string! few, string! many) -> string!
+static ByteCommander.Core.Common.SizeFormat.Describe(System.Collections.Generic.IReadOnlyList<string!>! names) -> string!
+static ByteCommander.Core.Common.SizeFormat.FormatSize(long bytes) -> string!
+static ByteCommander.Core.Common.SizeFormat.Plural(long n, string! one, string! few, string! many) -> string!
+static ByteCommander.Core.Compare.CompareCopyPlanner.Plan(System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>! selected) -> ByteCommander.Core.Compare.CopyPlan!
+static ByteCommander.Core.Compare.CompareNode.operator !=(ByteCommander.Core.Compare.CompareNode? left, ByteCommander.Core.Compare.CompareNode? right) -> bool
+static ByteCommander.Core.Compare.CompareNode.operator ==(ByteCommander.Core.Compare.CompareNode? left, ByteCommander.Core.Compare.CompareNode? right) -> bool
+static ByteCommander.Core.Compare.ComparePairResolver.Resolve(ByteCommander.Core.Compare.PanelSnapshot! active, ByteCommander.Core.Compare.PanelSnapshot! other, bool activeIsLeft, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! dirExists) -> ByteCommander.Core.Compare.CompareRequest!
+static ByteCommander.Core.Compare.CompareRequest.AskFile.operator !=(ByteCommander.Core.Compare.CompareRequest.AskFile? left, ByteCommander.Core.Compare.CompareRequest.AskFile? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.AskFile.operator ==(ByteCommander.Core.Compare.CompareRequest.AskFile? left, ByteCommander.Core.Compare.CompareRequest.AskFile? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.Files.operator !=(ByteCommander.Core.Compare.CompareRequest.Files? left, ByteCommander.Core.Compare.CompareRequest.Files? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.Files.operator ==(ByteCommander.Core.Compare.CompareRequest.Files? left, ByteCommander.Core.Compare.CompareRequest.Files? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.Folders.operator !=(ByteCommander.Core.Compare.CompareRequest.Folders? left, ByteCommander.Core.Compare.CompareRequest.Folders? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.Folders.operator ==(ByteCommander.Core.Compare.CompareRequest.Folders? left, ByteCommander.Core.Compare.CompareRequest.Folders? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.operator !=(ByteCommander.Core.Compare.CompareRequest? left, ByteCommander.Core.Compare.CompareRequest? right) -> bool
+static ByteCommander.Core.Compare.CompareRequest.operator ==(ByteCommander.Core.Compare.CompareRequest? left, ByteCommander.Core.Compare.CompareRequest? right) -> bool
+static ByteCommander.Core.Compare.CopyGroup.operator !=(ByteCommander.Core.Compare.CopyGroup? left, ByteCommander.Core.Compare.CopyGroup? right) -> bool
+static ByteCommander.Core.Compare.CopyGroup.operator ==(ByteCommander.Core.Compare.CopyGroup? left, ByteCommander.Core.Compare.CopyGroup? right) -> bool
+static ByteCommander.Core.Compare.CopyPlan.operator !=(ByteCommander.Core.Compare.CopyPlan? left, ByteCommander.Core.Compare.CopyPlan? right) -> bool
+static ByteCommander.Core.Compare.CopyPlan.operator ==(ByteCommander.Core.Compare.CopyPlan? left, ByteCommander.Core.Compare.CopyPlan? right) -> bool
+static ByteCommander.Core.Compare.PanelEntry.operator !=(ByteCommander.Core.Compare.PanelEntry? left, ByteCommander.Core.Compare.PanelEntry? right) -> bool
+static ByteCommander.Core.Compare.PanelEntry.operator ==(ByteCommander.Core.Compare.PanelEntry? left, ByteCommander.Core.Compare.PanelEntry? right) -> bool
+static ByteCommander.Core.Compare.PanelSnapshot.operator !=(ByteCommander.Core.Compare.PanelSnapshot? left, ByteCommander.Core.Compare.PanelSnapshot? right) -> bool
+static ByteCommander.Core.Compare.PanelSnapshot.operator ==(ByteCommander.Core.Compare.PanelSnapshot? left, ByteCommander.Core.Compare.PanelSnapshot? right) -> bool
+static ByteCommander.Core.Operations.ArchiveNaming.IsZip(string! name) -> bool
+static ByteCommander.Core.Operations.ArchiveNaming.SuggestBaseName(System.Collections.Generic.IReadOnlyList<(string! Name, bool IsDirectory)>! targets, string! currentDirName) -> string!
+static ByteCommander.Core.Operations.ArchiveNaming.WithZipExtension(string! path) -> string!
+static ByteCommander.Core.Operations.NameCheck.operator !=(ByteCommander.Core.Operations.NameCheck? left, ByteCommander.Core.Operations.NameCheck? right) -> bool
+static ByteCommander.Core.Operations.NameCheck.operator ==(ByteCommander.Core.Operations.NameCheck? left, ByteCommander.Core.Operations.NameCheck? right) -> bool
+static ByteCommander.Core.Operations.NameValidator.Validate(string? name, ByteCommander.Core.Operations.NameKind kind) -> ByteCommander.Core.Operations.NameCheck!
+static ByteCommander.Core.Search.SearchHit.operator !=(ByteCommander.Core.Search.SearchHit? left, ByteCommander.Core.Search.SearchHit? right) -> bool
+static ByteCommander.Core.Search.SearchHit.operator ==(ByteCommander.Core.Search.SearchHit? left, ByteCommander.Core.Search.SearchHit? right) -> bool
+static ByteCommander.Core.Search.SearchQuery.operator !=(ByteCommander.Core.Search.SearchQuery? left, ByteCommander.Core.Search.SearchQuery? right) -> bool
+static ByteCommander.Core.Search.SearchQuery.operator ==(ByteCommander.Core.Search.SearchQuery? left, ByteCommander.Core.Search.SearchQuery? right) -> bool
+virtual ByteCommander.Core.Commands.CommandLineIntent.EqualityContract.get -> System.Type!
+virtual ByteCommander.Core.Commands.CommandLineIntent.Equals(ByteCommander.Core.Commands.CommandLineIntent? other) -> bool
+virtual ByteCommander.Core.Commands.CommandLineIntent.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual ByteCommander.Core.Compare.CompareRequest.EqualityContract.get -> System.Type!
+virtual ByteCommander.Core.Compare.CompareRequest.Equals(ByteCommander.Core.Compare.CompareRequest? other) -> bool
+virtual ByteCommander.Core.Compare.CompareRequest.PrintMembers(System.Text.StringBuilder! builder) -> bool

@@ -3,6 +3,8 @@
 > Назви типів — цільові; поточні джерела вказано в «Звідки».
 > Спільні правила для всіх модулів: `README.md`, розділ 4. Дозволені залежності: `dependency-rules.md`.
 >
+> **G3-2:** для Core активні PublicApiAnalyzers (`PublicAPI.Shipped.txt`/`Unshipped.txt`, RS0016/RS0017 — error) і BannedApiAnalyzers (`build/BannedSymbols.Core.txt`, RS0030 — error); ADR-0019 лишається Proposed.
+>
 > **G3-1:** проєкт Core виділено: код лежить у `src/ByteCommander.Core` (net10.0, збірка `ByteCommander.Core`), тести — у
 > `tests/ByteCommander.Core.Tests`. Простори імен `ByteCommander.Core.*` не змінилися, тож шляхи `Core/…` у колонках «Є в коді»
 > нижче читаються як `src/ByteCommander.Core/…`. Порти платформи, composition root (DI) і PublicApi — наступні кроки G3.
