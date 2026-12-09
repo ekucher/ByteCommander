@@ -13,7 +13,7 @@ AR-04 | ByteCommander.Compare.FolderRow
 # AR-06: залежність від конкретного MainWindow поза composition root
 
 # AR-10: стелі розміру файлів (рядків); ціль — < 400
-AR-10 | Controls/FilePanel.xaml.cs | 845
+AR-10 | Controls/FilePanel.xaml.cs | 722
 AR-10 | Dialogs/ViewerWindow.cs | 508
 AR-10 | MainWindow.xaml.cs | 703
 AR-10 | Services/FileOperation.cs | 562
