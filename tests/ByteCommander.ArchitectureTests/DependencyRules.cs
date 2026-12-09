@@ -19,13 +19,13 @@ public class DependencyRules
         .Build();
 
     /// <summary>
-    /// Типи UI: кореневий простір імен застосунку (App, MainWindow, вікна, Dialogs, Util), Controls, Themes,
+    /// Типи UI: кореневий простір імен застосунку (App, MainWindow, вікна), Dialogs, Controls, Themes,
     /// а в Compare/Viewer — лише вікна й елементи відображення. Алгоритми цих папок (FolderComparer, RowSources)
     /// належать до майбутніх модулів Core і сюди не входять.
     /// </summary>
     const string PresentationPattern =
         @"^ByteCommander\.[^.+]+(\+.*)?$" +
-        @"|^ByteCommander\.(Controls|Themes)\." +
+        @"|^ByteCommander\.(Controls|Themes|Dialogs)\." +
         @"|^ByteCommander\.(Compare|Viewer)\.[^.+]*(Window|View|Row|LineText)(\+.*)?$";
 
     static GivenTypesConjunction PresentationTypes() => Types().That().HaveFullNameMatching(PresentationPattern);
