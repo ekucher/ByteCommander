@@ -45,6 +45,9 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 - Цикли між будь-якими модулями — заборонено (перевіряється зрізами за простором імен).
 - `*.Internal.*` іншого модуля — заборонено.
 - Core → `System.Windows*`, `Microsoft.Win32*`, P/Invoke, COM, `System.Diagnostics.Process` — заборонено.
+- `ByteCommander.Core.*` → будь-який простір імен `ByteCommander.*` поза `Core` (Services, Platform, Models, Compare, Dialogs…) —
+  заборонено (AR-13, baseline порожній). Платформні можливості Core отримує через делегати й порти, які передає застосунок;
+  це умова перенесення Core в окремий проєкт (G3).
 - Presentation (Shell, Panels, FeatureUI, Themes) → `System.IO.File`, `Directory`, `FileInfo`, `DirectoryInfo`,
   `DriveInfo`, `FileStream`, `FileSystemWatcher` — заборонено (baseline для наявного коду).
 
