@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using Microsoft.Win32.SafeHandles;
 using System.Text;
 using System.Text.RegularExpressions;
 using ByteCommander.Services;
+using Microsoft.Win32.SafeHandles;
 
 namespace ByteCommander.Viewer;
 
