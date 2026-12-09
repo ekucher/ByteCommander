@@ -1,10 +1,12 @@
+using ByteCommander.Core.Common;
+
 namespace ByteCommander.Services;
 
 /// <summary>Чим закінчилась файлова операція.</summary>
 public sealed record OperationOutcome(bool Completed, bool Canceled, ProgressState State)
 {
     public string Summary =>
-        Util.Count(State.DoneFiles, "файл", "файли", "файлів") + (State.TotalBytes > 0 ? $", {Util.FormatSize(State.DoneBytes)}" : "");
+        SizeFormat.Count(State.DoneFiles, "файл", "файли", "файлів") + (State.TotalBytes > 0 ? $", {SizeFormat.FormatSize(State.DoneBytes)}" : "");
 }
 
 /// <summary>
