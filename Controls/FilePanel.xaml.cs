@@ -48,7 +48,10 @@ public partial class FilePanel : UserControl
     public FilePanel()
     {
         InitializeComponent();
-        TabsList.ItemsSource = Tabs;
+        Strip.SetTabs(Tabs);
+        Strip.NewTabRequested += StripNewTab;
+        Strip.TabClicked += StripTabClicked;
+        Strip.TabCloseRequested += t => CloseTab(t);
         sortColumns = new()
         {
             [SortKey.Name] = (ColName, "Ім’я"),
@@ -285,32 +288,16 @@ public partial class FilePanel : UserControl
         ActivateTab(Tabs[i]);
     }
 
-    void NewTab_Click(object sender, RoutedEventArgs e)
+    void StripNewTab()
     {
         NewTab();
         FocusList();
     }
 
-    void Tab_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    void StripTabClicked(PanelTab t)
     {
-        if ((sender as FrameworkElement)?.DataContext is not PanelTab t) return;
         if (t != ActiveTab) ActivateTab(t);
         FocusList();
-        e.Handled = true;
-    }
-
-    void Tab_MouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton == MouseButton.Middle && (sender as FrameworkElement)?.DataContext is PanelTab t)
-        {
-            CloseTab(t);
-            e.Handled = true;
-        }
-    }
-
-    void TabClose_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is PanelTab t) CloseTab(t);
     }
 
     // =====================================================================
