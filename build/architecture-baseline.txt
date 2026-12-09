@@ -10,15 +10,12 @@ AR-04 | ByteCommander.Dialogs.ViewerWindow
 AR-04 | ByteCommander.Controls.FilePanel
 AR-04 | ByteCommander.Compare.FolderCompareWindow
 AR-04 | ByteCommander.Compare.FolderRow
-AR-04 | ByteCommander.Compare.TextCompareWindow
-AR-04 | ByteCommander.Compare.TextCompareWindow+Side
 
 # AR-05: сервіси, що залежать від вікон
 
 # AR-06: залежність від конкретного MainWindow поза composition root
 
 # AR-10: стелі розміру файлів (рядків); ціль — < 400
-AR-10 | Compare/TextCompareWindow.xaml.cs | 424
 AR-10 | Controls/FilePanel.xaml.cs | 1067
 AR-10 | Dialogs/ViewerWindow.cs | 575
 AR-10 | MainWindow.xaml.cs | 925
