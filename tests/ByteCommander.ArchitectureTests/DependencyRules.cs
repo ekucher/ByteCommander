@@ -1,4 +1,4 @@
-// Правила з docs/architecture/dependency-rules.md (AR-01…AR-07).
+// Правила з docs/architecture/dependency-rules.md (AR-01…AR-07; AR-08 — у CycleRules.cs).
 // API звірено з вихідним кодом TngTech.ArchUnitNET 0.13.5: ResideInNamespaceOrBelow, NotDependOnAny(IObjectProvider),
 // Types(includeReferenced), SliceRuleDefinition.Slices().Matching(...).Should().BeFreeOfCycles(), ICanBeEvaluated.Evaluate.
 using ArchUnitNET.Domain;
