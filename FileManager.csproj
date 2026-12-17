@@ -9,6 +9,7 @@
     <AssemblyName>ByteCommander</AssemblyName>
     <RootNamespace>ByteCommander</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>0.3.2</Version>
     <Product>Byte Commander</Product>
     <Authors>ekucher</Authors>
