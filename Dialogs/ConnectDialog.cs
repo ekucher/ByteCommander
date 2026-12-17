@@ -46,7 +46,7 @@ public static class ConnectDialog
         var form = new Grid { Width = 420 };
         form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
         form.ColumnDefinitions.Add(new ColumnDefinition());
-        void Row(string label, FrameworkElement editor)
+        TextBlock Row(string label, FrameworkElement editor)
         {
             int row = form.RowDefinitions.Count;
             form.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -57,27 +57,36 @@ public static class ConnectDialog
             Grid.SetRow(editor, row);
             Grid.SetColumn(editor, 1);
             form.Children.Add(editor);
+            return text;
         }
         Row("Назва", name);
         Row("Протокол", protocol);
         Row("Сервер", host);
         Row("Порт", port);
         Row("Користувач", user);
-        Row("Вхід", auth);
-        Row("Файл ключа", key);
-        Row("Пароль / фраза", password);
+        var authLabel = Row("Вхід", auth);
+        var keyLabel = Row("Файл ключа", key);
+        var passwordLabel = Row("Пароль", password);
         Row("", save);
         Row("Каталог", directory);
         Row("", warning);
+
+        static void Show(bool visible, params FrameworkElement[] elements)
+        {
+            foreach (var element in elements) element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         bool filling = false;
         void UpdateState()
         {
             bool sftp = protocol.SelectedIndex == 0;
-            auth.IsEnabled = sftp;
-            key.IsEnabled = sftp && auth.SelectedIndex == 2;
-            password.IsEnabled = !sftp || auth.SelectedIndex != 0;
-            save.IsEnabled = !sftp || auth.SelectedIndex == 1;
+            // Видно лише поля вибраного способу входу.
+            var method = sftp ? (RemoteAuth)auth.SelectedIndex : RemoteAuth.Password;
+            Show(sftp, authLabel, auth);
+            Show(method == RemoteAuth.KeyFile, keyLabel, key);
+            Show(method != RemoteAuth.Agent, passwordLabel, password);
+            Show(method == RemoteAuth.Password, save);
+            passwordLabel.Text = method == RemoteAuth.KeyFile ? "Парольна фраза" : "Пароль";
             warning.Visibility = protocol.SelectedIndex == 2 ? Visibility.Visible : Visibility.Hidden;
         }
         protocol.SelectionChanged += (_, _) =>
@@ -126,8 +135,8 @@ public static class ConnectDialog
                 Prompts.Error(w, error);
                 return;
             }
-            bool remember = save.IsChecked == true && save.IsEnabled;
-            result = new ConnectRequest(profile, password.Password.Length > 0 ? password.Password : null, remember, connectNow);
+            bool remember = save.IsChecked == true && save.Visibility == Visibility.Visible;
+            result = new ConnectRequest(profile, password.Visibility == Visibility.Visible && password.Password.Length > 0 ? password.Password : null, remember, connectNow);
             w.Close();
         }
         var connect = new Button { Content = "Зберегти й підключитися", MinWidth = 180, IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
