@@ -24,4 +24,9 @@
     <ProjectReference Include="..\..\FileManager.csproj" />
   </ItemGroup>
 
+
+  <ItemGroup>
+    <None Include="..\ByteCommander.Core.Tests\Fixtures\**" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

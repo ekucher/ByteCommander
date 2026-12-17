@@ -36,3 +36,64 @@ static ByteCommander.Core.Navigation.NavigationResult.Skipped.get -> ByteCommand
 static ByteCommander.Core.Navigation.NavigationResult.Superseded.get -> ByteCommander.Core.Navigation.NavigationResult!
 static ByteCommander.Core.Navigation.NavigationResult.TimedOut.get -> ByteCommander.Core.Navigation.NavigationResult!
 static readonly ByteCommander.Core.Navigation.PanelModel<TEntry>.DefaultTimeout -> System.TimeSpan
+ByteCommander.Core.Archives.ArchiveEntry
+ByteCommander.Core.Archives.ArchiveEntry.<Clone>$() -> ByteCommander.Core.Archives.ArchiveEntry!
+ByteCommander.Core.Archives.ArchiveEntry.ArchiveEntry(string! Path, bool IsDirectory, long Size, System.DateTime Modified, bool IsEncrypted, uint Crc, bool IsLink) -> void
+ByteCommander.Core.Archives.ArchiveEntry.Crc.get -> uint
+ByteCommander.Core.Archives.ArchiveEntry.Crc.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Deconstruct(out string! Path, out bool IsDirectory, out long Size, out System.DateTime Modified, out bool IsEncrypted, out uint Crc, out bool IsLink) -> void
+ByteCommander.Core.Archives.ArchiveEntry.Equals(ByteCommander.Core.Archives.ArchiveEntry? other) -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsDirectory.get -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsDirectory.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.IsEncrypted.get -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsEncrypted.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.IsLink.get -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsLink.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Modified.get -> System.DateTime
+ByteCommander.Core.Archives.ArchiveEntry.Modified.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Name.get -> string!
+ByteCommander.Core.Archives.ArchiveEntry.Path.get -> string!
+ByteCommander.Core.Archives.ArchiveEntry.Path.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Size.get -> long
+ByteCommander.Core.Archives.ArchiveEntry.Size.init -> void
+ByteCommander.Core.Archives.ArchiveIndex
+ByteCommander.Core.Archives.ArchiveIndex.Files.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Archives.ArchiveEntry!>!
+ByteCommander.Core.Archives.ArchiveIndex.List(string! directory) -> System.Collections.Generic.IReadOnlyCollection<ByteCommander.Core.Archives.ArchiveEntry!>?
+ByteCommander.Core.Archives.ArchiveIndex.Rejected.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Archives.ArchiveIndex.SizeOf(string! directory) -> long
+ByteCommander.Core.Archives.ArchivePasswordAnswer
+ByteCommander.Core.Archives.ArchivePasswordAnswer.<Clone>$() -> ByteCommander.Core.Archives.ArchivePasswordAnswer!
+ByteCommander.Core.Archives.ArchivePasswordAnswer.ArchivePasswordAnswer(string! Password, bool Save) -> void
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Deconstruct(out string! Password, out bool Save) -> void
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Equals(ByteCommander.Core.Archives.ArchivePasswordAnswer? other) -> bool
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Password.get -> string!
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Password.init -> void
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Save.get -> bool
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Save.init -> void
+ByteCommander.Core.Archives.ArchivePasswordException
+ByteCommander.Core.Archives.ArchivePasswordException.ArchivePasswordException(string! message, System.Exception? inner = null) -> void
+ByteCommander.Core.Archives.ArchivePath
+ByteCommander.Core.Archives.ArchiveSession
+ByteCommander.Core.Archives.ArchiveSession.ArchiveSession(System.Text.Encoding! zipNames, ByteCommander.Core.Archives.IArchivePasswordStore! store, System.Func<string!, bool, ByteCommander.Core.Archives.ArchivePasswordAnswer?>! ask) -> void
+ByteCommander.Core.Archives.ArchiveSession.Open(string! archive) -> ByteCommander.Core.Archives.ArchiveIndex!
+ByteCommander.Core.Archives.ArchiveSession.PasswordFor(string! archive, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> string?
+ByteCommander.Core.Archives.ArchiveSession.Read(string! archive, string? password, System.Func<ByteCommander.Core.Archives.ArchiveEntry!, bool>! wanted, System.Func<ByteCommander.Core.Archives.ArchiveEntry!, System.IO.Stream!, bool>! consume, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> void
+ByteCommander.Core.Archives.IArchivePasswordStore
+ByteCommander.Core.Archives.IArchivePasswordStore.Add(string! password) -> void
+ByteCommander.Core.Archives.IArchivePasswordStore.Load() -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Common.Crc32
+ByteCommander.Core.Common.Crc32.Append(System.ReadOnlySpan<byte> data) -> void
+ByteCommander.Core.Common.Crc32.Crc32() -> void
+ByteCommander.Core.Common.Crc32.Value.get -> uint
+override ByteCommander.Core.Archives.ArchiveEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Archives.ArchiveEntry.GetHashCode() -> int
+override ByteCommander.Core.Archives.ArchiveEntry.ToString() -> string!
+override ByteCommander.Core.Archives.ArchivePasswordAnswer.Equals(object? obj) -> bool
+override ByteCommander.Core.Archives.ArchivePasswordAnswer.GetHashCode() -> int
+override ByteCommander.Core.Archives.ArchivePasswordAnswer.ToString() -> string!
+static ByteCommander.Core.Archives.ArchiveEntry.operator !=(ByteCommander.Core.Archives.ArchiveEntry? left, ByteCommander.Core.Archives.ArchiveEntry? right) -> bool
+static ByteCommander.Core.Archives.ArchiveEntry.operator ==(ByteCommander.Core.Archives.ArchiveEntry? left, ByteCommander.Core.Archives.ArchiveEntry? right) -> bool
+static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator !=(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
+static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
+static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
+static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool

@@ -29,7 +29,7 @@ public partial class MainWindow : Window
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
-    public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history)
+    public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history, Core.Archives.ArchiveSession archives)
     {
         InitializeComponent();
         this.settings = settings;
@@ -40,7 +40,7 @@ public partial class MainWindow : Window
         active = LeftPanel;
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
-            path => new ViewerWindow(path, ViewerMode.Edit) { Owner = this }.Show());
+            (path, mode) => new ViewerWindow(path, mode) { Owner = this }.Show(), archives);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -75,8 +75,8 @@ public partial class MainWindow : Window
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var args = Environment.GetCommandLineArgs().Skip(1).Where(LocalPaths.DirectoryExists).ToList();
 
-        LeftPanel.Init(settings.Left, home, panelOptions, features);
-        RightPanel.Init(settings.Right, sys, panelOptions, features);
+        LeftPanel.Init(settings.Left, home, panelOptions, features, fileCmd.PanelArchives);
+        RightPanel.Init(settings.Right, sys, panelOptions, features, fileCmd.PanelArchives);
         if (args.Count > 0) LeftPanel.Navigate(args[0]);
         if (args.Count > 1) RightPanel.Navigate(args[1]);
 
@@ -193,7 +193,7 @@ public partial class MainWindow : Window
         };
         foreach (var t in new[] { AppTheme.System, AppTheme.Dark, AppTheme.Light })
             actions[AppCommandTable.ThemeId(t)] = () => SetTheme(t);
-        commands = AppCommandTable.Build(actions);
+        commands = AppCommandTable.Build(fileCmd.GuardArchive(actions));
     }
 
     MenuItem MenuItemFor(string id, bool enabled = true)

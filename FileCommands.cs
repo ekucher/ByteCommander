@@ -12,13 +12,14 @@ namespace ByteCommander;
 /// (оновити панелі, тост, відкрити редактор) приходять через конструктор. Диска напряму не торкається —
 /// лише через <see cref="FileOperation"/> і <see cref="OperationRunner"/>.
 /// </summary>
-sealed class FileCommands(
+sealed partial class FileCommands(
     Window owner,
     Func<FilePanel> active,
     Func<FilePanel> other,
     Action refreshPanels,
     Action<string> showToast,
-    Action<string> openEditor)
+    Action<string, ViewerMode> openViewer,
+    Core.Archives.ArchiveSession archives)
 {
     public void NewFile()
     {
@@ -29,7 +30,7 @@ sealed class FileCommands(
             var full = FileOperation.CreateEmptyFile(active().CurrentPath, name);
             active().Refresh();
             active().SelectByName(Path.GetFileName(full));
-            openEditor(full);
+            openViewer(full, ViewerMode.Edit);
         }
         catch (Exception ex)
         {
@@ -78,7 +79,8 @@ sealed class FileCommands(
         var verb = move ? "Перемістити" : "Копіювати";
         var input = Prompts.Input(owner, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(other().CurrentPath));
         if (ResolveInputPath(input) is not { } full) { active().FocusList(); return; }
-        _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
+        if (targets[0].IsArchiveEntry) ExtractTargets(targets, full);
+        else _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
     }
 
     /// <summary>
@@ -92,7 +94,8 @@ sealed class FileCommands(
         try
         {
             var full = Path.Combine(active().CurrentPath, text);
-            return text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
+            full = text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
+            return RefuseArchiveDestination(full) ? null : full;
         }
         catch (Exception ex)
         {
@@ -102,7 +105,7 @@ sealed class FileCommands(
     }
 
     public Task<bool> Transfer(string[] sources, string dest, bool move) =>
-        RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) => op.Transfer(sources, dest, move, ct));
+        RefuseArchiveDestination(dest) ? Task.FromResult(false) : RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) => op.Transfer(sources, dest, move, ct));
 
     public async void Delete(bool permanent)
     {
@@ -130,11 +133,11 @@ sealed class FileCommands(
     }
 
     /// <returns>true — операцію завершено повністю: без скасування, без фатальної помилки й без помилок по файлах.</returns>
-    async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work)
+    async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work, bool toast = true)
     {
         var outcome = await new OperationRunner(new ProgressPresenter(owner)).RunAsync(title, AskConflict, work);
         if (outcome.Canceled) showToast("Операцію скасовано");
-        else if (outcome.Completed) showToast($"{title}: готово  ·  {outcome.Summary}");
+        else if (outcome.Completed && toast) showToast($"{title}: готово  ·  {outcome.Summary}");
         refreshPanels();
         active().FocusList();
         return outcome.Completed;
@@ -158,19 +161,33 @@ sealed class FileCommands(
 
     public void Unpack()
     {
-        var zips = active().GetTargets().Where(t => !t.IsDirectory && ArchiveNaming.IsZip(t.Name))
-                           .Select(t => t.FullPath).ToList();
-        if (zips.Count == 0)
+        var targets = active().GetTargets();
+        bool inArchive = targets.Count > 0 && targets[0].IsArchiveEntry;
+        var packed = inArchive ? [] : targets.Where(t => !t.IsDirectory && Core.Archives.ArchivePath.IsArchiveName(t.Name))
+                                             .Select(t => t.FullPath).ToList();
+        if (!inArchive && packed.Count == 0)
         {
-            showToast("Виберіть ZIP-архів(и) для розпакування");
+            showToast("Виберіть архів(и) для розпакування");
             return;
         }
-        var suggested = ExactPath.AsDirTarget(zips.Count == 1
-            ? Path.Combine(other().CurrentPath, Path.GetFileNameWithoutExtension(zips[0]))
+        var names = inArchive ? targets.Select(t => t.Name).ToList() : packed.Select(p => Path.GetFileName(p)).ToList();
+        var suggested = ExactPath.AsDirTarget(packed.Count == 1
+            ? Path.Combine(other().CurrentPath, Path.GetFileNameWithoutExtension(packed[0]))
             : other().CurrentPath);
-        var dest = Prompts.Input(owner, "Розпакування", $"Розпакувати {SizeFormat.Describe(zips.Select(Path.GetFileName).ToList()!)} до:", suggested);
+        var dest = Prompts.Input(owner, "Розпакування", $"Розпакувати {SizeFormat.Describe(names)} до:", suggested);
         if (ResolveInputPath(dest) is not { } full) { active().FocusList(); return; }
-        _ = RunOperation("Розпакування", (op, ct) => op.Unpack(zips, full, ct));
+        if (inArchive)
+        {
+            ExtractTargets(targets, ExactPath.AsDirTarget(full));
+            return;
+        }
+        var zips = packed.Where(ArchiveNaming.IsZip).ToList();
+        var rest = packed.Except(zips).ToList();
+        _ = RunOperation("Розпакування", (op, ct) =>
+        {
+            if (zips.Count > 0) op.Unpack(zips, full, ct);
+            foreach (var archive in rest) op.Extract(archives, archive, [], "", full, ct);
+        });
     }
 
     public void ClipboardCopy(bool cut)

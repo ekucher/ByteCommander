@@ -22,7 +22,7 @@ namespace ByteCommander.Controls;
 /// Показ каталогу (фільтр, швидкий пошук, watcher, курсор, фокус, смуга шляху, статус) — у панелі
 /// (<see cref="IPanelNavigationHost"/>), спільний для обох шляхів.
 /// </summary>
-sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features)
+sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, Core.Archives.ArchiveSession? archives = null)
 {
     const string TimeoutMessage = "каталог не відповідає (час очікування вичерпано).";
 
@@ -101,7 +101,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
         try
         {
             full = ExactPath.NormalizeDir(path);
-            list = DirectoryListing.Load(full, options.ShowHidden);
+            list = DirectoryListing.Load(full, options.ShowHidden, archives);
         }
         catch (Exception ex)
         {
@@ -122,7 +122,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
         List<FileItem> list;
         try
         {
-            list = DirectoryListing.Load(displayedPath, options.ShowHidden);
+            list = DirectoryListing.Load(displayedPath, options.ShowHidden, archives);
         }
         catch
         {
@@ -150,7 +150,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
     // Точки входу — async void: як і в синхронному коді, непередбачений виняток показу йде в
     // Application.DispatcherUnhandledException, а не губиться в непоміченій задачі.
 
-    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(options));
+    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(options, archives));
 
     bool NavigateModel(PanelTab tab, string path, string? selectName, HistoryMode mode, bool fallbackToProfile = false)
     {
@@ -248,9 +248,12 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
         readonly PanelOptions options;
         Listing<FileItem>? loaded;
 
-        public TabModel(PanelOptions options)
+        readonly Core.Archives.ArchiveSession? archives;
+
+        public TabModel(PanelOptions options, Core.Archives.ArchiveSession? archives)
         {
             this.options = options;
+            this.archives = archives;
             Model = new PanelModel<FileItem>(Load, ExactPath.ParentOf, new NaturalNameComparer());
         }
 
@@ -271,7 +274,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
             try
             {
                 var full = ExactPath.NormalizeDir(path);
-                loaded = new Listing<FileItem>(full, DirectoryListing.Load(full, options.ShowHidden));
+                loaded = new Listing<FileItem>(full, DirectoryListing.Load(full, options.ShowHidden, archives));
                 return Task.FromResult(loaded);
             }
             catch (Exception ex)

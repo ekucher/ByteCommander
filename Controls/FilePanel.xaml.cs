@@ -14,6 +14,7 @@ namespace ByteCommander.Controls;
 public partial class FilePanel : UserControl, IPanelNavigationHost
 {
     PanelNavigation nav = null!;
+    PanelArchives? archives;
     public ObservableCollection<PanelTab> Tabs { get; } = new();
     public PanelTab ActiveTab { get; private set; } = new();
     public string CurrentPath => ActiveTab.Location;
@@ -95,12 +96,12 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
     // Стан
     // =====================================================================
 
-    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, FeatureFlags features)
+    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, FeatureFlags features, PanelArchives? archives = null)
     {
-        nav = new PanelNavigation(this, panelOptions, features);
+        nav = new PanelNavigation(this, panelOptions, features, (this.archives = archives)?.Session);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && LocalPaths.DirectoryExists(p))
+            if (!string.IsNullOrWhiteSpace(p) && (LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p)))
                 Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
@@ -186,7 +187,8 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         var it = CurrentItem;
         if (it == null) return;
         if (it.IsParent) GoUp();
-        else if (it.IsDirectory) Navigate(it.FullPath);
+        else if (it.IsDirectory || (!it.IsArchiveEntry && Core.Archives.ArchivePath.IsArchiveName(it.Name))) Navigate(it.FullPath);
+        else if (it.IsArchiveEntry) archives?.Open(it);
         else ShellLauncher.ShellOpen(it.FullPath, CurrentPath);
     }
 
@@ -195,7 +197,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         var it = CurrentItem;
         if (it == null) return;
         if (it.IsParent) GoUp();
-        else if (it.IsDirectory) Navigate(it.FullPath);
+        else if (it.IsDirectory || (!it.IsArchiveEntry && Core.Archives.ArchivePath.IsArchiveName(it.Name))) Navigate(it.FullPath);
     }
 
     public void GoUp()
@@ -341,7 +343,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     public void CalcSize(FileItem it)
     {
-        if (!it.IsDirectory || it.IsParent || it.IsSizeCalculating) return;
+        if (!it.IsDirectory || it.IsParent || it.IsSizeCalculating || it.IsArchiveEntry) return;
         it.IsSizeCalculating = true;
         var path = it.FullPath;
         Task.Run(() => SharedFile.DirectorySize(path)).ContinueWith(t =>
@@ -566,7 +568,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     void List_PreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent) return;
+        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent || dragItem.IsArchiveEntry) return;
         var p = e.GetPosition(List);
         if (Math.Abs(p.X - dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(p.Y - dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
@@ -625,7 +627,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     void ShowShellMenu(List<FileItem> targets, Point? screenPt)
     {
-        if (Owner is not { } w || ExactNames.RefuseShellMenu(w, targets)) return;
+        if (Owner is not { } w || targets.Any(t => t.IsArchiveEntry) || ExactNames.RefuseShellMenu(w, targets)) return;
         var verb = ShellContextMenu.Show(w, targets.Select(t => t.FullPath).ToList(), screenPt);
         if (verb == "rename") RenameRequested?.Invoke(this);
     }
@@ -634,29 +636,18 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     string? DropTargetDir(DragEventArgs e)
     {
+        if (LocalPaths.InArchive(CurrentPath)) return null; // архів лише для читання
         var it = ItemFromEvent(e);
         if (it is { IsDirectory: true }) return it.FullPath;
         if (e.Data.GetDataPresent(DragSourceFormat) && e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого
         return CurrentPath;
     }
 
-    static DragDropEffects ChooseEffect(DragEventArgs e, string[] files, string target) =>
-        DropPolicy.Choose(files, target,
-            shift: (e.KeyStates & DragDropKeyStates.ShiftKey) != 0,
-            ctrl: (e.KeyStates & DragDropKeyStates.ControlKey) != 0,
-            allowCopy: (e.AllowedEffects & DragDropEffects.Copy) != 0,
-            allowMove: (e.AllowedEffects & DragDropEffects.Move) != 0) switch
-        {
-            DropAction.Move => DragDropEffects.Move,
-            DropAction.Copy => DragDropEffects.Copy,
-            _ => DragDropEffects.None,
-        };
-
     void List_DragOver(object sender, DragEventArgs e)
     {
         e.Effects = DragDropEffects.None;
         if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files && DropTargetDir(e) is { } target)
-            e.Effects = ChooseEffect(e, files, target);
+            e.Effects = DropEffects.Choose(e, files, target);
         e.Handled = true;
     }
 
@@ -665,7 +656,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         e.Handled = true;
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return;
         if (DropTargetDir(e) is not { } target) return;
-        var eff = ChooseEffect(e, files, target);
+        var eff = DropEffects.Choose(e, files, target);
         if (eff == DragDropEffects.None) return;
         // Джерелу повідомляємо «копію»: переміщення виконуємо самі, щоб Провідник нічого не видаляв.
         e.Effects = DragDropEffects.Copy;

@@ -75,18 +75,21 @@ public partial class App : Application
             return;
         }
 
+        ArchiveTemp.Cleanup();
         services = CompositionRoot.Build(settings);
         MainWindow = new MainWindow(settings,
             services.GetRequiredService<PanelOptions>(),
             services.GetRequiredService<FeatureFlags>(),
             services.GetRequiredService<BookmarkList>(),
-            services.GetRequiredService<CommandHistory>());
+            services.GetRequiredService<CommandHistory>(),
+            services.GetRequiredService<Core.Archives.ArchiveSession>());
         MainWindow.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         services?.Dispose();
+        ArchiveTemp.Cleanup();
         base.OnExit(e);
     }
 

@@ -1,3 +1,4 @@
+using ByteCommander.Core.Archives;
 using ByteCommander.Core.Commands;
 using ByteCommander.Core.Navigation;
 using ByteCommander.Services;
@@ -22,6 +23,9 @@ static class CompositionRoot
         services.AddSingleton(sp => sp.GetRequiredService<AppSettings>().Features ?? new FeatureFlags());
         services.AddSingleton(sp => new BookmarkList(sp.GetRequiredService<AppSettings>().Bookmarks));
         services.AddSingleton(sp => new CommandHistory(sp.GetRequiredService<AppSettings>().CommandHistory));
+
+        services.AddSingleton(_ => new ArchiveSession(TextEncodings.OemCodePage(),
+            new DpapiArchivePasswordStore(DpapiArchivePasswordStore.DefaultPath), PasswordPrompt.Ask));
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }

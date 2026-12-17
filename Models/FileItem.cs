@@ -10,6 +10,8 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
     public required string FullPath { get; init; }
     public bool IsDirectory { get; init; }
     public bool IsParent { get; init; }
+    /// <summary>Запис усередині архіву: справжнього файлу за <see cref="FullPath"/> немає.</summary>
+    public bool IsArchiveEntry { get; init; }
     public long Size { get; init; }
     public DateTime Modified { get; init; }
     public FileAttributes Attributes { get; init; }

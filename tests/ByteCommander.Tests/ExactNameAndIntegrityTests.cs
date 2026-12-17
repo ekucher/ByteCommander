@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Text;
 using ByteCommander.Compare;
 using ByteCommander.Platform.Windows;
+using ByteCommander.Core.Common;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
 

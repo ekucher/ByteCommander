@@ -10,6 +10,12 @@ public static class LocalPaths
 
     public static bool FileExists(string? path) => File.Exists(path);
 
+    /// <summary>Чи веде шлях в архів (його корінь або глибше); <paramref name="inner"/> — шлях усередині.</summary>
+    public static bool TrySplitArchive(string path, out string archive, out string inner) =>
+        Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
+
+    public static bool InArchive(string path) => TrySplitArchive(path, out _, out _);
+
     /// <summary>Найближчий існуючий каталог: сам шлях або перший існуючий предок; null, якщо такого немає.</summary>
     public static string? NearestExistingDirectory(string? path)
     {

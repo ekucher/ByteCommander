@@ -142,6 +142,16 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | unit з InMemory; наявні тести `FileContains` переносяться |
 | Версіонування | внутрішній |
 
+## Archives (підпростір Core)
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Читання архівів (SharpCompress, ADR-7): віртуальний шлях «архів\\шлях усередині», дерево вмісту, пул паролів. Лише читання. |
+| Публічний API | `ArchivePath { IsArchiveName; TrySplit }`; `ArchiveSession { Open; PasswordFor; Read }`; `ArchiveIndex`, `ArchiveEntry`; порт `IArchivePasswordStore` (DPAPI — `Platform/Windows`). |
+| Залежності | Common |
+| Безпека | імена з «..» і «:» відкидаються; пароль перевіряється контрольною сумою; понад 200 000 записів — відмова. Запис на диск і його захисти — `FileOperation.Extract`. |
+| Тимчасове | до появи `IFileProvider` (G5) панель читає архів через `DirectoryListing`; тоді стане `ArchiveProvider`. |
+
 ## Text
 
 | Поле | Контракт |

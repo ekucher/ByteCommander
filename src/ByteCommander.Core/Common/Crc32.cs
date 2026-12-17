@@ -1,13 +1,15 @@
-namespace ByteCommander.Services;
+namespace ByteCommander.Core.Common;
 
-/// <summary>Контрольна сума CRC-32, якою ZIP захищає дані кожного запису.</summary>
+/// <summary>Контрольна сума CRC-32, якою ZIP і 7z захищають дані кожного запису.</summary>
 public sealed class Crc32
 {
     static readonly uint[] Table = BuildTable();
     uint state = 0xFFFFFFFF;
 
+    /// <summary>Сума прочитаного досі.</summary>
     public uint Value => ~state;
 
+    /// <summary>Додає порцію даних.</summary>
     public void Append(ReadOnlySpan<byte> data)
     {
         uint c = state;
