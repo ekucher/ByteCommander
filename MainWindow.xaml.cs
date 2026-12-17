@@ -25,13 +25,14 @@ public partial class MainWindow : Window
     FilePanel active;
     readonly CommandHistory history;
     readonly FileCommands fileCmd;
+    readonly ButtonBarCommands buttonBars;
 
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
     public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history,
         Core.Archives.ArchiveSession archives, RemoteBrowser remote,
-        Core.Vfs.ConnectionCatalog catalog)
+        Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore)
     {
         InitializeComponent();
         this.settings = settings;
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
             ShowViewer, archives, remote, catalog);
+        buttonBars = new ButtonBarCommands(this, () => active, () => Other, ShowToast, buttonStore, TopBar, SideBar);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -74,6 +76,7 @@ public partial class MainWindow : Window
 
     void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        buttonBars.ReportLoadProblem();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var args = Environment.GetCommandLineArgs().Skip(1).Where(LocalPaths.DirectoryExists).ToList();
@@ -90,6 +93,7 @@ public partial class MainWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        buttonBars.Flush();
         if (fileCmd.RefuseExit()) { e.Cancel = true; return; }
         settings.Left = LeftPanel.GetState();
         settings.Right = RightPanel.GetState();
@@ -192,6 +196,10 @@ public partial class MainWindow : Window
             ["cmdline.insertname"] = PutNameToCommandLine,
             ["terminal.open"] = OpenTerminal,
             ["explorer.open"] = OpenExplorer,
+            ["bars.horizontal.toggle"] = buttonBars.ToggleHorizontal,
+            ["bars.vertical.toggle"] = buttonBars.ToggleVertical,
+            ["bars.import"] = buttonBars.Import,
+            ["bars.variables"] = buttonBars.EditVariables,
             ["net.connect"] = () => fileCmd.Connect(() => active),
             ["net.disconnect"] = fileCmd.Disconnect,
             ["app.palette"] = ShowPalette,

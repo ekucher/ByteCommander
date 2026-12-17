@@ -179,6 +179,20 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | сумісність (наявний тест), пошкоджений, порожній, майбутня версія схеми |
 | Версіонування | `SchemaVersion`; невідомі поля зберігаються |
 
+## ButtonBars
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Панелі кнопок: модель наборів і кнопок, схема `buttonbars.json`, підстановка змінних і параметрів `%P %N %S %T`, разовий імпорт `.bar` з Total Commander. ADR-0021. |
+| Межі | Не знає про UI, значки й запуск процесів. Файл `buttonbars.json` читає й пише `Services/ButtonBarStore`; смуга кнопок — `Controls/ButtonStrip`, дії — `ButtonBarCommands`, значки й запуск — `Platform/Windows/LargeIcons`, `ProcessLauncher`. Гарячих клавіш на кнопки, спільної роботи з `.bar` і list-файлів (`%L`) немає. |
+| Публічний API | `ButtonBarSet { Parse; ToJson; Find }`, `ButtonBarDefinition`, `BarButton`, `ButtonKind` (`Launch, Folder, Bar, Separator`); `ButtonCommand { ExpandVariables; Build → LaunchRequest; Quote }`, `PanelContext`; `TotalCommanderImport.Import(каталог) → TotalCommanderImportResult` |
+| Залежності | Common |
+| Помилки | пошкоджений JSON → `JsonException`; новіша `SchemaVersion` → `NotSupportedException`; немає каталогу TC → `DirectoryNotFoundException`; пропущене під час імпорту → список `Skipped`, не виняток |
+| Асинхронність | синхронний; імпорт застосунок виконує поза UI-потоком |
+| Безпека | підстановка однопрохідна: `%` в іменах файлів вдруге не розгортається; у `PanelContext` лише локальні шляхи; файли TC лише читаються |
+| Тести | `ButtonCommandTests`, `TotalCommanderImportTests` |
+| Версіонування | `SchemaVersion` файла (зараз 1); API — разом із Core |
+
 ## Commands (підпростір Core, ADR-0013, доповнення G2)
 
 | Поле | Контракт |
@@ -207,7 +221,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Реалізує порти Core. |
 | Залежності | Common, Vfs (порти) |
-| Безпека | аргументи процесів лише через `ArgumentList`; COM-ресурси звільняються у `finally` (як зараз) |
+| Безпека | аргументи процесів лише через `ArgumentList` (виняток — параметри кнопок у `ProcessLauncher`, ADR-0021); COM-ресурси звільняються у `finally` (як зараз) |
 | Тести | адаптерні тести на Windows |
 | Версіонування | внутрішній |
 

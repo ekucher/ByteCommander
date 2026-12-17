@@ -262,3 +262,97 @@ ByteCommander.Core.Vfs.ConnectionCatalog.ConnectionCatalog(System.Collections.Ge
 ByteCommander.Core.Vfs.ConnectionCatalog.Items.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.ConnectionProfile!>!
 ByteCommander.Core.Vfs.ConnectionCatalog.Remove(ByteCommander.Core.Vfs.ConnectionProfile! profile) -> void
 ByteCommander.Core.Vfs.ConnectionCatalog.Save(ByteCommander.Core.Vfs.ConnectionProfile? original, ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password) -> void
+ByteCommander.Core.ButtonBars.BarButton
+ByteCommander.Core.ButtonBars.BarButton.Arguments.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Arguments.set -> void
+ByteCommander.Core.ButtonBars.BarButton.BarButton() -> void
+ByteCommander.Core.ButtonBars.BarButton.Icon.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Icon.set -> void
+ByteCommander.Core.ButtonBars.BarButton.Kind.get -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.BarButton.Kind.set -> void
+ByteCommander.Core.ButtonBars.BarButton.RunAsAdmin.get -> bool
+ByteCommander.Core.ButtonBars.BarButton.RunAsAdmin.set -> void
+ByteCommander.Core.ButtonBars.BarButton.Target.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Target.set -> void
+ByteCommander.Core.ButtonBars.BarButton.Title.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Title.set -> void
+ByteCommander.Core.ButtonBars.BarButton.WorkingDirectory.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.WorkingDirectory.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.ButtonBarDefinition() -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Buttons.get -> System.Collections.Generic.List<ByteCommander.Core.ButtonBars.BarButton!>!
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Buttons.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Id.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Id.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Name.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Name.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet
+ByteCommander.Core.ButtonBars.ButtonBarSet.Bars.get -> System.Collections.Generic.List<ByteCommander.Core.ButtonBars.ButtonBarDefinition!>!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Bars.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ButtonBarSet() -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.Find(string! id) -> ByteCommander.Core.ButtonBars.ButtonBarDefinition?
+ByteCommander.Core.ButtonBars.ButtonBarSet.Horizontal.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Horizontal.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.SchemaVersion.get -> int
+ByteCommander.Core.ButtonBars.ButtonBarSet.SchemaVersion.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowHorizontal.get -> bool
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowHorizontal.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowVertical.get -> bool
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowVertical.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ToJson() -> string!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Variables.get -> System.Collections.Generic.Dictionary<string!, string!>!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Variables.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.Vertical.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Vertical.set -> void
+ByteCommander.Core.ButtonBars.ButtonCommand
+ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Bar = 2 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Folder = 1 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Launch = 0 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Separator = 3 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.LaunchRequest
+ByteCommander.Core.ButtonBars.LaunchRequest.<Clone>$() -> ByteCommander.Core.ButtonBars.LaunchRequest!
+ByteCommander.Core.ButtonBars.LaunchRequest.Arguments.get -> string!
+ByteCommander.Core.ButtonBars.LaunchRequest.Arguments.init -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.Deconstruct(out string! FileName, out string! Arguments, out string! WorkingDirectory, out bool RunAsAdmin) -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.Equals(ByteCommander.Core.ButtonBars.LaunchRequest? other) -> bool
+ByteCommander.Core.ButtonBars.LaunchRequest.FileName.get -> string!
+ByteCommander.Core.ButtonBars.LaunchRequest.FileName.init -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.LaunchRequest(string! FileName, string! Arguments, string! WorkingDirectory, bool RunAsAdmin) -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.RunAsAdmin.get -> bool
+ByteCommander.Core.ButtonBars.LaunchRequest.RunAsAdmin.init -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.WorkingDirectory.get -> string!
+ByteCommander.Core.ButtonBars.LaunchRequest.WorkingDirectory.init -> void
+ByteCommander.Core.ButtonBars.PanelContext
+ByteCommander.Core.ButtonBars.PanelContext.<Clone>$() -> ByteCommander.Core.ButtonBars.PanelContext!
+ByteCommander.Core.ButtonBars.PanelContext.CurrentName.get -> string?
+ByteCommander.Core.ButtonBars.PanelContext.CurrentName.init -> void
+ByteCommander.Core.ButtonBars.PanelContext.Deconstruct(out string! Directory, out string? CurrentName, out System.Collections.Generic.IReadOnlyList<string!>! SelectedNames, out string! OtherDirectory) -> void
+ByteCommander.Core.ButtonBars.PanelContext.Directory.get -> string!
+ByteCommander.Core.ButtonBars.PanelContext.Directory.init -> void
+ByteCommander.Core.ButtonBars.PanelContext.Equals(ByteCommander.Core.ButtonBars.PanelContext? other) -> bool
+ByteCommander.Core.ButtonBars.PanelContext.OtherDirectory.get -> string!
+ByteCommander.Core.ButtonBars.PanelContext.OtherDirectory.init -> void
+ByteCommander.Core.ButtonBars.PanelContext.PanelContext(string! Directory, string? CurrentName, System.Collections.Generic.IReadOnlyList<string!>! SelectedNames, string! OtherDirectory) -> void
+ByteCommander.Core.ButtonBars.PanelContext.SelectedNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.ButtonBars.PanelContext.SelectedNames.init -> void
+const ByteCommander.Core.ButtonBars.ButtonBarSet.CurrentVersion = 1 -> int
+override ByteCommander.Core.ButtonBars.LaunchRequest.Equals(object? obj) -> bool
+override ByteCommander.Core.ButtonBars.LaunchRequest.GetHashCode() -> int
+override ByteCommander.Core.ButtonBars.LaunchRequest.ToString() -> string!
+override ByteCommander.Core.ButtonBars.PanelContext.Equals(object? obj) -> bool
+override ByteCommander.Core.ButtonBars.PanelContext.GetHashCode() -> int
+override ByteCommander.Core.ButtonBars.PanelContext.ToString() -> string!
+static ByteCommander.Core.ButtonBars.ButtonBarSet.Parse(string! json) -> ByteCommander.Core.ButtonBars.ButtonBarSet!
+static ByteCommander.Core.ButtonBars.ButtonCommand.Build(ByteCommander.Core.ButtonBars.BarButton! button, ByteCommander.Core.ButtonBars.ButtonBarSet! set, ByteCommander.Core.ButtonBars.PanelContext! panel, System.Collections.Generic.IReadOnlyList<string!>? dropped, System.Func<string!, string?>! environment, System.Func<string!, bool>! fileExists) -> ByteCommander.Core.ButtonBars.LaunchRequest!
+static ByteCommander.Core.ButtonBars.ButtonCommand.ExpandVariables(string! text, ByteCommander.Core.ButtonBars.ButtonBarSet! set, System.Func<string!, string?>! environment) -> string!
+static ByteCommander.Core.ButtonBars.ButtonCommand.Quote(string! value) -> string!
+static ByteCommander.Core.ButtonBars.LaunchRequest.operator !=(ByteCommander.Core.ButtonBars.LaunchRequest? left, ByteCommander.Core.ButtonBars.LaunchRequest? right) -> bool
+static ByteCommander.Core.ButtonBars.LaunchRequest.operator ==(ByteCommander.Core.ButtonBars.LaunchRequest? left, ByteCommander.Core.ButtonBars.LaunchRequest? right) -> bool
+static ByteCommander.Core.ButtonBars.PanelContext.operator !=(ByteCommander.Core.ButtonBars.PanelContext? left, ByteCommander.Core.ButtonBars.PanelContext? right) -> bool
+static ByteCommander.Core.ButtonBars.PanelContext.operator ==(ByteCommander.Core.ButtonBars.PanelContext? left, ByteCommander.Core.ButtonBars.PanelContext? right) -> bool
+ByteCommander.Core.ButtonBars.TotalCommanderImport
+ByteCommander.Core.ButtonBars.TotalCommanderImportResult
+ByteCommander.Core.ButtonBars.TotalCommanderImportResult.Set.get -> ByteCommander.Core.ButtonBars.ButtonBarSet!
+ByteCommander.Core.ButtonBars.TotalCommanderImportResult.Skipped.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static ByteCommander.Core.ButtonBars.TotalCommanderImport.Import(string! tcDirectory) -> ByteCommander.Core.ButtonBars.TotalCommanderImportResult!

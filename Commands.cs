@@ -158,6 +158,10 @@ public static class AppCommandTable
         A("cmdline.insertname", "Вставити ім’я файлу в командний рядок", "\uE756", null, K(Key.Enter, Ctrl));
         A("terminal.open", "Термінал у поточному каталозі", "\uE756", null, K(Key.Oem3, Ctrl));
         A("explorer.open", "Відкрити в Провіднику", "\uEC50", null, K(Key.E, CtrlShift));
+        A("bars.horizontal.toggle", "Горизонтальна панель кнопок: показати / сховати", "\uE700", null);
+        A("bars.vertical.toggle", "Вертикальна панель кнопок: показати / сховати", "\uE784", null);
+        A("bars.import", "Імпорт панелей із Total Commander…", "\uE8B5", null);
+        A("bars.variables", "Змінні панелей кнопок…", "\uE943", null);
         A("net.connect", "Менеджер підключень…", "\uE968", null, K(Key.N, Ctrl));
         A("net.disconnect", "Відключитися від сервера", "\uE8CD", null);
         A("app.palette", "Палітра команд", "\uE721", null, K(Key.F1), K(Key.P, CtrlShift), K(Key.P, Ctrl));

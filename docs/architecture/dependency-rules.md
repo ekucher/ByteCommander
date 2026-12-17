@@ -2,22 +2,23 @@
 
 > Рядок залежить від стовпця. ✓ дозволено · ✗ заборонено · П — лише через порт (інтерфейс Core) · — сам модуль.
 
-| ↓ залежить від → | Common | Vfs | Vfs.Local | Text | Settings | Navigation | Operations | Compare | Search | Platform.Win | Themes | FeatureUI | Panels | Shell |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Common** | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Vfs** | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Vfs.Local** | ✓ | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Text** | ✓ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Settings** | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Navigation** | ✓ | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Operations** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | — | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Compare** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | — | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Search** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Platform.Win** | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ |
-| **Themes** | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | — | ✗ | ✗ | ✗ |
-| **FeatureUI** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✗ | ✗ |
-| **Panels** | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ | — | ✗ |
-| **Shell** | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| ↓ залежить від → | Common | Vfs | Vfs.Local | Text | Settings | Navigation | Operations | Compare | Search | ButtonBars | Platform.Win | Themes | FeatureUI | Panels | Shell |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Common** | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Vfs** | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Vfs.Local** | ✓ | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Text** | ✓ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Settings** | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Navigation** | ✓ | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Operations** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | — | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Compare** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | — | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Search** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **ButtonBars** | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Platform.Win** | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ |
+| **Themes** | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | — | ✗ | ✗ | ✗ |
+| **FeatureUI** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✗ | ✗ |
+| **Panels** | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ | — | ✗ |
+| **Shell** | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 
 Composition root (`App.xaml.cs`) може посилатися на будь-який модуль, зокрема `Vfs.Local` і `Platform.Win`.
 
@@ -34,6 +35,7 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 | Operations | `ByteCommander.Core.Operations` |
 | Compare | `ByteCommander.Core.Compare` |
 | Search | `ByteCommander.Core.Search` |
+| ButtonBars | `ByteCommander.Core.ButtonBars` |
 | Commands (допоміжний підпростір, ADR-0013, доповнення G2) | `ByteCommander.Core.Commands` |
 | Platform.Win | `ByteCommander.Platform.Windows` (папка `Platform/Windows` у застосунку) |
 | Themes | `ByteCommander.Themes` |

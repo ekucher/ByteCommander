@@ -12,6 +12,7 @@
     <Grid Margin="8,6,8,6">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -52,8 +53,11 @@
             </Button>
         </DockPanel>
 
+        <!-- Панель кнопок користувача -->
+        <c:ButtonStrip x:Name="TopBar" Grid.Row="1" Margin="0,0,0,6" Visibility="Collapsed"/>
+
         <!-- Дві панелі -->
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="250"/>
                 <ColumnDefinition Width="8"/>
@@ -62,7 +66,10 @@
             <c:FilePanel x:Name="LeftPanel" Grid.Column="0"/>
             <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"
                           ResizeBehavior="PreviousAndNext" Focusable="False"/>
-            <c:FilePanel x:Name="RightPanel" Grid.Column="2"/>
+            <DockPanel Grid.Column="2">
+                <c:ButtonStrip x:Name="SideBar" DockPanel.Dock="Left" Margin="0,0,6,0" Visibility="Collapsed"/>
+                <c:FilePanel x:Name="RightPanel"/>
+            </DockPanel>
 
             <Border x:Name="Toast" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Margin="0,0,0,40" Padding="16,9" CornerRadius="8" Background="{DynamicResource PanelAltBrush}"
@@ -72,7 +79,7 @@
         </Grid>
 
         <!-- Командний рядок -->
-        <Border Grid.Row="2" Margin="0,6,0,0" Background="{DynamicResource PanelBrush}" CornerRadius="8"
+        <Border Grid.Row="3" Margin="0,6,0,0" Background="{DynamicResource PanelBrush}" CornerRadius="8"
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
             <DockPanel Margin="10,1">
                 <TextBlock Text="&#xE756;" DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"
@@ -86,6 +93,6 @@
         </Border>
 
         <!-- Функціональні клавіші -->
-        <UniformGrid Grid.Row="3" x:Name="FKeyBar" Rows="1" Margin="0,6,0,0"/>
+        <UniformGrid Grid.Row="4" x:Name="FKeyBar" Rows="1" Margin="0,6,0,0"/>
     </Grid>
 </Window>
