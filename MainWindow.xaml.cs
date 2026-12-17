@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -29,7 +29,8 @@ public partial class MainWindow : Window
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
-    public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history, Core.Archives.ArchiveSession archives)
+    public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history,
+        Core.Archives.ArchiveSession archives, RemoteBrowser remote)
     {
         InitializeComponent();
         this.settings = settings;
@@ -40,13 +41,14 @@ public partial class MainWindow : Window
         active = LeftPanel;
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
-            (path, mode) => new ViewerWindow(path, mode) { Owner = this }.Show(), archives);
+            ShowViewer, archives, remote, settings);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
             p.Activated += (s, _) => SetActive((FilePanel)s!);
             p.PathChanged += (s, _) => { if (s == active) UpdatePrompt(); };
             p.BackgroundMenuRequested += ShowBackgroundMenu;
+            p.ConnectRequested += panel => { SetActive(panel); fileCmd.Connect(() => panel); };
             p.RenameRequested += panel => { SetActive(panel); fileCmd.Rename(); };
             p.FilesDropped += (_, files, dir, move) => { var _t = fileCmd.Transfer(files, ExactPath.AsDirTarget(dir), move); };
         }
@@ -75,8 +77,8 @@ public partial class MainWindow : Window
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var args = Environment.GetCommandLineArgs().Skip(1).Where(LocalPaths.DirectoryExists).ToList();
 
-        LeftPanel.Init(settings.Left, home, panelOptions, features, fileCmd.PanelArchives);
-        RightPanel.Init(settings.Right, sys, panelOptions, features, fileCmd.PanelArchives);
+        LeftPanel.Init(settings.Left, home, panelOptions, features, fileCmd.PanelSources);
+        RightPanel.Init(settings.Right, sys, panelOptions, features, fileCmd.PanelSources);
         if (args.Count > 0) LeftPanel.Navigate(args[0]);
         if (args.Count > 1) RightPanel.Navigate(args[1]);
 
@@ -87,6 +89,7 @@ public partial class MainWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (fileCmd.RefuseExit()) { e.Cancel = true; return; }
         settings.Left = LeftPanel.GetState();
         settings.Right = RightPanel.GetState();
         settings.RightPanelActive = active == RightPanel;
@@ -188,12 +191,14 @@ public partial class MainWindow : Window
             ["cmdline.insertname"] = PutNameToCommandLine,
             ["terminal.open"] = OpenTerminal,
             ["explorer.open"] = OpenExplorer,
+            ["net.connect"] = () => fileCmd.Connect(() => active),
+            ["net.disconnect"] = fileCmd.Disconnect,
             ["app.palette"] = ShowPalette,
             ["app.exit"] = Close,
         };
         foreach (var t in new[] { AppTheme.System, AppTheme.Dark, AppTheme.Light })
             actions[AppCommandTable.ThemeId(t)] = () => SetTheme(t);
-        commands = AppCommandTable.Build(fileCmd.GuardArchive(actions));
+        commands = AppCommandTable.Build(fileCmd.Guard(actions));
     }
 
     MenuItem MenuItemFor(string id, bool enabled = true)
@@ -242,102 +247,15 @@ public partial class MainWindow : Window
     void SwitchPanel() => InPanel(Other, static _ => { });
 
     // =====================================================================
-    // Командний рядок
-    // =====================================================================
-
-    void FocusCommandLine()
-    {
-        CommandLine.Focus();
-        CommandLine.CaretIndex = CommandLine.Text.Length;
-    }
-
-    void PutNameToCommandLine()
-    {
-        if (active.CurrentItem is not { IsParent: false } it) return;
-        CommandLine.Text = CommandLineParser.AppendName(CommandLine.Text, it.Name);
-        FocusCommandLine();
-    }
-
-    void CommandLine_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        switch (e.Key)
-        {
-            case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
-                e.Handled = true;
-                var c = CommandLine.Text;
-                CommandLine.Text = "";
-                RunCommandLine(c);
-                break;
-            case Key.Escape:
-                e.Handled = true;
-                if (CommandLine.Text.Length > 0) CommandLine.Text = "";
-                else active.FocusList();
-                break;
-            case Key.Tab:
-                e.Handled = true;
-                active.FocusList();
-                break;
-            case Key.Up when history.Count > 0:
-                e.Handled = true;
-                CommandLine.Text = history.Older();
-                CommandLine.CaretIndex = CommandLine.Text.Length;
-                break;
-            case Key.Down when history.Count > 0:
-                e.Handled = true;
-                CommandLine.Text = history.Newer();
-                CommandLine.CaretIndex = CommandLine.Text.Length;
-                break;
-        }
-    }
-
-    void RunCommandLine(string cmd)
-    {
-        cmd = cmd.Trim();
-        if (cmd.Length == 0) return;
-        history.Add(cmd);
-        var dir = active.CurrentPath;
-
-        switch (CommandLineParser.Parse(cmd))
-        {
-            case CommandLineIntent.Drive d:
-                active.Navigate(d.Root);
-                return;
-            case CommandLineIntent.ChangeDir cd:
-                active.Navigate(Path.Combine(dir, UserInput.Expand(cd.RawArg)));
-                return;
-        }
-
-        var target = UserInput.ResolveCommandTarget(dir, cmd);
-        try
-        {
-            switch (target.Kind)
-            {
-                case CommandTargetKind.Navigate:
-                    active.Navigate(target.Path);
-                    return;
-                case CommandTargetKind.Open:
-                    ShellLauncher.ShellOpen(target.Path, dir);
-                    return;
-            }
-        }
-        catch
-        {
-            // не вдалося перейти чи відкрити — виконуємо як команду (як і раніше)
-        }
-
-        try
-        {
-            ShellProcesses.RunInCmd(cmd, dir);
-        }
-        catch (Exception ex)
-        {
-            Prompts.Error(this, ex.Message);
-        }
-    }
-
-    // =====================================================================
     // Файлові операції
     // =====================================================================
+
+    Window ShowViewer(string path, ViewerMode mode)
+    {
+        var viewer = new ViewerWindow(path, mode) { Owner = this };
+        viewer.Show();
+        return viewer;
+    }
 
     void View()
     {

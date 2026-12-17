@@ -20,6 +20,8 @@ public partial class PathBar : UserControl
     public event Action<string, string?>? NavigateRequested;
     /// <summary>Після переходу, скасування чи порожнього введення фокус вертається в список.</summary>
     public event Action? FocusListRequested;
+    /// <summary>У меню дисків вибрано «Підключитися до сервера».</summary>
+    public event Action? ConnectRequested;
 
     public PathBar() => InitializeComponent();
 
@@ -27,9 +29,17 @@ public partial class PathBar : UserControl
     public void Update()
     {
         var path = CurrentPath();
-        var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
-        DriveText.Text = root.TrimEnd('\\');
-        DriveIcon.Source = ShellIcons.GetDrive(root);
+        if (Core.Vfs.VfsPath.IsRemote(path))
+        {
+            DriveText.Text = Core.Vfs.VfsPath.Parse(path).Protocol.ToString().ToUpperInvariant();
+            DriveIcon.Source = null;
+        }
+        else
+        {
+            var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
+            DriveText.Text = root.TrimEnd('\\');
+            DriveIcon.Source = ShellIcons.GetDrive(root);
+        }
 
         CrumbPanel.Children.Clear();
         var segs = ExactPath.Segments(path);
@@ -102,7 +112,7 @@ public partial class PathBar : UserControl
             EndEditPath();
             if (t.Length == 0) { FocusListRequested?.Invoke(); return; }
             string full;
-            try { full = Path.Combine(CurrentPath(), t); }
+            try { full = LocalPaths.Combine(CurrentPath(), t); }
             catch { full = t; }
             if (LocalPaths.FileExists(full)) NavigateRequested?.Invoke(Path.GetDirectoryName(full)!, Path.GetFileName(full));
             else NavigateRequested?.Invoke(full, null);
@@ -139,6 +149,7 @@ public partial class PathBar : UserControl
             };
             menu.Items.Add(mi);
         }
+        menu.Items.Add(UiKit.MakeMenuItem("\uE968", "Підключитися до сервера…", null, () => ConnectRequested?.Invoke()));
         menu.Items.Add(new Separator());
         foreach (var (glyph, title, path) in Drives.Places())
         {

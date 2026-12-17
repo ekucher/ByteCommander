@@ -12,6 +12,9 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
     public bool IsParent { get; init; }
     /// <summary>Запис усередині архіву: справжнього файлу за <see cref="FullPath"/> немає.</summary>
     public bool IsArchiveEntry { get; init; }
+    public bool IsRemote => Core.Vfs.VfsPath.IsRemote(FullPath);
+    /// <summary>Справжнього локального файлу за <see cref="FullPath"/> немає (архів або сервер).</summary>
+    public bool IsVirtual => IsArchiveEntry || IsRemote;
     public long Size { get; init; }
     public DateTime Modified { get; init; }
     public FileAttributes Attributes { get; init; }
@@ -83,11 +86,14 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
     /// </summary>
     public static void CarryOver(IEnumerable<FileItem> marksFrom, IEnumerable<FileItem> sizesFrom, IEnumerable<FileItem> to)
     {
-        var marked = marksFrom.Where(i => i.IsMarked).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var target = to.ToList();
+        // На сервері імена, що різняться лише регістром, — різні файли.
+        var names = target.Any(i => i.IsRemote) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var marked = marksFrom.Where(i => i.IsMarked).Select(i => i.Name).ToHashSet(names);
         var sizes = sizesFrom.Where(i => i.IsDirectory && i.DirSize is not null)
-                             .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-                             .ToDictionary(g => g.Key, g => g.First().DirSize, StringComparer.OrdinalIgnoreCase);
-        foreach (var i in to)
+                             .GroupBy(i => i.Name, names)
+                             .ToDictionary(g => g.Key, g => g.First().DirSize, names);
+        foreach (var i in target)
         {
             if (marked.Contains(i.Name)) i.IsMarked = true;
             if (sizes.TryGetValue(i.Name, out var s)) i.DirSize = s;
@@ -121,6 +127,11 @@ public sealed class PanelTab : INotifyPropertyChanged
         get
         {
             if (location.Length == 0) return "";
+            if (Core.Vfs.VfsPath.IsRemote(location))
+            {
+                var remote = Core.Vfs.VfsPath.Parse(location);
+                return remote.IsRoot ? remote.Host : remote.Name;
+            }
             var name = Path.GetFileName(location.TrimEnd('\\'));
             return string.IsNullOrEmpty(name) ? location.TrimEnd('\\') : name;
         }

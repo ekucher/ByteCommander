@@ -1,11 +1,14 @@
 using System.Windows;
 using ByteCommander.Core.Archives;
 using ByteCommander.Models;
+using ByteCommander.Services;
 
 namespace ByteCommander.Controls;
 
-/// <summary>Що панелі потрібно для архівів: читання вмісту й відкриття файлу, який лежить в архіві.</summary>
-public sealed record PanelArchives(ArchiveSession Session, Action<FileItem> Open);
+/// <summary>
+/// Нелокальні джерела панелі: архіви й сервери. <see cref="Open"/> відкриває файл, якого немає на локальному диску.
+/// </summary>
+public sealed record PanelSources(ArchiveSession Session, Action<FileItem> Open, RemoteBrowser? Remote = null);
 
 /// <summary>Яку дію показати під час перетягування над панеллю (правила — у <see cref="DropPolicy"/>).</summary>
 static class DropEffects

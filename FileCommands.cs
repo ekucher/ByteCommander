@@ -18,18 +18,28 @@ sealed partial class FileCommands(
     Func<FilePanel> other,
     Action refreshPanels,
     Action<string> showToast,
-    Action<string, ViewerMode> openViewer,
-    Core.Archives.ArchiveSession archives)
+    Func<string, ViewerMode, Window> openViewer,
+    Core.Archives.ArchiveSession archives,
+    RemoteBrowser remote,
+    AppSettings settings)
 {
     public void NewFile()
     {
+        // Панель і каталог — ті, для яких відкрито діалог: поки він відкритий, перехід може завершитися.
+        var panel = active();
+        var parent = panel.CurrentPath;
         var name = Prompts.Input(owner, "Новий файл", "Ім’я нового файлу:", "новий.txt", selectStem: true)?.Trim();
-        if (string.IsNullOrEmpty(name)) { active().FocusList(); return; }
+        if (string.IsNullOrEmpty(name)) { panel.FocusList(); return; }
+        if (IsRemote(parent))
+        {
+            _ = RunOperation("Новий файл", (op, ct) => op.CreateRemoteFile(Connections, parent, name, ct), toast: false);
+            return;
+        }
         try
         {
-            var full = FileOperation.CreateEmptyFile(active().CurrentPath, name);
-            active().Refresh();
-            active().SelectByName(Path.GetFileName(full));
+            var full = FileOperation.CreateEmptyFile(parent, name);
+            panel.Refresh();
+            panel.SelectByName(Path.GetFileName(full));
             openViewer(full, ViewerMode.Edit);
         }
         catch (Exception ex)
@@ -40,14 +50,21 @@ sealed partial class FileCommands(
 
     public void MakeDir()
     {
-        var suggestion = active().CurrentItem is { IsParent: false } cur && !cur.IsDirectory ? Path.GetFileNameWithoutExtension(cur.Name) : "";
+        var panel = active();
+        var parent = panel.CurrentPath;
+        var suggestion = panel.CurrentItem is { IsParent: false } cur && !cur.IsDirectory ? Path.GetFileNameWithoutExtension(cur.Name) : "";
         var name = Prompts.Input(owner, "Новий каталог", "Ім’я нового каталогу (можна вкладені: a\\b\\c):", suggestion)?.Trim();
-        if (string.IsNullOrEmpty(name)) { active().FocusList(); return; }
+        if (string.IsNullOrEmpty(name)) { panel.FocusList(); return; }
+        if (IsRemote(parent))
+        {
+            _ = RunOperation("Новий каталог", (op, ct) => op.CreateRemoteDirectory(Connections, parent, name, ct), toast: false);
+            return;
+        }
         try
         {
-            FileOperation.CreateDirectory(active().CurrentPath, name);
-            active().Refresh();
-            active().SelectByName(name.Split('\\', '/')[0]);
+            FileOperation.CreateDirectory(parent, name);
+            panel.Refresh();
+            panel.SelectByName(name.Split('\\', '/')[0]);
         }
         catch (Exception ex)
         {
@@ -60,6 +77,11 @@ sealed partial class FileCommands(
         if (active().CurrentItem is not { IsParent: false } it) return;
         var newName = Prompts.Input(owner, "Перейменування", $"Нове ім’я для «{it.Name}»:", it.Name, selectStem: !it.IsDirectory)?.Trim();
         if (string.IsNullOrEmpty(newName) || newName == it.Name) { active().FocusList(); return; }
+        if (it.IsRemote)
+        {
+            _ = RunOperation("Перейменування", (op, ct) => op.RenameRemote(Connections, it.FullPath, newName, ct), toast: false);
+            return;
+        }
         try
         {
             var dst = FileOperation.Rename(it.FullPath, newName);
@@ -76,10 +98,11 @@ sealed partial class FileCommands(
     {
         var targets = active().GetTargets();
         if (targets.Count == 0) return;
+        var source = active().CurrentPath;
         var verb = move ? "Перемістити" : "Копіювати";
         var input = Prompts.Input(owner, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(other().CurrentPath));
-        if (ResolveInputPath(input) is not { } full) { active().FocusList(); return; }
-        if (targets[0].IsArchiveEntry) ExtractTargets(targets, full);
+        if (ResolveInputPath(input, source) is not { } full) { active().FocusList(); return; }
+        if (targets[0].IsArchiveEntry) ExtractTargets(targets, source, full);
         else _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
     }
 
@@ -87,13 +110,13 @@ sealed partial class FileCommands(
     /// Шлях, введений у діалозі, відносно активної панелі: розкриває %ЗМІННІ%, знімає лапки,
     /// зберігає кінцевий «\» (ознака каталогу). null — скасовано, порожньо або некоректний шлях.
     /// </summary>
-    public string? ResolveInputPath(string? input)
+    public string? ResolveInputPath(string? input, string? baseDir = null)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
         var text = UserInput.Expand(input);
         try
         {
-            var full = Path.Combine(active().CurrentPath, text);
+            var full = LocalPaths.Combine(baseDir ?? active().CurrentPath, text);
             full = text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
             return RefuseArchiveDestination(full) ? null : full;
         }
@@ -104,14 +127,24 @@ sealed partial class FileCommands(
         }
     }
 
-    public Task<bool> Transfer(string[] sources, string dest, bool move) =>
-        RefuseArchiveDestination(dest) ? Task.FromResult(false) : RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) => op.Transfer(sources, dest, move, ct));
+    public Task<bool> Transfer(string[] sources, string dest, bool move)
+    {
+        if (RefuseArchiveDestination(dest)) return Task.FromResult(false);
+        bool server = IsRemote(dest) || sources.Any(IsRemote);
+        return RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) =>
+        {
+            if (server) op.TransferRemote(Connections, sources, dest, move, ct);
+            else op.Transfer(sources, dest, move, ct);
+        });
+    }
 
     public async void Delete(bool permanent)
     {
         var targets = active().GetTargets();
         if (targets.Count == 0) return;
         var what = SizeFormat.Describe(targets.Select(t => t.Name).ToList());
+        bool server = targets[0].IsRemote;
+        permanent |= server; // на сервері кошика немає
         var ok = permanent
             ? Prompts.Confirm(owner, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди")
             : Prompts.Confirm(owner, "Видалення", $"Перемістити {what} до кошика?", "До кошика");
@@ -121,7 +154,11 @@ sealed partial class FileCommands(
         var panel = active();
         if (permanent)
         {
-            await RunOperation("Видалення", (op, ct) => op.DeletePermanent(paths, ct));
+            await RunOperation("Видалення", (op, ct) =>
+            {
+                if (server) op.DeleteRemote(Connections, paths, ct);
+                else op.DeletePermanent(paths, ct);
+            });
         }
         else
         {
@@ -154,14 +191,24 @@ sealed partial class FileCommands(
         var dest = Prompts.Input(owner, "Пакування", $"Запакувати {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} в архів:",
             Path.Combine(other().CurrentPath, baseName + ".zip"), selectStem: true);
         if (ResolveInputPath(dest) is not { } full) { active().FocusList(); return; }
+        if (RefuseServer(full)) return;
         full = ArchiveNaming.WithZipExtension(full);
         var paths = targets.Select(t => t.FullPath).ToList();
         _ = RunOperation("Пакування", (op, ct) => op.Pack(paths, full, ct));
     }
 
+    /// <summary>true — призначення на сервері, а дія вміє писати лише локально.</summary>
+    bool RefuseServer(string dest)
+    {
+        if (!IsRemote(dest)) return false;
+        Prompts.Error(owner, "Ця дія пише лише на локальний диск: спершу виконайте її локально, а потім скопіюйте на сервер (F5).");
+        return true;
+    }
+
     public void Unpack()
     {
         var targets = active().GetTargets();
+        var source = active().CurrentPath;
         bool inArchive = targets.Count > 0 && targets[0].IsArchiveEntry;
         var packed = inArchive ? [] : targets.Where(t => !t.IsDirectory && Core.Archives.ArchivePath.IsArchiveName(t.Name))
                                              .Select(t => t.FullPath).ToList();
@@ -175,10 +222,11 @@ sealed partial class FileCommands(
             ? Path.Combine(other().CurrentPath, Path.GetFileNameWithoutExtension(packed[0]))
             : other().CurrentPath);
         var dest = Prompts.Input(owner, "Розпакування", $"Розпакувати {SizeFormat.Describe(names)} до:", suggested);
-        if (ResolveInputPath(dest) is not { } full) { active().FocusList(); return; }
+        if (ResolveInputPath(dest, source) is not { } full) { active().FocusList(); return; }
+        if (RefuseServer(full)) return;
         if (inArchive)
         {
-            ExtractTargets(targets, ExactPath.AsDirTarget(full));
+            ExtractTargets(targets, source, ExactPath.AsDirTarget(full));
             return;
         }
         var zips = packed.Where(ArchiveNaming.IsZip).ToList();

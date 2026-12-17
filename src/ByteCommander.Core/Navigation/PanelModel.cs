@@ -351,7 +351,7 @@ public sealed partial class PanelModel<TEntry> where TEntry : IPanelEntry
                 selectName = SelectedName;
                 fallbackIndex = Math.Max(SelectedIndex, 0);
                 var marked = View.Items.Where(i => i.IsMarked).Select(i => i.Name)
-                                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                                 .ToHashSet(Vfs.VfsPath.IsRemote(listing.Path) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
                 foreach (var i in listing.Items)
                     if (marked.Contains(i.Name)) i.IsMarked = true;
                 break;
@@ -365,8 +365,10 @@ public sealed partial class PanelModel<TEntry> where TEntry : IPanelEntry
         if (selectName != null)
         {
             var items = View.Items;
+            // Спершу точний збіг: на сервері «README» і «Readme» — різні файли.
+            var names = items.Any(i => i.Name == selectName) ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             for (int i = 0; i < items.Count; i++)
-                if (string.Equals(items[i].Name, selectName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(items[i].Name, selectName, names))
                 {
                     index = i;
                     break;

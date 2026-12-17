@@ -14,7 +14,7 @@ namespace ByteCommander.Controls;
 public partial class FilePanel : UserControl, IPanelNavigationHost
 {
     PanelNavigation nav = null!;
-    PanelArchives? archives;
+    PanelSources? sources;
     public ObservableCollection<PanelTab> Tabs { get; } = new();
     public PanelTab ActiveTab { get; private set; } = new();
     public string CurrentPath => ActiveTab.Location;
@@ -58,6 +58,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         PathBar.CurrentPath = () => CurrentPath;
         PathBar.NavigateRequested += (path, selectName) => Navigate(path, selectName);
         PathBar.FocusListRequested += FocusList;
+        PathBar.ConnectRequested += () => ConnectRequested?.Invoke(this);
         sortColumns = new()
         {
             [SortKey.Name] = (ColName, "Ім’я"),
@@ -96,12 +97,12 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
     // Стан
     // =====================================================================
 
-    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, FeatureFlags features, PanelArchives? archives = null)
+    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, FeatureFlags features, PanelSources? sources = null)
     {
-        nav = new PanelNavigation(this, panelOptions, features, (this.archives = archives)?.Session);
+        nav = new PanelNavigation(this, panelOptions, features, this.sources = sources);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && (LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p)))
+            if (!string.IsNullOrWhiteSpace(p) && (LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p) || Core.Vfs.VfsPath.IsRemote(p)))
                 Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
@@ -153,11 +154,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         List.ItemsSource = items;
 
         int idx = fallbackIndex;
-        if (selectName != null)
-        {
-            var found = items.FirstOrDefault(x => string.Equals(x.Name, selectName, StringComparison.OrdinalIgnoreCase));
-            if (found != null) idx = items.IndexOf(found);
-        }
+        if (selectName != null && IndexOfName(selectName) is >= 0 and var found) idx = found;
         Select(idx, focus);
     }
 
@@ -187,8 +184,8 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         var it = CurrentItem;
         if (it == null) return;
         if (it.IsParent) GoUp();
-        else if (it.IsDirectory || (!it.IsArchiveEntry && Core.Archives.ArchivePath.IsArchiveName(it.Name))) Navigate(it.FullPath);
-        else if (it.IsArchiveEntry) archives?.Open(it);
+        else if (IsBrowsable(it)) Navigate(it.FullPath);
+        else if (it.IsVirtual) sources?.Open(it);
         else ShellLauncher.ShellOpen(it.FullPath, CurrentPath);
     }
 
@@ -197,8 +194,10 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         var it = CurrentItem;
         if (it == null) return;
         if (it.IsParent) GoUp();
-        else if (it.IsDirectory || (!it.IsArchiveEntry && Core.Archives.ArchivePath.IsArchiveName(it.Name))) Navigate(it.FullPath);
+        else if (IsBrowsable(it)) Navigate(it.FullPath);
     }
+
+    static bool IsBrowsable(FileItem it) => it.IsDirectory || (!it.IsVirtual && Core.Archives.ArchivePath.IsArchiveName(it.Name));
 
     public void GoUp()
     {
@@ -209,8 +208,8 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     public void GoRoot()
     {
-        var r = Path.GetPathRoot(CurrentPath);
-        if (r != null) Navigate(r);
+        var r = ExactPath.Segments(CurrentPath)[0].Path;
+        Navigate(r);
     }
 
     public void GoBack() => nav.Back();
@@ -298,15 +297,16 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     public void SelectByName(string name, bool focus = true)
     {
-        for (int i = 0; i < items.Count; i++)
-        {
-            if (string.Equals(items[i].Name, name, StringComparison.OrdinalIgnoreCase))
-            {
-                Select(i, focus);
-                return;
-            }
-        }
-        if (focus) FocusList();
+        if (IndexOfName(name) is >= 0 and var i) Select(i, focus);
+        else if (focus) FocusList();
+    }
+
+    /// <summary>Спершу точний збіг (на сервері «README» і «Readme» — різні файли), потім без урахування регістру; -1 — немає.</summary>
+    int IndexOfName(string name)
+    {
+        var found = items.FirstOrDefault(x => x.Name == name)
+                    ?? items.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+        return found == null ? -1 : items.IndexOf(found);
     }
 
     // =====================================================================
@@ -343,7 +343,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     public void CalcSize(FileItem it)
     {
-        if (!it.IsDirectory || it.IsParent || it.IsSizeCalculating || it.IsArchiveEntry) return;
+        if (!it.IsDirectory || it.IsParent || it.IsSizeCalculating || it.IsVirtual) return;
         it.IsSizeCalculating = true;
         var path = it.FullPath;
         Task.Run(() => SharedFile.DirectorySize(path)).ContinueWith(t =>
@@ -568,7 +568,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     void List_PreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent || dragItem.IsArchiveEntry) return;
+        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent || dragItem.IsVirtual) return;
         var p = e.GetPosition(List);
         if (Math.Abs(p.X - dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(p.Y - dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
@@ -627,7 +627,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
 
     void ShowShellMenu(List<FileItem> targets, Point? screenPt)
     {
-        if (Owner is not { } w || targets.Any(t => t.IsArchiveEntry) || ExactNames.RefuseShellMenu(w, targets)) return;
+        if (Owner is not { } w || targets.Any(t => t.IsVirtual) || ExactNames.RefuseShellMenu(w, targets)) return;
         var verb = ShellContextMenu.Show(w, targets.Select(t => t.FullPath).ToList(), screenPt);
         if (verb == "rename") RenameRequested?.Invoke(this);
     }

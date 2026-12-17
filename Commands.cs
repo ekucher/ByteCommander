@@ -158,6 +158,8 @@ public static class AppCommandTable
         A("cmdline.insertname", "Вставити ім’я файлу в командний рядок", "\uE756", null, K(Key.Enter, Ctrl));
         A("terminal.open", "Термінал у поточному каталозі", "\uE756", null, K(Key.Oem3, Ctrl));
         A("explorer.open", "Відкрити в Провіднику", "\uEC50", null, K(Key.E, CtrlShift));
+        A("net.connect", "Підключитися до сервера…", "\uE968", null, K(Key.N, Ctrl));
+        A("net.disconnect", "Відключитися від сервера", "\uE8CD", null);
         A("app.palette", "Палітра команд", "\uE721", null, K(Key.F1), K(Key.P, CtrlShift), K(Key.P, Ctrl));
         A("app.exit", "Вихід", "\uE7E8", null, K(Key.X, Alt));
 

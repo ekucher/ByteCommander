@@ -1,3 +1,5 @@
+using ByteCommander.Core.Vfs;
+
 namespace ByteCommander.Services;
 
 /// <summary>
@@ -11,8 +13,24 @@ public static class LocalPaths
     public static bool FileExists(string? path) => File.Exists(path);
 
     /// <summary>Чи веде шлях в архів (його корінь або глибше); <paramref name="inner"/> — шлях усередині.</summary>
-    public static bool TrySplitArchive(string path, out string archive, out string inner) =>
-        Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
+    public static bool TrySplitArchive(string path, out string archive, out string inner)
+    {
+        archive = inner = "";
+        return !VfsPath.IsRemote(path) && Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
+    }
+
+    /// <summary>
+    /// Введений користувачем шлях відносно поточного каталогу панелі. На сервері відносний шлях
+    /// і шлях із «/» на початку належать серверу; повний шлях Windows — цьому комп’ютеру.
+    /// </summary>
+    public static string Combine(string current, string text)
+    {
+        if (VfsPath.IsRemote(text)) return text;
+        if (!VfsPath.IsRemote(current) || Path.IsPathFullyQualified(text)) return Path.Combine(current, text);
+        var relative = text.Replace('\\', '/');
+        var full = VfsPath.Parse(current).Combine(relative).ToString();
+        return relative.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
+    }
 
     public static bool InArchive(string path) => TrySplitArchive(path, out _, out _);
 

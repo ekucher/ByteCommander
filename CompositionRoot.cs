@@ -1,6 +1,7 @@
 using ByteCommander.Core.Archives;
 using ByteCommander.Core.Commands;
 using ByteCommander.Core.Navigation;
+using ByteCommander.Core.Vfs;
 using ByteCommander.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +28,19 @@ static class CompositionRoot
         services.AddSingleton(_ => new ArchiveSession(TextEncodings.OemCodePage(),
             new DpapiArchivePasswordStore(DpapiArchivePasswordStore.DefaultPath), PasswordPrompt.Ask));
 
+        services.AddSingleton(sp => Connections(sp.GetRequiredService<AppSettings>()));
+        services.AddSingleton(sp => new RemoteBrowser(sp.GetRequiredService<ConnectionManager>()));
+
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+
+    static ConnectionManager Connections(AppSettings settings)
+    {
+        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander");
+        var ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "known_hosts");
+        // ~/.ssh/known_hosts лише читається: нові ключі пишуться у власний файл застосунку.
+        var hosts = new KnownHosts(Path.Combine(data, "known_hosts"), ssh);
+        return new ConnectionManager(ConnectionManager.DefaultFactory(hosts, Path.Combine(data, "trusted_certificates")),
+            new CredentialManagerSecretStore(), new RemotePrompts(), settings.Connections ??= new());
     }
 }

@@ -97,3 +97,162 @@ static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator !=(ByteCommand
 static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
 static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
 static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
+ByteCommander.Core.Vfs.ConnectionLease
+ByteCommander.Core.Vfs.ConnectionLease.Dispose() -> void
+ByteCommander.Core.Vfs.ConnectionLease.Provider.get -> ByteCommander.Core.Vfs.IFileProvider!
+ByteCommander.Core.Vfs.ConnectionManager
+ByteCommander.Core.Vfs.ConnectionManager.ConnectionManager(ByteCommander.Core.Vfs.ProviderFactory! factory, ByteCommander.Core.Vfs.IRemoteSecretStore! secrets, ByteCommander.Core.Vfs.IRemoteInteraction! interaction, System.Collections.Generic.IList<ByteCommander.Core.Vfs.ConnectionProfile!>! profiles) -> void
+ByteCommander.Core.Vfs.ConnectionManager.Disconnect(ByteCommander.Core.Vfs.VfsPath! path) -> void
+ByteCommander.Core.Vfs.ConnectionManager.Dispose() -> void
+ByteCommander.Core.Vfs.ConnectionManager.IsKnown(ByteCommander.Core.Vfs.VfsPath! path) -> bool
+ByteCommander.Core.Vfs.ConnectionManager.RentAsync(ByteCommander.Core.Vfs.VfsPath! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.ConnectionLease!>!
+ByteCommander.Core.Vfs.ConnectionManager.RunAsync<T>(ByteCommander.Core.Vfs.VfsPath! path, System.Func<ByteCommander.Core.Vfs.IFileProvider!, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<T>!
+ByteCommander.Core.Vfs.ConnectionManager.Use(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, bool save = false) -> void
+ByteCommander.Core.Vfs.ConnectionProfile
+ByteCommander.Core.Vfs.ConnectionProfile.Auth.get -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.ConnectionProfile.Auth.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.ConnectionProfile() -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Directory.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.Directory.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Host.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.Host.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.KeyPath.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.KeyPath.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Name.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.Name.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Port.get -> int
+ByteCommander.Core.Vfs.ConnectionProfile.Port.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Protocol.get -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.ConnectionProfile.Protocol.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.ToPath() -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.ConnectionProfile.User.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.User.set -> void
+ByteCommander.Core.Vfs.FtpProvider
+ByteCommander.Core.Vfs.FtpProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.Dispose() -> void
+ByteCommander.Core.Vfs.FtpProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.FtpProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.FtpProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.FtpProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Changed = 2 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Revoked = 3 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Trusted = 0 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Unknown = 1 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.IFileProvider
+ByteCommander.Core.Vfs.IFileProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.IFileProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.IFileProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.IFileProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IRemoteInteraction
+ByteCommander.Core.Vfs.IRemoteInteraction.AskSecret(string! prompt, bool retry) -> ByteCommander.Core.Vfs.SecretAnswer?
+ByteCommander.Core.Vfs.IRemoteInteraction.Trust(string! question) -> bool
+ByteCommander.Core.Vfs.IRemoteSecretStore
+ByteCommander.Core.Vfs.IRemoteSecretStore.Delete(string! key) -> void
+ByteCommander.Core.Vfs.IRemoteSecretStore.Read(string! key) -> string?
+ByteCommander.Core.Vfs.IRemoteSecretStore.Write(string! key, string! secret) -> void
+ByteCommander.Core.Vfs.KnownHosts
+ByteCommander.Core.Vfs.KnownHosts.Add(string! host, int port, byte[]! key) -> void
+ByteCommander.Core.Vfs.KnownHosts.Check(string! host, int port, byte[]! key) -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.KnownHosts.KnownHosts(string! ownFile, params string![]! otherFiles) -> void
+ByteCommander.Core.Vfs.KnownHosts.Types(string! host, int port) -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Vfs.ProviderFactory
+ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuth.Agent = 0 -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuth.KeyFile = 2 -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuth.Password = 1 -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuthException
+ByteCommander.Core.Vfs.RemoteAuthException.RemoteAuthException(string! message, System.Exception? inner = null) -> void
+ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.Ftp = 2 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.Ftps = 1 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.Sftp = 0 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteTrustException
+ByteCommander.Core.Vfs.RemoteTrustException.Accept.get -> System.Action!
+ByteCommander.Core.Vfs.RemoteTrustException.RemoteTrustException(string! message, System.Action! accept) -> void
+ByteCommander.Core.Vfs.SecretAnswer
+ByteCommander.Core.Vfs.SecretAnswer.<Clone>$() -> ByteCommander.Core.Vfs.SecretAnswer!
+ByteCommander.Core.Vfs.SecretAnswer.Deconstruct(out string! Secret, out bool Save) -> void
+ByteCommander.Core.Vfs.SecretAnswer.Equals(ByteCommander.Core.Vfs.SecretAnswer? other) -> bool
+ByteCommander.Core.Vfs.SecretAnswer.Save.get -> bool
+ByteCommander.Core.Vfs.SecretAnswer.Save.init -> void
+ByteCommander.Core.Vfs.SecretAnswer.Secret.get -> string!
+ByteCommander.Core.Vfs.SecretAnswer.Secret.init -> void
+ByteCommander.Core.Vfs.SecretAnswer.SecretAnswer(string! Secret, bool Save) -> void
+ByteCommander.Core.Vfs.SftpProvider
+ByteCommander.Core.Vfs.SftpProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.Dispose() -> void
+ByteCommander.Core.Vfs.SftpProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.SftpProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.SftpProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.SftpProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.VfsEntry
+ByteCommander.Core.Vfs.VfsEntry.<Clone>$() -> ByteCommander.Core.Vfs.VfsEntry!
+ByteCommander.Core.Vfs.VfsEntry.Deconstruct(out string! Name, out bool IsDirectory, out long Size, out System.DateTime ModifiedUtc, out bool IsLink) -> void
+ByteCommander.Core.Vfs.VfsEntry.Equals(ByteCommander.Core.Vfs.VfsEntry? other) -> bool
+ByteCommander.Core.Vfs.VfsEntry.IsDirectory.get -> bool
+ByteCommander.Core.Vfs.VfsEntry.IsDirectory.init -> void
+ByteCommander.Core.Vfs.VfsEntry.IsLink.get -> bool
+ByteCommander.Core.Vfs.VfsEntry.IsLink.init -> void
+ByteCommander.Core.Vfs.VfsEntry.ModifiedUtc.get -> System.DateTime
+ByteCommander.Core.Vfs.VfsEntry.ModifiedUtc.init -> void
+ByteCommander.Core.Vfs.VfsEntry.Name.get -> string!
+ByteCommander.Core.Vfs.VfsEntry.Name.init -> void
+ByteCommander.Core.Vfs.VfsEntry.Size.get -> long
+ByteCommander.Core.Vfs.VfsEntry.Size.init -> void
+ByteCommander.Core.Vfs.VfsEntry.VfsEntry(string! Name, bool IsDirectory, long Size, System.DateTime ModifiedUtc, bool IsLink) -> void
+ByteCommander.Core.Vfs.VfsPath
+ByteCommander.Core.Vfs.VfsPath.<Clone>$() -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.VfsPath.Combine(string! relative) -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.VfsPath.Endpoint.get -> string!
+ByteCommander.Core.Vfs.VfsPath.Equals(ByteCommander.Core.Vfs.VfsPath? other) -> bool
+ByteCommander.Core.Vfs.VfsPath.Host.get -> string!
+ByteCommander.Core.Vfs.VfsPath.IsRoot.get -> bool
+ByteCommander.Core.Vfs.VfsPath.Name.get -> string!
+ByteCommander.Core.Vfs.VfsPath.Parent.get -> ByteCommander.Core.Vfs.VfsPath?
+ByteCommander.Core.Vfs.VfsPath.Path.get -> string!
+ByteCommander.Core.Vfs.VfsPath.Port.get -> int
+ByteCommander.Core.Vfs.VfsPath.Protocol.get -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.VfsPath.Root.get -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.VfsPath.User.get -> string!
+override ByteCommander.Core.Vfs.SecretAnswer.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.SecretAnswer.GetHashCode() -> int
+override ByteCommander.Core.Vfs.SecretAnswer.ToString() -> string!
+override ByteCommander.Core.Vfs.VfsEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.VfsEntry.GetHashCode() -> int
+override ByteCommander.Core.Vfs.VfsEntry.ToString() -> string!
+override ByteCommander.Core.Vfs.VfsPath.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.VfsPath.GetHashCode() -> int
+override ByteCommander.Core.Vfs.VfsPath.ToString() -> string!
+static ByteCommander.Core.Vfs.ConnectionManager.DefaultFactory(ByteCommander.Core.Vfs.KnownHosts! hosts, string! certificateTrustFile) -> ByteCommander.Core.Vfs.ProviderFactory!
+static ByteCommander.Core.Vfs.FtpProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.FtpProvider!>!
+static ByteCommander.Core.Vfs.KnownHosts.Fingerprint(byte[]! key) -> string!
+static ByteCommander.Core.Vfs.KnownHosts.KeyType(byte[]! key) -> string!
+static ByteCommander.Core.Vfs.SecretAnswer.operator !=(ByteCommander.Core.Vfs.SecretAnswer? left, ByteCommander.Core.Vfs.SecretAnswer? right) -> bool
+static ByteCommander.Core.Vfs.SecretAnswer.operator ==(ByteCommander.Core.Vfs.SecretAnswer? left, ByteCommander.Core.Vfs.SecretAnswer? right) -> bool
+static ByteCommander.Core.Vfs.SftpProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, ByteCommander.Core.Vfs.KnownHosts! hosts, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.SftpProvider!>!
+static ByteCommander.Core.Vfs.VfsEntry.operator !=(ByteCommander.Core.Vfs.VfsEntry? left, ByteCommander.Core.Vfs.VfsEntry? right) -> bool
+static ByteCommander.Core.Vfs.VfsEntry.operator ==(ByteCommander.Core.Vfs.VfsEntry? left, ByteCommander.Core.Vfs.VfsEntry? right) -> bool
+static ByteCommander.Core.Vfs.VfsPath.Create(ByteCommander.Core.Vfs.RemoteProtocol protocol, string! user, string! host, int port, string! path = "/") -> ByteCommander.Core.Vfs.VfsPath!
+static ByteCommander.Core.Vfs.VfsPath.DefaultPort(ByteCommander.Core.Vfs.RemoteProtocol protocol) -> int
+static ByteCommander.Core.Vfs.VfsPath.IsRemote(string? path) -> bool
+static ByteCommander.Core.Vfs.VfsPath.Parse(string! text) -> ByteCommander.Core.Vfs.VfsPath!
+static ByteCommander.Core.Vfs.VfsPath.operator !=(ByteCommander.Core.Vfs.VfsPath? left, ByteCommander.Core.Vfs.VfsPath? right) -> bool
+static ByteCommander.Core.Vfs.VfsPath.operator ==(ByteCommander.Core.Vfs.VfsPath? left, ByteCommander.Core.Vfs.VfsPath? right) -> bool
+virtual ByteCommander.Core.Vfs.ProviderFactory.Invoke(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.IFileProvider!>!

@@ -22,7 +22,7 @@ namespace ByteCommander.Controls;
 /// Показ каталогу (фільтр, швидкий пошук, watcher, курсор, фокус, смуга шляху, статус) — у панелі
 /// (<see cref="IPanelNavigationHost"/>), спільний для обох шляхів.
 /// </summary>
-sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, Core.Archives.ArchiveSession? archives = null)
+sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, PanelSources? sources = null)
 {
     const string TimeoutMessage = "каталог не відповідає (час очікування вичерпано).";
 
@@ -37,12 +37,19 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
     /// <summary>Перехід користувача (addHistory) або без запису «назад» (фолбеки); поточний каталог історії оновлюється в обох випадках.</summary>
     public bool Navigate(string path, string? selectName = null, bool addHistory = true)
     {
+        CancelPending();
+        return IsRemote(path) ? NavigateRemote(path, selectName, addHistory) : NavigateNow(path, selectName, addHistory);
+    }
+
+    bool NavigateNow(string path, string? selectName, bool addHistory)
+    {
         if (useModel) return NavigateModel(panel.ActiveTab, path, selectName, addHistory ? HistoryMode.Record : HistoryMode.Replace);
         return NavigateCore(path, selectName, addHistory ? panel.ActiveTab.History.Visit : panel.ActiveTab.History.Replace);
     }
 
     public void Refresh()
     {
+        if (RefreshRemote()) return;
         if (displayedPath.Length == 0) return;
         if (useModel) RefreshModel(panel.ActiveTab);
         else RefreshCore();
@@ -50,31 +57,44 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
 
     public void Back()
     {
+        CancelPending();
         if (useModel) StepModel(panel.ActiveTab, -1);
-        else HistoryStep(panel.ActiveTab.History.Back);
+        else Step(panel.ActiveTab.History.Back);
     }
 
     public void Forward()
     {
+        CancelPending();
         if (useModel) StepModel(panel.ActiveTab, +1);
-        else HistoryStep(panel.ActiveTab.History.Forward);
+        else Step(panel.ActiveTab.History.Forward);
     }
 
     /// <summary>Відкриття вкладки: її каталог без запису «назад»; не вдалося — профіль користувача.</summary>
     public void OpenTab(PanelTab tab)
+    {
+        CancelPending();
+        if (IsRemote(tab.Location))
+        {
+            OpenRemoteTab(tab);
+            return;
+        }
+        OpenLoadedTab(tab);
+    }
+
+    void OpenLoadedTab(PanelTab tab)
     {
         if (useModel)
         {
             NavigateModel(tab, tab.Location, tab.SelectedName, HistoryMode.Replace, fallbackToProfile: true);
             return;
         }
-        if (!Navigate(tab.Location, tab.SelectedName, addHistory: false))
+        if (!NavigateNow(tab.Location, tab.SelectedName, addHistory: false))
             Navigate(Profile, null, false);
     }
 
     void Show(string full, List<FileItem> list, string? selectName, bool focus)
     {
-        bool changed = !string.Equals(displayedPath, full, StringComparison.OrdinalIgnoreCase);
+        bool changed = !string.Equals(displayedPath, full, IsRemote(full) ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
         panel.ActiveTab.Location = full;
         displayedPath = full;
         panel.ShowDirectory(full, list, selectName, focus, changed);
@@ -101,7 +121,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
         try
         {
             full = ExactPath.NormalizeDir(path);
-            list = DirectoryListing.Load(full, options.ShowHidden, archives);
+            list = Load(full);
         }
         catch (Exception ex)
         {
@@ -122,7 +142,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
         List<FileItem> list;
         try
         {
-            list = DirectoryListing.Load(displayedPath, options.ShowHidden, archives);
+            list = Load(displayedPath);
         }
         catch
         {
@@ -142,7 +162,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
 
     /// <summary>Якщо ціль — батько поточного каталогу, курсор ставимо на каталог, з якого вийшли.</summary>
     static string? CameFrom(string cur, string target) =>
-        ExactPath.PathEquals(Path.GetDirectoryName(cur) ?? "", target) ? Path.GetFileName(cur) : null;
+        ExactPath.ParentOf(cur) is { } parent && ExactPath.PathEquals(parent, target) ? ExactPath.Segments(cur)[^1].Name : null;
 
     // =====================================================================
     // Шлях через PanelModel (прапорець увімкнено)
@@ -150,7 +170,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
     // Точки входу — async void: як і в синхронному коді, непередбачений виняток показу йде в
     // Application.DispatcherUnhandledException, а не губиться в непоміченій задачі.
 
-    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(options, archives));
+    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(Load));
 
     bool NavigateModel(PanelTab tab, string path, string? selectName, HistoryMode mode, bool fallbackToProfile = false)
     {
@@ -210,7 +230,11 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
         var r = await (direction < 0 ? s.Model.BackAsync(onDead) : s.Model.ForwardAsync(onDead));
 
         if (r.Status == NavigationStatus.Loaded)
+        {
             ShowModel(tab, s, tab == panel.ActiveTab ? CameFrom(panel.ActiveTab.Location, s.Model.CurrentPath!) : null);
+            // Каталог сервера з історії показано з пам’яті — перечитуємо.
+            if (tab == panel.ActiveTab && IsRemote(displayedPath)) RefreshRemote();
+        }
         else if (r.Status == NavigationStatus.TimedOut)
             panel.ShowError("Не вдалося перейти історією:\n" + TimeoutMessage);
     }
@@ -245,15 +269,12 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
     /// <summary>Модель вкладки й останній вміст, який повернув її завантажувач.</summary>
     sealed class TabModel
     {
-        readonly PanelOptions options;
+        readonly Func<string, List<FileItem>> load;
         Listing<FileItem>? loaded;
 
-        readonly Core.Archives.ArchiveSession? archives;
-
-        public TabModel(PanelOptions options, Core.Archives.ArchiveSession? archives)
+        public TabModel(Func<string, List<FileItem>> load)
         {
-            this.options = options;
-            this.archives = archives;
+            this.load = load;
             Model = new PanelModel<FileItem>(Load, ExactPath.ParentOf, new NaturalNameComparer());
         }
 
@@ -274,7 +295,7 @@ sealed class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, F
             try
             {
                 var full = ExactPath.NormalizeDir(path);
-                loaded = new Listing<FileItem>(full, DirectoryListing.Load(full, options.ShowHidden, archives));
+                loaded = new Listing<FileItem>(full, load(full));
                 return Task.FromResult(loaded);
             }
             catch (Exception ex)
@@ -310,4 +331,7 @@ interface IPanelNavigationHost
     void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks);
 
     void ShowError(string message);
+
+    /// <summary>Стан з’єднання із сервером; <paramref name="clear"/> — прибрати вміст попереднього каталогу.</summary>
+    void ShowStatus(string message, bool clear) { }
 }

@@ -14,8 +14,10 @@ public static class DirectoryListing
     /// якщо <paramref name="showHidden"/> = false. Шляхи записів — точні (ExactPath) для імен з крапкою/пробілом у кінці.
     /// </summary>
     /// <exception cref="DirectoryNotFoundException">Каталог не існує.</exception>
-    public static List<FileItem> Load(string path, bool showHidden, Core.Archives.ArchiveSession? archives = null)
+    public static List<FileItem> Load(string path, bool showHidden, Core.Archives.ArchiveSession? archives = null, RemoteBrowser? remote = null)
     {
+        if (remote != null && Core.Vfs.VfsPath.IsRemote(path)) return remote.Load(path, showHidden);
+
         if (archives != null && LocalPaths.TrySplitArchive(path, out var archive, out var inner))
             return ArchiveListing.Load(archives, archive, inner);
 

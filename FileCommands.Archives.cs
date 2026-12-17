@@ -20,10 +20,11 @@ sealed partial class FileCommands
         ".reg", ".jar", ".cpl", ".url", ".appref-ms",
     };
 
-    public PanelArchives PanelArchives => new(archives, item => _ = OpenFromArchive(item, view: false));
+    public PanelSources PanelSources => new(archives,
+        item => _ = item.IsRemote ? OpenFromServer(item, RemoteOpen.Run) : OpenFromArchive(item, view: false), remote);
 
     /// <summary>Обгортає команди: усередині архіву (він лише для читання) замість змін — пояснення.</summary>
-    public Dictionary<string, Action> GuardArchive(Dictionary<string, Action> actions)
+    public Dictionary<string, Action> Guard(Dictionary<string, Action> actions)
     {
         foreach (var (id, run) in actions.ToList())
         {
@@ -42,7 +43,7 @@ sealed partial class FileCommands
             if (active().CurrentItem is not { IsArchiveEntry: true } item) view();
             else if (!item.IsDirectory) _ = OpenFromArchive(item, view: true);
         };
-        return actions;
+        return GuardRemote(actions);
     }
 
     /// <summary>Файл з архіву — у тимчасовий каталог, далі перегляд або програма за типом.</summary>
@@ -69,9 +70,10 @@ sealed partial class FileCommands
     }
 
     /// <summary>F5 і «Розпакувати» на записах архіву.</summary>
-    void ExtractTargets(List<FileItem> targets, string dest)
+    void ExtractTargets(List<FileItem> targets, string source, string dest)
     {
-        if (!LocalPaths.TrySplitArchive(active().CurrentPath, out var archive, out var baseDir)) return;
+        if (!LocalPaths.TrySplitArchive(source, out var archive, out var baseDir)) return;
+        if (RefuseServer(dest)) return;
         var selected = targets.Select(t => baseDir.Length == 0 ? t.Name : baseDir + "/" + t.Name).ToList();
         // Один файл і шлях не до каталогу — це нове ім’я, як і при звичайному копіюванні.
         string? newName = null;

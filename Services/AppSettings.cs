@@ -45,6 +45,8 @@ public sealed class AppSettings
     public WindowBounds? Window { get; set; }
     public bool Maximized { get; set; }
     public FeatureFlags Features { get; set; } = new();
+    /// <summary>Збережені підключення FTP/SFTP — без паролів (ADR-0005).</summary>
+    public List<Core.Vfs.ConnectionProfile> Connections { get; set; } = new();
 
     static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");
