@@ -24,6 +24,7 @@
                 <Button Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="Вперед (Alt+→)" Tag="nav.forward" Click="Toolbar_Click"/>
                 <Button Style="{StaticResource IconButton}" Content="&#xE74A;" ToolTip="Вгору (Backspace)" Tag="nav.up" Click="Toolbar_Click"/>
                 <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Оновити (Ctrl+R)" Tag="panel.refresh" Click="Toolbar_Click"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE968;" ToolTip="Менеджер підключень: SFTP / FTP (Ctrl+N)" Tag="net.connect" Click="Toolbar_Click"/>
                 <Border Width="1" Background="{DynamicResource LineBrush}" Margin="6,7"/>
                 <Button Style="{StaticResource IconButton}" Content="&#xE8F4;" ToolTip="Новий каталог (F7)" Tag="file.mkdir" Click="Toolbar_Click"/>
                 <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" ToolTip="Копіювати (F5)" Tag="file.copy" Click="Toolbar_Click"/>

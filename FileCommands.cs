@@ -21,7 +21,7 @@ sealed partial class FileCommands(
     Func<string, ViewerMode, Window> openViewer,
     Core.Archives.ArchiveSession archives,
     RemoteBrowser remote,
-    AppSettings settings)
+    Core.Vfs.ConnectionCatalog catalog)
 {
     public void NewFile()
     {

@@ -5,18 +5,22 @@ using ByteCommander.Core.Vfs;
 
 namespace ByteCommander.Dialogs;
 
-/// <summary>Вибране підключення; <see cref="Password"/> — null, якщо поле порожнє (запитається чи візьметься збережений).</summary>
-public sealed record ConnectRequest(ConnectionProfile Profile, string? Password, bool SavePassword);
+/// <summary>
+/// Вибране підключення; <see cref="Password"/> — null, якщо поле порожнє (запитається чи візьметься збережений).
+/// <see cref="Connect"/> = false — лише зберегти.
+/// </summary>
+public sealed record ConnectRequest(ConnectionProfile Profile, string? Password, bool SavePassword, bool Connect = true);
 
-/// <summary>Вікно «Підключитися до сервера»: збережені підключення й параметри нового.</summary>
+/// <summary>Форма одного підключення: створення й зміна.</summary>
 public static class ConnectDialog
 {
-    /// <param name="saved">Список профілів; «Зберегти» й «Прибрати» змінюють його, <paramref name="changed"/> записує.</param>
-    public static ConnectRequest? Show(Window owner, IList<ConnectionProfile> saved, Action changed)
+    /// <param name="source">Чим заповнити форму; null — порожня.</param>
+    /// <param name="check">Чому профіль не можна зберегти; null — можна.</param>
+    public static ConnectRequest? Show(Window owner, string title, ConnectionProfile? source, Func<ConnectionProfile, string?> check)
     {
         var w = new Window
         {
-            Title = "Підключення до сервера",
+            Title = title,
             Owner = owner,
             ResizeMode = ResizeMode.NoResize,
             SizeToContent = SizeToContent.WidthAndHeight,
@@ -26,7 +30,6 @@ public static class ConnectDialog
         };
         UiKit.ApplyWindowTheme(w);
 
-        var list = new ListBox { Width = 200, Height = 330, Margin = new Thickness(0, 0, 16, 0) };
         var name = new TextBox();
         var protocol = new ComboBox { ItemsSource = new[] { "SFTP (SSH)", "FTPS (FTP з TLS)", "FTP (без шифрування)" }, SelectedIndex = 0 };
         var host = new TextBox();
@@ -35,7 +38,7 @@ public static class ConnectDialog
         var auth = new ComboBox { ItemsSource = new[] { "SSH-агент (Bitwarden, ssh-agent)", "Пароль", "Файл ключа" }, SelectedIndex = 0 };
         var key = new TextBox();
         var password = new PasswordBox();
-        var save = new CheckBox { Content = "Запам’ятати пароль (диспетчер облікових даних Windows)" };
+        var save = new CheckBox { Content = "Запам’ятати пароль", ToolTip = "Зберігається в диспетчері облікових даних Windows" };
         var directory = new TextBox { Text = "/" };
         var warning = new TextBlock { Text = "FTP передає пароль і файли відкритим текстом.", TextWrapping = TextWrapping.Wrap };
         warning.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.DangerBrush);
@@ -100,87 +103,48 @@ public static class ConnectDialog
             Directory = directory.Text.Trim().Length == 0 ? "/" : directory.Text.Trim(),
         };
 
-        void Refill()
+        if (source != null)
         {
-            list.Items.Clear();
-            foreach (var profile in saved) list.Items.Add(new ListBoxItem { Content = profile.Name, Tag = profile });
-        }
-        Refill();
-        list.SelectionChanged += (_, _) =>
-        {
-            if ((list.SelectedItem as ListBoxItem)?.Tag is not ConnectionProfile s) return;
             filling = true;
-            name.Text = s.Name;
-            protocol.SelectedIndex = (int)s.Protocol;
-            host.Text = s.Host;
-            port.Text = s.Port.ToString(CultureInfo.InvariantCulture);
-            user.Text = s.User;
-            auth.SelectedIndex = (int)s.Auth;
-            key.Text = s.KeyPath;
-            directory.Text = s.Directory;
-            password.Clear();
+            name.Text = source.Name;
+            protocol.SelectedIndex = (int)source.Protocol;
+            host.Text = source.Host;
+            port.Text = source.Port.ToString(CultureInfo.InvariantCulture);
+            user.Text = source.User;
+            auth.SelectedIndex = (int)source.Auth;
+            key.Text = source.KeyPath;
+            directory.Text = source.Directory;
             filling = false;
-            UpdateState();
-        };
-
-        bool Valid(ConnectionProfile profile)
-        {
-            try
-            {
-                profile.ToPath();
-                if (profile.Auth == RemoteAuth.KeyFile && profile.KeyPath.Length == 0) throw new FormatException("Вкажіть файл ключа.");
-                return true;
-            }
-            catch (FormatException ex)
-            {
-                Prompts.Error(w, ex.Message);
-                return false;
-            }
         }
 
         ConnectRequest? result = null;
-        var connect = new Button { Content = "Підключитися", MinWidth = 120, IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
-        connect.Click += (_, _) =>
+        void Accept(bool connectNow)
         {
             var profile = Read();
-            if (!Valid(profile)) return;
-            result = new ConnectRequest(profile, password.Password.Length > 0 ? password.Password : null, save.IsChecked == true && save.IsEnabled);
+            if (check(profile) is { } error)
+            {
+                Prompts.Error(w, error);
+                return;
+            }
+            bool remember = save.IsChecked == true && save.IsEnabled;
+            result = new ConnectRequest(profile, password.Password.Length > 0 ? password.Password : null, remember, connectNow);
             w.Close();
-        };
+        }
+        var connect = new Button { Content = "Зберегти й підключитися", MinWidth = 180, IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
+        connect.Click += (_, _) => Accept(true);
         var store = new Button { Content = "Зберегти", MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
-        store.Click += (_, _) =>
-        {
-            var profile = Read();
-            if (!Valid(profile)) return;
-            if (profile.Name.Length == 0) profile.Name = profile.ToPath().Endpoint;
-            var old = saved.FirstOrDefault(s => s.Name == profile.Name);
-            if (old != null) saved[saved.IndexOf(old)] = profile;
-            else saved.Add(profile);
-            changed();
-            Refill();
-        };
-        var remove = new Button { Content = "Прибрати", MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
-        remove.Click += (_, _) =>
-        {
-            if ((list.SelectedItem as ListBoxItem)?.Tag is not ConnectionProfile s) return;
-            saved.Remove(s);
-            changed();
-            Refill();
-        };
+        store.Click += (_, _) => Accept(false);
         var cancel = new Button { Content = "Скасувати", MinWidth = 100, Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        foreach (var b in new[] { connect, store, remove, cancel }) buttons.Children.Add(b);
-        var columns = new StackPanel { Orientation = Orientation.Horizontal };
-        columns.Children.Add(list);
-        columns.Children.Add(form);
+        foreach (var b in new[] { connect, store, cancel }) buttons.Children.Add(b);
         var root = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
-        root.Children.Add(columns);
+        root.Children.Add(form);
         root.Children.Add(buttons);
 
         w.Content = root;
         UpdateState();
-        w.Loaded += (_, _) => host.Focus();
+        w.Loaded += (_, _) => (source == null ? name : host).Focus();
         w.ShowDialog();
         return result;
     }

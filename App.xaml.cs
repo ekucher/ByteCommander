@@ -83,7 +83,8 @@ public partial class App : Application
             services.GetRequiredService<BookmarkList>(),
             services.GetRequiredService<CommandHistory>(),
             services.GetRequiredService<Core.Archives.ArchiveSession>(),
-            services.GetRequiredService<RemoteBrowser>());
+            services.GetRequiredService<RemoteBrowser>(),
+            services.GetRequiredService<Core.Vfs.ConnectionCatalog>());
         MainWindow.Show();
     }
 

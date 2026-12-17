@@ -30,7 +30,8 @@ public partial class MainWindow : Window
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
     public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history,
-        Core.Archives.ArchiveSession archives, RemoteBrowser remote)
+        Core.Archives.ArchiveSession archives, RemoteBrowser remote,
+        Core.Vfs.ConnectionCatalog catalog)
     {
         InitializeComponent();
         this.settings = settings;
@@ -41,7 +42,7 @@ public partial class MainWindow : Window
         active = LeftPanel;
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
-            ShowViewer, archives, remote, settings);
+            ShowViewer, archives, remote, catalog);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
         {

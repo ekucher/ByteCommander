@@ -149,7 +149,7 @@ public partial class PathBar : UserControl
             };
             menu.Items.Add(mi);
         }
-        menu.Items.Add(UiKit.MakeMenuItem("\uE968", "Підключитися до сервера…", null, () => ConnectRequested?.Invoke()));
+        menu.Items.Add(UiKit.MakeMenuItem("\uE968", "Менеджер підключень…", null, () => ConnectRequested?.Invoke()));
         menu.Items.Add(new Separator());
         foreach (var (glyph, title, path) in Drives.Places())
         {

@@ -50,20 +50,13 @@ sealed partial class FileCommands
         return actions;
     }
 
-    /// <summary>Вікно підключення; сервер відкривається в новій вкладці активної панелі.</summary>
+    /// <summary>Менеджер підключень; вибраний сервер відкривається в новій вкладці активної панелі.</summary>
     public void Connect(Func<Controls.FilePanel> panel)
     {
-        if (ConnectDialog.Show(owner, settings.Connections, settings.Save) is not { } request) return;
-        var profile = request.Profile;
-        var path = profile.ToPath();
-        // Без профілю після перезапуску застосунок не знав би, як увійти на сервер із відновленої вкладки.
-        if (!settings.Connections.Any(p => p.ToPath().Endpoint == path.Endpoint))
-        {
-            profile.Name = profile.Name.Length > 0 ? profile.Name : path.Endpoint;
-            settings.Connections.Add(profile);
-            settings.Save();
-        }
-        Connections.Use(profile, request.Password, request.SavePassword);
+        if (ConnectionsDialog.Show(owner, catalog) is not { } request) return;
+        var path = request.Profile.ToPath();
+        // Без введеного пароля профіль і збережений секрет знайдуться за шляхом, а вже введений у сесії не забудеться.
+        if (request.Password != null) Connections.Use(request.Profile, request.Password, request.SavePassword);
         panel().NewTab(path.ToString());
         panel().FocusList();
     }

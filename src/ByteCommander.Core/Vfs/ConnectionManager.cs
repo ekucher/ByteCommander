@@ -35,6 +35,8 @@ public sealed class ConnectionManager(
             ? await SftpProvider.ConnectAsync(profile, secret, hosts, ct).ConfigureAwait(false)
             : await FtpProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
 
+    internal static string SecretKey(VfsPath path) => "ByteCommander:" + path.Endpoint;
+
     Server ServerOf(VfsPath path) => servers.GetOrAdd(path.Endpoint, _ => new Server());
 
     /// <summary>Чи було вже успішне підключення до цього сервера.</summary>
@@ -117,7 +119,7 @@ public sealed class ConnectionManager(
                 secret = server.Secret;
                 save = server.SaveSecret;
             }
-            var key = "ByteCommander:" + path.Endpoint;
+            var key = SecretKey(path);
             secret ??= secrets.Read(key);
 
             // Пароль потрібен одразу; парольну фразу питаємо лише коли ключ не відкрився.

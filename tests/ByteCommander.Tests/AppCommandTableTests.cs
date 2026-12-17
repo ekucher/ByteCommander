@@ -72,7 +72,7 @@ public sealed class AppCommandTableTests
         ("cmdline.insertname", "Ctrl+Enter", "Вставити ім’я файлу в командний рядок", "\uE756"),
         ("terminal.open", "Ctrl+`", "Термінал у поточному каталозі", "\uE756"),
         ("explorer.open", "Ctrl+Shift+E", "Відкрити в Провіднику", "\uEC50"),
-        ("net.connect", "Ctrl+N", "Підключитися до сервера…", "\uE968"),
+        ("net.connect", "Ctrl+N", "Менеджер підключень…", "\uE968"),
         ("net.disconnect", "", "Відключитися від сервера", "\uE8CD"),
         ("app.palette", "F1 / Ctrl+Shift+P / Ctrl+P", "Палітра команд", "\uE721"),
         ("app.exit", "Alt+X", "Вихід", "\uE7E8"),

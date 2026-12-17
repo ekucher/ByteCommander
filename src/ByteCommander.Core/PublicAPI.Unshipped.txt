@@ -256,3 +256,9 @@ static ByteCommander.Core.Vfs.VfsPath.Parse(string! text) -> ByteCommander.Core.
 static ByteCommander.Core.Vfs.VfsPath.operator !=(ByteCommander.Core.Vfs.VfsPath? left, ByteCommander.Core.Vfs.VfsPath? right) -> bool
 static ByteCommander.Core.Vfs.VfsPath.operator ==(ByteCommander.Core.Vfs.VfsPath? left, ByteCommander.Core.Vfs.VfsPath? right) -> bool
 virtual ByteCommander.Core.Vfs.ProviderFactory.Invoke(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.IFileProvider!>!
+ByteCommander.Core.Vfs.ConnectionCatalog
+ByteCommander.Core.Vfs.ConnectionCatalog.Check(ByteCommander.Core.Vfs.ConnectionProfile? original, ByteCommander.Core.Vfs.ConnectionProfile! profile) -> string?
+ByteCommander.Core.Vfs.ConnectionCatalog.ConnectionCatalog(System.Collections.Generic.IList<ByteCommander.Core.Vfs.ConnectionProfile!>! profiles, ByteCommander.Core.Vfs.IRemoteSecretStore! secrets, ByteCommander.Core.Vfs.ConnectionManager! connections, System.Action! changed) -> void
+ByteCommander.Core.Vfs.ConnectionCatalog.Items.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.ConnectionProfile!>!
+ByteCommander.Core.Vfs.ConnectionCatalog.Remove(ByteCommander.Core.Vfs.ConnectionProfile! profile) -> void
+ByteCommander.Core.Vfs.ConnectionCatalog.Save(ByteCommander.Core.Vfs.ConnectionProfile? original, ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password) -> void
