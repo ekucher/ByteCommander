@@ -135,11 +135,15 @@ sealed partial class FileCommands
 
     async Task FinishEdit(RemoteEdit edit)
     {
-        bool keep = false;
+        // Локальну копію змін видаляємо лише після успішної перевірки, що змін немає, або після рішення користувача.
+        bool keep = true;
         try
         {
-            if (!edit.LocalChanged) return;
-            keep = true;
+            if (!edit.LocalChanged)
+            {
+                keep = false;
+                return;
+            }
             var name = VfsPath.Parse(edit.RemotePath).Name;
             if (!Prompts.Confirm(owner, "Редагування на сервері", $"Зберегти зміни «{name}» на сервер?", "Зберегти"))
             {
