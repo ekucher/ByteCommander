@@ -106,6 +106,8 @@ public sealed class ArchiveTests : IDisposable
 
         using var cts = new CancellationTokenSource();
         var first = session.OpenAsync(Fixture("enchdr.mdz"), cts.Token);
+        // Скасовуємо вже після того, як читання дійшло до запиту пароля: інакше без дедуплікації тест проходив би й так.
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref asked) == 1, TimeSpan.FromSeconds(10)));
         await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         var second = session.OpenAsync(Fixture("enchdr.mdz"));

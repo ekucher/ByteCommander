@@ -68,6 +68,9 @@ public sealed class ArchiveSession
                     try { Open(archive); }
                     finally { lock (gate) opening.Remove(archive); }
                 }, CancellationToken.None);
+                // Якщо всі чекаючі скасували очікування, помилку читання все одно хтось має спостерігати.
+                running.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                 opening[archive] = running;
             }
         }
