@@ -44,7 +44,7 @@ public partial class MainWindow : Window
             p.PathChanged += (s, _) => { if (s == active) UpdatePrompt(); };
             p.BackgroundMenuRequested += ShowBackgroundMenu;
             p.RenameRequested += panel => { SetActive(panel); Rename(); };
-            p.FilesDropped += (_, files, dir, move) => { var _t = Transfer(files, Util.AsDirTarget(dir), move); };
+            p.FilesDropped += (_, files, dir, move) => { var _t = Transfer(files, ExactPath.AsDirTarget(dir), move); };
         }
 
         toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.2) };
@@ -256,7 +256,7 @@ public partial class MainWindow : Window
         }
     }
 
-    static MenuItem MenuItemFor(AppCommand c, bool enabled = true) => Util.MakeMenuItem(c.Glyph, c.Title, c.Gesture, c.Run, enabled);
+    static MenuItem MenuItemFor(AppCommand c, bool enabled = true) => UiKit.MakeMenuItem(c.Glyph, c.Title, c.Gesture, c.Run, enabled);
 
     /// <summary>Меню каталогу (правий клік на порожньому місці панелі).</summary>
     void ShowBackgroundMenu(FilePanel panel)
@@ -390,7 +390,7 @@ public partial class MainWindow : Window
             }
             if (File.Exists(candidate))
             {
-                Util.ShellOpen(candidate, dir);
+                ShellLauncher.ShellOpen(candidate, dir);
                 return;
             }
         }
@@ -499,7 +499,7 @@ public partial class MainWindow : Window
         var targets = active.GetTargets();
         if (targets.Count == 0) return;
         var verb = move ? "Перемістити" : "Копіювати";
-        var input = Dialogs.Input(this, verb, $"{verb} {Util.Describe(targets.Select(t => t.Name).ToList())} до:", Util.AsDirTarget(Other.CurrentPath));
+        var input = Dialogs.Input(this, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(Other.CurrentPath));
         if (ResolveInputPath(input) is not { } full) { active.FocusList(); return; }
         _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
     }
@@ -515,7 +515,7 @@ public partial class MainWindow : Window
         try
         {
             var full = Path.Combine(active.CurrentPath, text);
-            return text.EndsWith('\\') || text.EndsWith('/') ? Util.AsDirTarget(full) : full;
+            return text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
         }
         catch (Exception ex)
         {
@@ -531,7 +531,7 @@ public partial class MainWindow : Window
     {
         var targets = active.GetTargets();
         if (targets.Count == 0) return;
-        var what = Util.Describe(targets.Select(t => t.Name).ToList());
+        var what = SizeFormat.Describe(targets.Select(t => t.Name).ToList());
         var ok = permanent
             ? Dialogs.Confirm(this, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди")
             : Dialogs.Confirm(this, "Видалення", $"Перемістити {what} до кошика?", "До кошика");
@@ -572,7 +572,7 @@ public partial class MainWindow : Window
             try
             {
                 var fi = new FileInfo(p);
-                return fi.Exists ? $"{Util.FormatSize(fi.Length)},  {fi.LastWriteTime:dd.MM.yyyy HH:mm:ss}" : "";
+                return fi.Exists ? $"{SizeFormat.FormatSize(fi.Length)},  {fi.LastWriteTime:dd.MM.yyyy HH:mm:ss}" : "";
             }
             catch
             {
@@ -604,7 +604,7 @@ public partial class MainWindow : Window
             ? (targets[0].IsDirectory ? targets[0].Name : Path.GetFileNameWithoutExtension(targets[0].Name))
             : new DirectoryInfo(active.CurrentPath).Name.TrimEnd(':', '\\');
         if (baseName.Length == 0) baseName = "архів";
-        var dest = Dialogs.Input(this, "Пакування", $"Запакувати {Util.Describe(targets.Select(t => t.Name).ToList())} в архів:",
+        var dest = Dialogs.Input(this, "Пакування", $"Запакувати {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} в архів:",
             Path.Combine(Other.CurrentPath, baseName + ".zip"), selectStem: true);
         if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
         if (!full.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) full += ".zip";
@@ -621,10 +621,10 @@ public partial class MainWindow : Window
             ShowToast("Виберіть ZIP-архів(и) для розпакування");
             return;
         }
-        var suggested = Util.AsDirTarget(zips.Count == 1
+        var suggested = ExactPath.AsDirTarget(zips.Count == 1
             ? Path.Combine(Other.CurrentPath, Path.GetFileNameWithoutExtension(zips[0]))
             : Other.CurrentPath);
-        var dest = Dialogs.Input(this, "Розпакування", $"Розпакувати {Util.Describe(zips.Select(Path.GetFileName).ToList()!)} до:", suggested);
+        var dest = Dialogs.Input(this, "Розпакування", $"Розпакувати {SizeFormat.Describe(zips.Select(Path.GetFileName).ToList()!)} до:", suggested);
         if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
         _ = RunOperation("Розпакування", (op, ct) => op.Unpack(zips, full, ct));
     }
@@ -659,7 +659,7 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetDataObject(data, true);
-            ShowToast($"{(cut ? "Вирізано" : "Скопійовано")} у буфер: {Util.Describe(targets.Select(t => t.Name).ToList())}");
+            ShowToast($"{(cut ? "Вирізано" : "Скопійовано")} у буфер: {SizeFormat.Describe(targets.Select(t => t.Name).ToList())}");
         }
         catch (Exception ex)
         {
@@ -692,7 +692,7 @@ public partial class MainWindow : Window
 
     async Task PasteAsync(string[] files, bool move)
     {
-        bool completed = await Transfer(files, Util.AsDirTarget(active.CurrentPath), move);
+        bool completed = await Transfer(files, ExactPath.AsDirTarget(active.CurrentPath), move);
         // «Вирізати» знімаємо з буфера лише після повного успіху — інакше користувач може повторити вставку.
         if (move && completed)
         {
@@ -863,8 +863,8 @@ public partial class MainWindow : Window
             var path = b;
             var mi = new MenuItem
             {
-                Header = (n <= 9 ? $"_{n}   " : "     ") + Util.EscapeAccess(path),
-                Icon = Util.Glyph("\uE734"),
+                Header = (n <= 9 ? $"_{n}   " : "     ") + UiKit.EscapeAccess(path),
+                Icon = UiKit.Glyph("\uE734"),
                 IsEnabled = Directory.Exists(path),
             };
             mi.Click += (_, _) =>
@@ -877,7 +877,7 @@ public partial class MainWindow : Window
         }
         if (settings.Bookmarks.Count > 0) m.Items.Add(new Separator());
         bool has = settings.Bookmarks.Contains(active.CurrentPath, StringComparer.OrdinalIgnoreCase);
-        m.Items.Add(Util.MakeMenuItem(has ? "\uE735" : "\uE734",
+        m.Items.Add(UiKit.MakeMenuItem(has ? "\uE735" : "\uE734",
             has ? "Прибрати поточний каталог із закладок" : "Додати поточний каталог до закладок", cmdToggleBookmark.Gesture, ToggleBookmark));
         m.PlacementTarget = active;
         m.Placement = PlacementMode.Relative;

@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using Microsoft.Win32.SafeHandles;
 using System.Text;
 using System.Text.RegularExpressions;
 using ByteCommander.Services;
+using Microsoft.Win32.SafeHandles;
 
 namespace ByteCommander.Viewer;
 
@@ -278,7 +278,7 @@ public sealed class TextRowSource : IRowSource
         this.path = path;
         this.encoding = encoding;
         layout = CodeUnitLayout.From(encoding);
-        file = Util.OpenSharedHandle(path);
+        file = SharedFile.OpenSharedHandle(path);
         length = RandomAccess.GetLength(file);
         Span<byte> head = stackalloc byte[4];
         int n = LineScanner.ReadAt(file, head, 0);
@@ -486,7 +486,7 @@ public sealed class HexRowSource : IRowSource
     public HexRowSource(string path)
     {
         this.path = path;
-        file = Util.OpenSharedHandle(path);
+        file = SharedFile.OpenSharedHandle(path);
         length = RandomAccess.GetLength(file);
     }
 
