@@ -15,7 +15,6 @@ AR-04 | ByteCommander.Compare.TextCompareWindow
 AR-04 | ByteCommander.Compare.TextCompareWindow+Side
 
 # AR-05: сервіси, що залежать від вікон
-AR-05 | ByteCommander.Services.OperationRunner
 
 # AR-06: залежність від конкретного MainWindow поза composition root
 AR-06 | ByteCommander.SearchWindow
