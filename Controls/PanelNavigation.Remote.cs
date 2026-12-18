@@ -4,7 +4,7 @@ using ByteCommander.Services;
 
 namespace ByteCommander.Controls;
 
-// Сервери: перелік спершу завантажується асинхронно, а далі показується тим самим шляхом, що й локальний каталог.
+// Сервери й архіви: перелік спершу завантажується асинхронно, а далі показується тим самим шляхом, що й локальний каталог.
 sealed partial class PanelNavigation
 {
     /// <summary>Незавершене завантаження; новий перехід його скасовує.</summary>
@@ -39,7 +39,7 @@ sealed partial class PanelNavigation
         panel.ShowStatus("", clear: false);
     }
 
-    bool NavigateRemote(string path, string? selectName, bool addHistory)
+    bool NavigateDeferred(string path, string? selectName, bool addHistory)
     {
         string full;
         try
@@ -58,7 +58,7 @@ sealed partial class PanelNavigation
         return true;
     }
 
-    void OpenRemoteTab(PanelTab tab)
+    void OpenDeferredTab(PanelTab tab)
     {
         // Вміст попередньої вкладки не повинен лишатися під шляхом сервера.
         displayedPath = "";
@@ -77,13 +77,13 @@ sealed partial class PanelNavigation
     }
 
     /// <returns>true — оновлення панелі сервера вже виконується (або зараз неможливе).</returns>
-    bool RefreshRemote()
+    bool RefreshDeferred()
     {
         if (pending != null && pendingNavigation) return true;
         if (displayedPath.Length == 0)
         {
             if (!IsDeferred(panel.ActiveTab.Location)) return false;
-            OpenRemoteTab(panel.ActiveTab);
+            OpenDeferredTab(panel.ActiveTab);
             return true;
         }
         if (!IsDeferred(displayedPath)) return false;
@@ -104,7 +104,7 @@ sealed partial class PanelNavigation
     void Step(Func<Func<string, bool>, string?> step)
     {
         HistoryStep(step);
-        if (IsRemote(displayedPath)) RefreshRemote();
+        if (IsRemote(displayedPath)) RefreshDeferred();
     }
 
     async void Fetch(string path, bool navigation, Action done, Action<Exception> failed)

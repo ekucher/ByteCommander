@@ -46,7 +46,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     public bool Navigate(string path, string? selectName = null, bool addHistory = true)
     {
         CancelPending();
-        return IsDeferred(path) ? NavigateRemote(path, selectName, addHistory) : NavigateNow(path, selectName, addHistory);
+        return IsDeferred(path) ? NavigateDeferred(path, selectName, addHistory) : NavigateNow(path, selectName, addHistory);
     }
 
     bool NavigateNow(string path, string? selectName, bool addHistory)
@@ -57,7 +57,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
 
     public void Refresh()
     {
-        if (RefreshRemote()) return;
+        if (RefreshDeferred()) return;
         if (displayedPath.Length == 0) return;
         if (useModel) RefreshModel(panel.ActiveTab);
         else RefreshCore();
@@ -83,7 +83,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         CancelPending();
         if (IsDeferred(tab.Location))
         {
-            OpenRemoteTab(tab);
+            OpenDeferredTab(tab);
             return;
         }
         OpenLoadedTab(tab);
@@ -241,7 +241,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         {
             ShowModel(tab, s, tab == panel.ActiveTab ? CameFrom(panel.ActiveTab.Location, s.Model.CurrentPath!) : null);
             // Каталог сервера з історії показано з пам’яті — перечитуємо.
-            if (tab == panel.ActiveTab && IsRemote(displayedPath)) RefreshRemote();
+            if (tab == panel.ActiveTab && IsRemote(displayedPath)) RefreshDeferred();
         }
         else if (r.Status == NavigationStatus.TimedOut)
             panel.ShowError("Не вдалося перейти історією:\n" + TimeoutMessage);
