@@ -32,7 +32,7 @@ public sealed class ProgressWindow : Window
         ShowInTaskbar = false;
         Owner = owner;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Util.ApplyWindowTheme(this);
+        UiKit.ApplyWindowTheme(this);
 
         file.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
         stats.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
@@ -82,9 +82,9 @@ public sealed class ProgressWindow : Window
         double t = sw.Elapsed.TotalSeconds;
         double speed = t > 0.5 ? st.DoneBytes / t : 0;
         var parts = new List<string>();
-        if (st.TotalBytes > 0) parts.Add($"{Util.FormatSize(st.DoneBytes)} з {Util.FormatSize(st.TotalBytes)}");
+        if (st.TotalBytes > 0) parts.Add($"{SizeFormat.FormatSize(st.DoneBytes)} з {SizeFormat.FormatSize(st.TotalBytes)}");
         parts.Add($"файлів {st.DoneFiles} з {st.TotalFiles}");
-        if (speed > 0) parts.Add($"{Util.FormatSize((long)speed)}/с");
+        if (speed > 0) parts.Add($"{SizeFormat.FormatSize((long)speed)}/с");
         if (speed > 0 && st.TotalBytes > st.DoneBytes)
             parts.Add("залишилось " + TimeSpan.FromSeconds((st.TotalBytes - st.DoneBytes) / speed).ToString(@"hh\:mm\:ss"));
         stats.Text = string.Join("  ·  ", parts);

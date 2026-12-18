@@ -48,7 +48,7 @@ public sealed class SearchWindow : Window
         Width = 960;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Util.ApplyWindowTheme(this);
+        UiKit.ApplyWindowTheme(this);
         UseLayoutRounding = true;
         where.Text = startDir;
         status.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
@@ -72,7 +72,7 @@ public sealed class SearchWindow : Window
         Row(1, "Ім’я / маска:", mask, "Наприклад: *.cs; *.xaml  або просто частина імені");
         Row(2, "Містить текст:", needle, "Необов’язково. Без урахування регістру; UTF-8, UTF-16, а також Windows-1251 / CP866");
 
-        go = new Button { Content = "Знайти", MinWidth = 120, IsDefault = true, Style = Util.Resource<Style>(StyleKeys.AccentButton) };
+        go = new Button { Content = "Знайти", MinWidth = 120, IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
         go.Click += (_, _) => StartOrStop();
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         actions.Children.Add(subdirs);
@@ -164,7 +164,7 @@ public sealed class SearchWindow : Window
             Dialogs.Error(this, $"Каталог «{root}» не існує.");
             return;
         }
-        var masks = Util.SplitMasks(mask.Text);
+        var masks = NameMask.SplitMasks(mask.Text);
         var text = needle.Text;
         bool recurse = subdirs.IsChecked == true;
 
@@ -208,22 +208,22 @@ public sealed class SearchWindow : Window
     void Worker(string root, string[] masks, string text, bool recurse, CancellationToken ct)
     {
         var opts = recurse
-            ? Util.DeepScan
+            ? SharedFile.DeepScan
             : new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
         foreach (var fsi in new DirectoryInfo(root).EnumerateFileSystemInfos("*", opts))
         {
             ct.ThrowIfCancellationRequested();
             Interlocked.Increment(ref scanned);
             bool isDir = fsi is DirectoryInfo;
-            if (!Util.MatchAny(masks, fsi.Name)) continue;
-            if (text.Length > 0 && (isDir || !FileContains(Util.Exact(fsi.FullName), text, ct))) continue;
+            if (!NameMask.MatchAny(masks, fsi.Name)) continue;
+            if (text.Length > 0 && (isDir || !FileContains(ExactPath.Exact(fsi.FullName), text, ct))) continue;
             pending.Enqueue(new SearchHit
             {
                 Name = fsi.Name,
                 Folder = Path.GetDirectoryName(fsi.FullName) ?? "",
-                FullPath = Util.Exact(fsi.FullName),
+                FullPath = ExactPath.Exact(fsi.FullName),
                 IsDirectory = isDir,
-                SizeText = isDir ? "<DIR>" : Util.FormatSize(((FileInfo)fsi).Length),
+                SizeText = isDir ? "<DIR>" : SizeFormat.FormatSize(((FileInfo)fsi).Length),
                 DateText = fsi.LastWriteTime.ToString("dd.MM.yyyy HH:mm"),
             });
         }
@@ -250,7 +250,7 @@ public sealed class SearchWindow : Window
 
     static bool Scan(string path, string text, Encoding encoding, bool detectBom, CancellationToken ct, out bool hadBom)
     {
-        using var sr = new StreamReader(Util.OpenShared(path, FileOptions.SequentialScan), encoding, detectBom, bufferSize: 1 << 16);
+        using var sr = new StreamReader(SharedFile.OpenShared(path, FileOptions.SequentialScan), encoding, detectBom, bufferSize: 1 << 16);
         var buf = new char[1 << 16];
         string carry = "";
         int n;
