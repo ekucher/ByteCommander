@@ -14,7 +14,7 @@ public class DependencyRules
 {
     // Збірка читається з диска як метадані (Mono.Cecil), без завантаження WPF у процес тестів.
     // Types() без includeReferenced = лише типи завантажених збірок. З етапу G3 сюди додається ByteCommander.Core.dll.
-    static readonly Architecture Arch = new ArchLoader()
+    internal static readonly Architecture Arch = new ArchLoader()
         .LoadFilteredDirectory(AppContext.BaseDirectory, "ByteCommander.dll", SearchOption.TopDirectoryOnly)
         .Build();
 
