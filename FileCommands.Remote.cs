@@ -88,7 +88,7 @@ sealed partial class FileCommands
     async Task OpenFromServer(FileItem item, RemoteOpen mode)
     {
         var panel = active();
-        if (mode == RemoteOpen.Run && Executable.Contains(Path.GetExtension(item.Name))
+        if (mode == RemoteOpen.Run && LaunchPolicy.NeedsConfirmation(item.Name)
             && !Prompts.Confirm(owner, "Запуск із сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих серверів можуть бути небезпечними.", "Запустити"))
             return;
         bool browse = mode == RemoteOpen.Run && ArchivePath.IsArchiveName(item.Name);

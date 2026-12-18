@@ -381,3 +381,5 @@ static ByteCommander.Core.Operations.ChecksumFile.Format(string! hex, string! na
 ByteCommander.Core.Vfs.IRemoteHasher
 ByteCommander.Core.Vfs.IRemoteHasher.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!
 ByteCommander.Core.Vfs.SftpProvider.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!
+ByteCommander.Core.Common.LaunchPolicy
+static ByteCommander.Core.Common.LaunchPolicy.NeedsConfirmation(string! fileName) -> bool
