@@ -399,8 +399,15 @@ public partial class MainWindow : Window
     /// <summary>Shift+F2: каталоги обох панелей.</summary>
     void CompareFolders() => OpenFolderCompare(LeftPanel.CurrentPath, RightPanel.CurrentPath);
 
-    void OpenFileCompare(string left, string right) =>
+    void OpenFileCompare(string left, string right)
+    {
+        if (!LocalPaths.IsPlainLocal(left) || !LocalPaths.IsPlainLocal(right))
+        {
+            ShowToast("Порівняти можна лише локальні файли: спершу скопіюйте файл із сервера чи архіву (F5)");
+            return;
+        }
         new Compare.TextCompareWindow(left, right) { Owner = this }.Show();
+    }
 
     void OpenFolderCompare(string left, string right) =>
         new Compare.FolderCompareWindow(left, right) { Owner = this }.Show();
