@@ -12,6 +12,7 @@ static class ArchiveReading
 
     public static ArchiveIndex ReadIndex(string archive, string? password, Encoding zipNames)
     {
+        if (ArchivePath.IsDiscImage(archive)) return new ArchiveIndex(IsoReading.ReadIndex(archive, MaxEntries));
         var result = new List<(string, ArchiveEntry)>();
         void Add(IEntry e)
         {
@@ -46,6 +47,11 @@ static class ArchiveReading
     public static void Read(string archive, string? password, Encoding zipNames,
         Func<ArchiveEntry, bool> wanted, Func<ArchiveEntry, Stream, bool> consume, CancellationToken ct)
     {
+        if (ArchivePath.IsDiscImage(archive))
+        {
+            IsoReading.Read(archive, wanted, consume, ct);
+            return;
+        }
         bool Visit(IEntry e, Func<Stream> open)
         {
             ct.ThrowIfCancellationRequested();

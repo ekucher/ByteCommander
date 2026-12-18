@@ -1,3 +1,4 @@
+using ByteCommander.Core.Archives;
 using System.Windows;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Models;
@@ -86,9 +87,16 @@ sealed partial class FileCommands
 
     async Task OpenFromServer(FileItem item, RemoteOpen mode)
     {
+        var panel = active();
         if (mode == RemoteOpen.Run && Executable.Contains(Path.GetExtension(item.Name))
             && !Prompts.Confirm(owner, "Запуск із сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих серверів можуть бути небезпечними.", "Запустити"))
             return;
+        bool browse = mode == RemoteOpen.Run && ArchivePath.IsArchiveName(item.Name);
+        if (browse && downloaded.Find(item.FullPath, item.Size, item.Modified, DateTime.Now) is { } copy)
+        {
+            panel.Navigate(copy);
+            return;
+        }
         try
         {
             var dir = mode == RemoteOpen.Edit ? RemoteEdit.NewDirectory() : ArchiveTemp.NewDirectory();
@@ -102,6 +110,12 @@ sealed partial class FileCommands
             {
                 case RemoteOpen.View:
                     openViewer(edit.LocalPath, ViewerMode.View);
+                    break;
+                case RemoteOpen.Run when browse:
+                    // Архів відкривається в панелі, а не сторонньою програмою.
+                    downloaded.Add(dir, item.FullPath, edit.LocalPath, item.Size, item.Modified, DateTime.Now);
+                    StartSweeping();
+                    panel.Navigate(edit.LocalPath);
                     break;
                 case RemoteOpen.Run:
                     ShellLauncher.ShellOpen(edit.LocalPath, dir);

@@ -30,10 +30,19 @@ public sealed class ConnectionManager(
     volatile bool disposed;
 
     /// <summary>Типова фабрика: SFTP з перевіркою ключа сервера, FTP і FTPS з перевіркою сертифіката.</summary>
-    public static ProviderFactory DefaultFactory(KnownHosts hosts, string certificateTrustFile) => async (profile, secret, ct) =>
-        profile.Protocol == RemoteProtocol.Sftp
-            ? await SftpProvider.ConnectAsync(profile, secret, hosts, ct).ConfigureAwait(false)
-            : await FtpProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
+    public static ProviderFactory DefaultFactory(KnownHosts hosts, string certificateTrustFile)
+    {
+        // Сервери, що не виконують команд (див. IRemoteHasher): спільне для з’єднань цієї фабрики.
+        var noShell = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        return async (profile, secret, ct) =>
+        {
+            if (profile.Protocol != RemoteProtocol.Sftp)
+                return await FtpProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
+            var provider = await SftpProvider.ConnectAsync(profile, secret, hosts, ct).ConfigureAwait(false);
+            provider.NoShell = noShell;
+            return provider;
+        };
+    }
 
     internal static string SecretKey(VfsPath path) => "ByteCommander:" + path.Endpoint;
 

@@ -67,6 +67,7 @@ public partial class MainWindow : Window
         foreach (var (id, label) in AppCommandTable.FKeyBar)
             FKeyBar.Children.Add(UiKit.MakeFKeyButton(commands.Get(id), label));
         UpdateHiddenButton();
+        ReorderableColumn.Attach(MiddleColumn, settings.ToolbarOrder, order => { settings.ToolbarOrder = order; settings.Save(); });
         WindowPlacement.Restore(this, settings);
     }
 
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
             ["file.copy"] = () => fileCmd.CopyMove(false),
             ["file.move"] = () => fileCmd.CopyMove(true),
             ["file.rename"] = fileCmd.Rename,
+            ["file.checksum.create"] = fileCmd.CreateChecksums,
             ["file.mkdir"] = fileCmd.MakeDir,
             ["file.delete"] = () => fileCmd.Delete(false),
             ["file.delete.permanent"] = () => fileCmd.Delete(true),

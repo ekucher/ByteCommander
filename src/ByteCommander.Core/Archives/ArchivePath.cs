@@ -6,11 +6,14 @@ namespace ByteCommander.Core.Archives;
 /// </summary>
 public static class ArchivePath
 {
-    static readonly string[] Extensions = [".zip", ".7z", ".rar", ".tar", ".mdz", ".tar.gz", ".tgz"];
+    static readonly string[] Extensions = [".zip", ".7z", ".rar", ".tar", ".mdz", ".tar.gz", ".tgz", ".iso"];
 
     /// <summary>Чи має ім’я розширення архіву, який можна відкрити як каталог (<c>.mdz</c> — це 7z).</summary>
     public static bool IsArchiveName(string name) =>
         Extensions.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Образ диска: читається не SharpCompress, а DiscUtils.</summary>
+    internal static bool IsDiscImage(string name) => name.EndsWith(".iso", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Стиснутий tar: читається лише послідовно.</summary>
     internal static bool IsCompressedTar(string name) =>

@@ -44,6 +44,8 @@ public sealed class AppSettings
     public List<string> CommandHistory { get; set; } = new();
     public WindowBounds? Window { get; set; }
     public bool Maximized { get; set; }
+    /// <summary>Порядок кнопок між панелями після перетягування; порожній — типовий.</summary>
+    public List<string> ToolbarOrder { get; set; } = new();
     public FeatureFlags Features { get; set; } = new();
     /// <summary>Збережені підключення FTP/SFTP — без паролів (ADR-0005).</summary>
     public List<Core.Vfs.ConnectionProfile> Connections { get; set; } = new();

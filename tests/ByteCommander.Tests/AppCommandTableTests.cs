@@ -17,6 +17,7 @@ public sealed class AppCommandTableTests
         ("file.copy", "F5", "Копіювати", "\uE8C8"),
         ("file.move", "F6", "Перемістити", "\uE8DE"),
         ("file.rename", "F2 / Shift+F6", "Перейменувати", "\uE8AC"),
+        ("file.checksum.create", "", "Створити файл контрольної суми…", "\uE9D5"),
         ("file.mkdir", "F7 / Ctrl+Shift+N", "Новий каталог", "\uE8F4"),
         ("file.delete", "F8 / Del", "Видалити в кошик", "\uE74D"),
         ("file.delete.permanent", "Shift+F8 / Shift+Del", "Видалити назавжди", "\uE74D"),

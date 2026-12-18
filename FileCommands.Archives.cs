@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using ByteCommander.Controls;
 using ByteCommander.Models;
 
@@ -20,8 +21,22 @@ sealed partial class FileCommands
         ".reg", ".jar", ".cpl", ".url", ".appref-ms",
     };
 
+    readonly DownloadedArchives downloaded = new(TimeSpan.FromMinutes(10));
+    DispatcherTimer? sweeper;
+
+    /// <summary>Раз на хвилину прибирає завантажені архіви, які вже не відкриті в жодній вкладці.</summary>
+    void StartSweeping()
+    {
+        if (sweeper != null) return;
+        sweeper = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        sweeper.Tick += (_, _) => _ = downloaded.Sweep(
+            new[] { active(), other() }.SelectMany(p => p.Tabs.Select(t => t.Location).Append(p.CurrentPath)).ToList(), DateTime.Now);
+        sweeper.Start();
+    }
+
     public PanelSources PanelSources => new(archives,
-        item => _ = item.IsRemote ? OpenFromServer(item, RemoteOpen.Run) : OpenFromArchive(item, view: false), remote);
+        item => _ = item.IsRemote ? OpenFromServer(item, RemoteOpen.Run) : OpenFromArchive(item, view: false), remote, item => TryVerify(item) || TryPreview(item),
+        downloaded.OriginOf);
 
     /// <summary>Обгортає команди: усередині архіву (він лише для читання) замість змін — пояснення.</summary>
     public Dictionary<string, Action> Guard(Dictionary<string, Action> actions)

@@ -42,7 +42,7 @@ static class ArchiveTemp
         }
     }
 
-    static void Delete(string dir)
+    public static void Delete(string dir)
     {
         try
         {

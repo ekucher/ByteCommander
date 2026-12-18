@@ -87,6 +87,9 @@
                 <TextBlock x:Name="QuickSearchText" Foreground="White"/>
             </Border>
 
+            <!-- Перегляд зображення чи відео з сусідньої панелі -->
+            <local:QuickView Grid.Row="0" Grid.RowSpan="5" x:Name="Preview" Panel.ZIndex="5"/>
+
             <!-- Статус -->
             <DockPanel Grid.Row="4" Margin="10,5,10,7">
                 <TextBlock x:Name="StatusRight" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource TextDimBrush}"/>

@@ -8,7 +8,9 @@ namespace ByteCommander.Controls;
 /// <summary>
 /// Нелокальні джерела панелі: архіви й сервери. <see cref="Open"/> відкриває файл, якого немає на локальному диску.
 /// </summary>
-public sealed record PanelSources(ArchiveSession Session, Action<FileItem> Open, RemoteBrowser? Remote = null);
+public sealed record PanelSources(ArchiveSession Session, Action<FileItem> Open, RemoteBrowser? Remote = null,
+    Func<FileItem, bool>? Verify = null,
+    Func<string, string?>? OriginOf = null);
 
 /// <summary>Яку дію показати під час перетягування над панеллю (правила — у <see cref="DropPolicy"/>).</summary>
 static class DropEffects

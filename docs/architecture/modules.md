@@ -68,7 +68,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | **Contract-набір** `FileProviderContractTests<T>`: однакові сценарії для InMemory, Local, (пізніше) SFTP у контейнері; сценарії, що вимагають можливості, пропускаються або перевіряють `NotSupported`. |
 | Версіонування | `IFileProvider.ApiVersion` (ціле, зараз 1). Додавання методу з типовою реалізацією — мінорне; зміна сигнатури — ADR + нова версія інтерфейсу. Стабільність гарантується з моменту Plugin SDK (ADR-19). |
 
-**Реалізовано (лише для серверів):** `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider` (вузький набір: перелік, відомості, завантаження й вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`. Ще немає: `NegotiateAsync`, можливостей, `ApiVersion`, локального провайдера — це лишається на G5.
+**Реалізовано (лише для серверів):** `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider` (вузький набір: перелік, відомості, завантаження й вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкова можливість `IRemoteHasher` (ADR-22). Ще немає: `NegotiateAsync`, можливостей, `ApiVersion`, локального провайдера — це лишається на G5.
 
 ## Vfs.Local
 
@@ -148,7 +148,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 | Поле | Контракт |
 |---|---|
-| Відповідальність | Читання архівів (SharpCompress, ADR-7): віртуальний шлях «архів\\шлях усередині», дерево вмісту, пул паролів. Лише читання. |
+| Відповідальність | Читання архівів (SharpCompress, ADR-7) і образів ISO/UDF (DiscUtils, ADR-23): віртуальний шлях «архів\\шлях усередині», дерево вмісту, пул паролів. Лише читання. |
 | Публічний API | `ArchivePath { IsArchiveName; TrySplit }`; `ArchiveSession { Open; PasswordFor; Read }`; `ArchiveIndex`, `ArchiveEntry`; порт `IArchivePasswordStore` (DPAPI — `Platform/Windows`). |
 | Залежності | Common |
 | Безпека | імена з «..» і «:» відкидаються; пароль перевіряється контрольною сумою; понад 200 000 записів — відмова. Запис на диск і його захисти — `FileOperation.Extract`. |

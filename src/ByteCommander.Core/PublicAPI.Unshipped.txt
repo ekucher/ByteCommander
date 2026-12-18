@@ -356,3 +356,27 @@ ByteCommander.Core.ButtonBars.TotalCommanderImportResult
 ByteCommander.Core.ButtonBars.TotalCommanderImportResult.Set.get -> ByteCommander.Core.ButtonBars.ButtonBarSet!
 ByteCommander.Core.ButtonBars.TotalCommanderImportResult.Skipped.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static ByteCommander.Core.ButtonBars.TotalCommanderImport.Import(string! tcDirectory) -> ByteCommander.Core.ButtonBars.TotalCommanderImportResult!
+ByteCommander.Core.Operations.ChecksumEntry
+ByteCommander.Core.Operations.ChecksumEntry.<Clone>$() -> ByteCommander.Core.Operations.ChecksumEntry!
+ByteCommander.Core.Operations.ChecksumEntry.Algorithm.get -> System.Security.Cryptography.HashAlgorithmName
+ByteCommander.Core.Operations.ChecksumEntry.Algorithm.init -> void
+ByteCommander.Core.Operations.ChecksumEntry.ChecksumEntry(string! File, System.Security.Cryptography.HashAlgorithmName Algorithm, string! Hex) -> void
+ByteCommander.Core.Operations.ChecksumEntry.Deconstruct(out string! File, out System.Security.Cryptography.HashAlgorithmName Algorithm, out string! Hex) -> void
+ByteCommander.Core.Operations.ChecksumEntry.Equals(ByteCommander.Core.Operations.ChecksumEntry? other) -> bool
+ByteCommander.Core.Operations.ChecksumEntry.File.get -> string!
+ByteCommander.Core.Operations.ChecksumEntry.File.init -> void
+ByteCommander.Core.Operations.ChecksumEntry.Hex.get -> string!
+ByteCommander.Core.Operations.ChecksumEntry.Hex.init -> void
+ByteCommander.Core.Operations.ChecksumFile
+override ByteCommander.Core.Operations.ChecksumEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Operations.ChecksumEntry.GetHashCode() -> int
+override ByteCommander.Core.Operations.ChecksumEntry.ToString() -> string!
+static ByteCommander.Core.Operations.ChecksumEntry.operator !=(ByteCommander.Core.Operations.ChecksumEntry? left, ByteCommander.Core.Operations.ChecksumEntry? right) -> bool
+static ByteCommander.Core.Operations.ChecksumEntry.operator ==(ByteCommander.Core.Operations.ChecksumEntry? left, ByteCommander.Core.Operations.ChecksumEntry? right) -> bool
+static ByteCommander.Core.Operations.ChecksumFile.IsChecksumFile(string! name) -> bool
+static ByteCommander.Core.Operations.ChecksumFile.Parse(string! name, string! text) -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Operations.ChecksumEntry!>!
+static ByteCommander.Core.Operations.ChecksumFile.Extension(System.Security.Cryptography.HashAlgorithmName algorithm) -> string!
+static ByteCommander.Core.Operations.ChecksumFile.Format(string! hex, string! name) -> string!
+ByteCommander.Core.Vfs.IRemoteHasher
+ByteCommander.Core.Vfs.IRemoteHasher.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!
+ByteCommander.Core.Vfs.SftpProvider.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!

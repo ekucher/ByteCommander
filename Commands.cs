@@ -104,6 +104,7 @@ public static class AppCommandTable
         A("file.copy", "Копіювати", "\uE8C8", null, K(Key.F5));
         A("file.move", "Перемістити", "\uE8DE", null, K(Key.F6));
         A("file.rename", "Перейменувати", "\uE8AC", null, K(Key.F2), K(Key.F6, Shift));
+        A("file.checksum.create", "Створити файл контрольної суми…", "\uE9D5", null);
         A("file.mkdir", "Новий каталог", "\uE8F4", null, K(Key.F7), K(Key.N, CtrlShift));
         A("file.delete", "Видалити в кошик", "\uE74D", null, K(Key.F8), K(Key.Delete));
         A("file.delete.permanent", "Видалити назавжди", "\uE74D", null, K(Key.F8, Shift), K(Key.Delete, Shift));

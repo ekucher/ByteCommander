@@ -82,6 +82,7 @@ sealed partial class FileCommands(
             _ = RunOperation("Перейменування", (op, ct) => op.RenameRemote(Connections, it.FullPath, newName, ct), toast: false);
             return;
         }
+        ClosePreview();
         try
         {
             var dst = FileOperation.Rename(it.FullPath, newName);
@@ -170,12 +171,13 @@ sealed partial class FileCommands(
     }
 
     /// <returns>true — операцію завершено повністю: без скасування, без фатальної помилки й без помилок по файлах.</returns>
-    async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work, bool toast = true)
+    async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work, bool toast = true, bool refresh = true)
     {
+        if (refresh) ClosePreview();
         var outcome = await new OperationRunner(new ProgressPresenter(owner)).RunAsync(title, AskConflict, work);
         if (outcome.Canceled) showToast("Операцію скасовано");
         else if (outcome.Completed && toast) showToast($"{title}: готово  ·  {outcome.Summary}");
-        refreshPanels();
+        if (refresh) refreshPanels();
         active().FocusList();
         return outcome.Completed;
     }

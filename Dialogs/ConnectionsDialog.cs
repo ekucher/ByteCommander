@@ -30,7 +30,7 @@ public static class ConnectionsDialog
         {
             Title = "Менеджер підключень",
             Owner = owner,
-            Width = 820,
+            Width = 980,
             Height = 420,
             MinWidth = 640,
             MinHeight = 300,
@@ -41,13 +41,23 @@ public static class ConnectionsDialog
         UiKit.ApplyWindowTheme(w);
 
         var view = new GridView();
-        void Column(string header, double width, string property) =>
-            view.Columns.Add(new GridViewColumn { Header = header, Width = width, DisplayMemberBinding = new Binding(property) });
-        Column("Назва", 160, nameof(Row.Name));
+        GridViewColumn Column(string header, double width, string property)
+        {
+            // Довгий текст закінчується «…» і не впирається в сусідню колонку; повністю — у підказці.
+            var cell = new FrameworkElementFactory(typeof(TextBlock));
+            cell.SetBinding(TextBlock.TextProperty, new Binding(property));
+            cell.SetBinding(FrameworkElement.ToolTipProperty, new Binding(property));
+            cell.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            cell.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 12, 0));
+            var column = new GridViewColumn { Header = header, Width = width, CellTemplate = new DataTemplate { VisualTree = cell } };
+            view.Columns.Add(column);
+            return column;
+        }
+        var nameColumn = Column("Назва", 190, nameof(Row.Name));
         Column("Протокол", 80, nameof(Row.Protocol));
-        Column("Сервер", 190, nameof(Row.Server));
-        Column("Користувач", 95, nameof(Row.User));
-        Column("Вхід", 85, nameof(Row.Auth));
+        var serverColumn = Column("Сервер", 220, nameof(Row.Server));
+        var userColumn = Column("Користувач", 130, nameof(Row.User));
+        Column("Вхід", 90, nameof(Row.Auth));
         var list = new ListView { View = view, SelectionMode = SelectionMode.Single };
         var empty = new TextBlock
         {
@@ -126,6 +136,15 @@ public static class ConnectionsDialog
         copy.Click += (_, _) => { if (Selected() is { } p) Edit("Копія підключення", CopyOf(p), null); };
         remove.Click += (_, _) => RemoveSelected();
         list.SelectionChanged += (_, _) => UpdateState();
+        // Вільну ширину ділять назва, сервер і користувач.
+        list.SizeChanged += (_, _) =>
+        {
+            double free = list.ActualWidth - 80 - 90 - 30;
+            if (free <= 0) return;
+            nameColumn.Width = free * 0.34;
+            serverColumn.Width = free * 0.42;
+            userColumn.Width = free * 0.24;
+        };
         list.MouseDoubleClick += (_, e) =>
         {
             if (ItemsControl.ContainerFromElement(list, (DependencyObject)e.OriginalSource) is ListViewItem) ConnectSelected();

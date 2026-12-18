@@ -185,6 +185,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
         if (it == null) return;
         if (it.IsParent) GoUp();
         else if (IsBrowsable(it)) Navigate(it.FullPath);
+        else if (sources?.Verify?.Invoke(it) == true) return;
         else if (it.IsVirtual) sources?.Open(it);
         else ShellLauncher.ShellOpen(it.FullPath, CurrentPath);
     }
@@ -203,7 +204,10 @@ public partial class FilePanel : UserControl, IPanelNavigationHost
     {
         var parent = ExactPath.ParentOf(CurrentPath);
         if (parent == null) return;
-        Navigate(parent, ExactPath.Segments(CurrentPath)[^1].Name);
+        var name = ExactPath.Segments(CurrentPath)[^1].Name;
+        // Корінь завантаженого з сервера архіву: «..» веде назад на сервер, а не в тимчасовий каталог.
+        if (sources?.OriginOf?.Invoke(parent) is { } origin) parent = ExactPath.ParentOf(origin)!;
+        Navigate(parent, name);
     }
 
     public void GoRoot()

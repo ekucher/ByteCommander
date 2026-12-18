@@ -7,13 +7,16 @@ using SshNet.Agent;
 namespace ByteCommander.Core.Vfs;
 
 /// <summary>SFTP через SSH.NET (ADR-0004).</summary>
-public sealed class SftpProvider : IFileProvider
+public sealed partial class SftpProvider : IFileProvider
 {
     readonly SftpClient client;
     readonly IReadOnlyList<IDisposable> keys;
 
-    SftpProvider(SftpClient client, IReadOnlyList<IDisposable> keys)
+    readonly Func<SshClient> newShell;
+
+    SftpProvider(SftpClient client, IReadOnlyList<IDisposable> keys, Func<SshClient> newShell)
     {
+        this.newShell = newShell;
         this.client = client;
         this.keys = keys;
     }
@@ -68,7 +71,15 @@ public sealed class SftpProvider : IFileProvider
                 _ => ex,
             };
         }
-        return new SftpProvider(client, keys);
+        var provider = new SftpProvider(client, keys, () =>
+        {
+            var ssh = new SshClient(info) { KeepAliveInterval = TimeSpan.FromSeconds(30) };
+            // Ключ уже перевірено для SFTP; тут приймається лише довірений.
+            ssh.HostKeyReceived += (_, e) => e.CanTrust = hosts.Check(profile.Host, profile.Port, e.HostKey) == HostKeyStatus.Trusted;
+            return ssh;
+        });
+        provider.server = $"{profile.Host}:{profile.Port}";
+        return provider;
     }
 
     static AuthenticationMethod[] Methods(ConnectionProfile profile, string user, string? secret, List<IDisposable> keys)
@@ -369,6 +380,7 @@ public sealed class SftpProvider : IFileProvider
 
     void Close()
     {
+        shell?.Dispose();
         client.Dispose();
         foreach (var key in keys) key.Dispose();
     }
