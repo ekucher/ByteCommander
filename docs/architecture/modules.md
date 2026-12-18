@@ -168,7 +168,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 | Поле | Контракт |
 |---|---|
-| Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Реалізує порти Core. |
+| Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Також рядкові Windows-специфічні операції зі шляхами, що залежать від платформи, навіть без P/Invoke і COM (префікси `\\?\` і `\\?\UNC\`, обрізання крапки/пробіла, `Path.GetFullPath`): `ExactPath { NeedsExact, Exact, Plain, NormalizeDir, PathEquals, IsSubPathOf, SameVolume, AsDirTarget }` (CONFIRMED: `Platform/Windows/ExactPath.cs`). Рішення власника, AGENTS.md §5.5: така логіка не потрапляє в Core. Реалізує порти Core. |
 | Залежності | Common, Vfs (порти) |
 | Безпека | аргументи процесів лише через `ArgumentList`; COM-ресурси звільняються у `finally` (як зараз) |
 | Тести | адаптерні тести на Windows |
