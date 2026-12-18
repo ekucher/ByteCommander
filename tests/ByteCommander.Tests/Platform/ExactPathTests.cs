@@ -85,8 +85,49 @@ public sealed class ExactPathTests
     public void NeedsExact_Exact_Plain_Null_Kyda()
     {
         Assert.ThrowsAny<Exception>(() => ExactPath.NeedsExact(null!));
-        Assert.ThrowsAny<Exception>(() => ExactPath.Exact(null!));
+        Assert.ThrowsAny<Exception>(() => ExactPath.Exact((string)null!));
         Assert.ThrowsAny<Exception>(() => ExactPath.Plain(null!));
+    }
+
+    [Fact]
+    public void Exact_FileSystemInfo_без_змін_повертає_той_самий_об_єкт()
+    {
+        var dir = new DirectoryInfo(Path.GetTempPath());
+        var file = new FileInfo(Path.Combine(Path.GetTempPath(), "a.txt"));
+
+        Assert.Same(dir, ExactPath.Exact(dir));
+        Assert.Same(file, ExactPath.Exact(file));
+    }
+
+    [Fact]
+    public void Exact_FileSystemInfo_з_переліку_із_кінцевою_крапкою_повертає_новий_об_єкт_того_самого_типу()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "bc-exact-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(@"\\?\" + Path.Combine(root, "f."), "x");
+            Directory.CreateDirectory(@"\\?\" + Path.Combine(root, "d."));
+
+            var items = new DirectoryInfo(root).EnumerateFileSystemInfos().ToDictionary(i => i.Name);
+            var file = items["f."];
+            var dir = items["d."];
+
+            var exactFile = ExactPath.Exact(file);
+            var exactDir = ExactPath.Exact(dir);
+
+            Assert.NotSame(file, exactFile);
+            Assert.IsType<FileInfo>(exactFile);
+            Assert.StartsWith(@"\\?\", exactFile.FullName);
+            Assert.True(exactFile.Exists);
+            Assert.NotSame(dir, exactDir);
+            Assert.IsType<DirectoryInfo>(exactDir);
+            Assert.True(exactDir.Exists);
+        }
+        finally
+        {
+            Directory.Delete(@"\\?\" + root, true);
+        }
     }
 
     // ----- AsDirTarget / NormalizeDir -----

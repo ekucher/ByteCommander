@@ -63,4 +63,12 @@ public static class ExactPath
 
     /// <summary>"C:\a" → "C:\a\": шлях, який операції сприймають як каталог призначення.</summary>
     public static string AsDirTarget(string path) => path.TrimEnd('\\', '/') + "\\";
+
+    /// <summary>Той самий елемент переліку, але з точним шляхом (див. <see cref="Exact(string)"/>).</summary>
+    public static FileSystemInfo Exact(FileSystemInfo item)
+    {
+        var path = Exact(item.FullName);
+        if (path == item.FullName) return item;
+        return item is DirectoryInfo ? new DirectoryInfo(path) : new FileInfo(path);
+    }
 }

@@ -86,7 +86,7 @@ public static class FolderComparer
             if (side is not DirectoryInfo d || (nested && IsLink(d))) return [];
             try
             {
-                return d.EnumerateFileSystemInfos("*", ShallowListing).Select(e => Util.Exact(e)).ToList();
+                return d.EnumerateFileSystemInfos("*", ShallowListing).Select(e => ExactPath.Exact(e)).ToList();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
