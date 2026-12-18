@@ -31,6 +31,7 @@ sealed class DpapiArchivePasswordStore(string filePath) : IArchivePasswordStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
             // Пароль лишається в пулі сесії; не зберігся лише на наступний запуск.
+            System.Diagnostics.Trace.TraceWarning($"Пароль архіву не збережено на диск: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

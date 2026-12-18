@@ -84,12 +84,15 @@ sealed class RemoteSession(ConnectionManager connections) : IDisposable
         if (leases.Remove(path.Endpoint, out var lease)) lease.Provider.Dispose();
     }
 
+    static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(5);
+
     static bool Alive(IFileProvider provider)
     {
         try
         {
             if (!provider.IsConnected) return false;
-            provider.StatAsync("/.bytecommander-ping", CancellationToken.None).GetAwaiter().GetResult();
+            using var timeout = new CancellationTokenSource(PingTimeout);
+            provider.StatAsync("/.bytecommander-ping", timeout.Token).GetAwaiter().GetResult();
             return true;
         }
         catch (Exception)
