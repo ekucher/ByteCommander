@@ -18,7 +18,7 @@ public partial class TextCompareWindow
         if (outcome.Error != null)
         {
             var done = outcome.Saved.Count > 0 ? "\n\nУже збережено: " + string.Join(", ", outcome.Saved.Select(s => s.Path)) : "";
-            Dialogs.Error(this, $"Не вдалося зберегти «{outcome.FailedPath}»:\n{outcome.Error}{done}");
+            Prompts.Error(this, $"Не вдалося зберегти «{outcome.FailedPath}»:\n{outcome.Error}{done}");
             StatusText.Text = outcome.Saved.Count > 0 ? "Збережено лише один файл із двох." : "Не збережено.";
             return false;
         }

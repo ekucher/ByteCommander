@@ -6,7 +6,7 @@ using System.Windows.Media;
 namespace ByteCommander;
 
 /// <summary>Прості модальні діалоги у темному стилі.</summary>
-public static class Dialogs
+public static class Prompts
 {
     static Window Make(Window? owner, string title)
     {

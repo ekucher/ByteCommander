@@ -405,7 +405,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Dialogs.Error(this, ex.Message);
+            Prompts.Error(this, ex.Message);
         }
     }
 
@@ -432,7 +432,7 @@ public partial class MainWindow : Window
 
     void NewFile()
     {
-        var name = Dialogs.Input(this, "Новий файл", "Ім’я нового файлу:", "новий.txt", selectStem: true)?.Trim();
+        var name = Prompts.Input(this, "Новий файл", "Ім’я нового файлу:", "новий.txt", selectStem: true)?.Trim();
         if (string.IsNullOrEmpty(name)) { active.FocusList(); return; }
         try
         {
@@ -445,14 +445,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Dialogs.Error(this, ex.Message);
+            Prompts.Error(this, ex.Message);
         }
     }
 
     void MakeDir()
     {
         var suggestion = active.CurrentItem is { IsParent: false } cur && !cur.IsDirectory ? Path.GetFileNameWithoutExtension(cur.Name) : "";
-        var name = Dialogs.Input(this, "Новий каталог", "Ім’я нового каталогу (можна вкладені: a\\b\\c):", suggestion)?.Trim();
+        var name = Prompts.Input(this, "Новий каталог", "Ім’я нового каталогу (можна вкладені: a\\b\\c):", suggestion)?.Trim();
         if (string.IsNullOrEmpty(name)) { active.FocusList(); return; }
         try
         {
@@ -462,14 +462,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Dialogs.Error(this, ex.Message);
+            Prompts.Error(this, ex.Message);
         }
     }
 
     void Rename()
     {
         if (active.CurrentItem is not { IsParent: false } it) return;
-        var newName = Dialogs.Input(this, "Перейменування", $"Нове ім’я для «{it.Name}»:", it.Name, selectStem: !it.IsDirectory)?.Trim();
+        var newName = Prompts.Input(this, "Перейменування", $"Нове ім’я для «{it.Name}»:", it.Name, selectStem: !it.IsDirectory)?.Trim();
         if (string.IsNullOrEmpty(newName) || newName == it.Name) { active.FocusList(); return; }
         try
         {
@@ -490,7 +490,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Dialogs.Error(this, ex.Message);
+            Prompts.Error(this, ex.Message);
         }
     }
 
@@ -499,7 +499,7 @@ public partial class MainWindow : Window
         var targets = active.GetTargets();
         if (targets.Count == 0) return;
         var verb = move ? "Перемістити" : "Копіювати";
-        var input = Dialogs.Input(this, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(Other.CurrentPath));
+        var input = Prompts.Input(this, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(Other.CurrentPath));
         if (ResolveInputPath(input) is not { } full) { active.FocusList(); return; }
         _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
     }
@@ -519,7 +519,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Dialogs.Error(this, ex.Message);
+            Prompts.Error(this, ex.Message);
             return null;
         }
     }
@@ -533,8 +533,8 @@ public partial class MainWindow : Window
         if (targets.Count == 0) return;
         var what = SizeFormat.Describe(targets.Select(t => t.Name).ToList());
         var ok = permanent
-            ? Dialogs.Confirm(this, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди")
-            : Dialogs.Confirm(this, "Видалення", $"Перемістити {what} до кошика?", "До кошика");
+            ? Prompts.Confirm(this, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди")
+            : Prompts.Confirm(this, "Видалення", $"Перемістити {what} до кошика?", "До кошика");
         if (!ok) { active.FocusList(); return; }
 
         var paths = targets.Select(t => t.FullPath).ToList();
@@ -583,7 +583,7 @@ public partial class MainWindow : Window
         var msg = $"Файл уже існує:\n{dst}\n\n" +
                   (srcInfo.Length > 0 ? $"Новий:        {srcInfo}\n" : "") +
                   $"Існуючий:   {Info(dst)}";
-        int r = Dialogs.Ask(this, "Конфлікт імен", msg,
+        int r = Prompts.Ask(this, "Конфлікт імен", msg,
             new[] { "Замінити", "Замінити всі", "Пропустити", "Пропустити всі", "Перейменувати", "Скасувати" }, 0, 5);
         return r switch
         {
@@ -604,7 +604,7 @@ public partial class MainWindow : Window
             ? (targets[0].IsDirectory ? targets[0].Name : Path.GetFileNameWithoutExtension(targets[0].Name))
             : new DirectoryInfo(active.CurrentPath).Name.TrimEnd(':', '\\');
         if (baseName.Length == 0) baseName = "архів";
-        var dest = Dialogs.Input(this, "Пакування", $"Запакувати {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} в архів:",
+        var dest = Prompts.Input(this, "Пакування", $"Запакувати {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} в архів:",
             Path.Combine(Other.CurrentPath, baseName + ".zip"), selectStem: true);
         if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
         if (!full.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) full += ".zip";
@@ -624,7 +624,7 @@ public partial class MainWindow : Window
         var suggested = ExactPath.AsDirTarget(zips.Count == 1
             ? Path.Combine(Other.CurrentPath, Path.GetFileNameWithoutExtension(zips[0]))
             : Other.CurrentPath);
-        var dest = Dialogs.Input(this, "Розпакування", $"Розпакувати {SizeFormat.Describe(zips.Select(Path.GetFileName).ToList()!)} до:", suggested);
+        var dest = Prompts.Input(this, "Розпакування", $"Розпакувати {SizeFormat.Describe(zips.Select(Path.GetFileName).ToList()!)} до:", suggested);
         if (ResolveInputPath(dest) is not { } full) { active.FocusList(); return; }
         _ = RunOperation("Розпакування", (op, ct) => op.Unpack(zips, full, ct));
     }
@@ -637,7 +637,7 @@ public partial class MainWindow : Window
 
     void MarkByMask(bool mark)
     {
-        var mask = Dialogs.Input(this, mark ? "Виділити" : "Зняти виділення",
+        var mask = Prompts.Input(this, mark ? "Виділити" : "Зняти виділення",
             mark ? "Виділити файли за маскою (наприклад *.jpg; *.png):" : "Зняти виділення за маскою:", "*.*");
         if (!string.IsNullOrWhiteSpace(mask)) active.MarkByMask(mask, mark);
         active.FocusList();
@@ -663,7 +663,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Dialogs.Error(this, "Буфер обміну зайнятий: " + ex.Message);
+            Prompts.Error(this, "Буфер обміну зайнятий: " + ex.Message);
         }
     }
 
@@ -766,7 +766,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                Dialogs.Error(this, ex.Message);
+                Prompts.Error(this, ex.Message);
             }
         }
     }
@@ -813,9 +813,9 @@ public partial class MainWindow : Window
             : Other.CurrentItem is { IsDirectory: false, IsParent: false } oi ? oi.FullPath : null;
         if (other == null)
         {
-            var input = Dialogs.Input(this, "Порівняти з…", $"Порівняти «{cur.Name}» з файлом:", sameName);
+            var input = Prompts.Input(this, "Порівняти з…", $"Порівняти «{cur.Name}» з файлом:", sameName);
             if (ResolveInputPath(input) is not { } path) { active.FocusList(); return; }
-            if (!File.Exists(path)) { Dialogs.Error(this, $"Файл не знайдено:\n{path}"); return; }
+            if (!File.Exists(path)) { Prompts.Error(this, $"Файл не знайдено:\n{path}"); return; }
             other = path;
         }
         if (active == LeftPanel) OpenFileCompare(cur.FullPath, other);

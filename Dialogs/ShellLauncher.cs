@@ -11,7 +11,7 @@ public static class ShellLauncher
         if (ExactPath.NeedsExact(path))
         {
             // Оболонка Windows відкрила б (чи запустила) інший файл — з тим самим ім’ям без крапки.
-            Dialogs.Error(null, $"«{Path.GetFileName(path)}»: файли з крапкою чи пробілом у кінці імені не можна відкрити "
+            Prompts.Error(null, $"«{Path.GetFileName(path)}»: файли з крапкою чи пробілом у кінці імені не можна відкрити "
                                 + "програмою Windows. Перейменуйте файл (F2).");
             return;
         }

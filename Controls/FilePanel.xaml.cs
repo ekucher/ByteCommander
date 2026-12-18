@@ -122,7 +122,7 @@ public partial class FilePanel : UserControl
         }
         catch (Exception ex)
         {
-            Dialogs.Error(Owner, $"Не вдалося відкрити «{path}»:\n{ex.Message}");
+            Prompts.Error(Owner, $"Не вдалося відкрити «{path}»:\n{ex.Message}");
             return false;
         }
 

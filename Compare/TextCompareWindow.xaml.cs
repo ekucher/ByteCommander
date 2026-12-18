@@ -352,7 +352,7 @@ public partial class TextCompareWindow : Window
     bool ConfirmDiscard()
     {
         if (!left.Dirty && !right.Dirty) return true;
-        int r = Dialogs.Ask(this, "Незбережені зміни", "Зберегти змінені файли?", new[] { "Зберегти", "Не зберігати", "Скасувати" }, 0, 2);
+        int r = Prompts.Ask(this, "Незбережені зміни", "Зберегти змінені файли?", new[] { "Зберегти", "Не зберігати", "Скасувати" }, 0, 2);
         return r == 1 || (r == 0 && SaveAll());
     }
 

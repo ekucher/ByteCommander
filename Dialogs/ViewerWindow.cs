@@ -216,7 +216,7 @@ public sealed class ViewerWindow : Window
             var fi = new FileInfo(path);
             if (edit && fi.Length > MaxTextBoxBytes)
             {
-                Dialogs.Error(this, $"Файл завеликий для вбудованого редактора (понад {SizeFormat.FormatSize(MaxTextBoxBytes)}). Відкрийте його на перегляд (F3).");
+                Prompts.Error(this, $"Файл завеликий для вбудованого редактора (понад {SizeFormat.FormatSize(MaxTextBoxBytes)}). Відкрийте його на перегляд (F3).");
                 Close();
                 return;
             }
@@ -500,7 +500,7 @@ public sealed class ViewerWindow : Window
     {
         if (!edit) return true;
         var outcome = TextSaveDialogs.Run(this, [new PendingText(path, text.Text, enc, loadedStamp, lossy)]);
-        if (outcome.Error != null) Dialogs.Error(this, "Не вдалося зберегти файл:\n" + outcome.Error);
+        if (outcome.Error != null) Prompts.Error(this, "Не вдалося зберегти файл:\n" + outcome.Error);
         if (!outcome.Completed) return false;
 
         var saved = outcome.Saved[0];
@@ -517,7 +517,7 @@ public sealed class ViewerWindow : Window
     void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (!dirty) return;
-        int r = Dialogs.Ask(this, "Незбережені зміни", $"Зберегти зміни у «{Path.GetFileName(path)}»?",
+        int r = Prompts.Ask(this, "Незбережені зміни", $"Зберегти зміни у «{Path.GetFileName(path)}»?",
             new[] { "Зберегти", "Не зберігати", "Скасувати" }, 0, 2);
         if (r == 2 || (r == 0 && !Save())) e.Cancel = true;
     }
