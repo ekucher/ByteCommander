@@ -15,12 +15,6 @@ sealed partial class FileCommands
         "compare.folders", "file.properties", "panel.folder.properties", "panel.context.menu", "terminal.open", "explorer.open",
     ];
 
-    static readonly HashSet<string> Executable = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".exe", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".msi", ".msp", ".scr", ".lnk", ".hta",
-        ".reg", ".jar", ".cpl", ".url", ".appref-ms",
-    };
-
     readonly DownloadedArchives downloaded = new(TimeSpan.FromMinutes(10));
     DispatcherTimer? sweeper;
 
@@ -65,7 +59,7 @@ sealed partial class FileCommands
     async Task OpenFromArchive(FileItem item, bool view)
     {
         if (!LocalPaths.TrySplitArchive(item.FullPath, out var archive, out var inner)) return;
-        if (!view && Executable.Contains(Path.GetExtension(item.Name))
+        if (!view && LaunchPolicy.NeedsConfirmation(item.Name)
             && !Prompts.Confirm(owner, "Запуск з архіву", $"Запустити «{item.Name}» з архіву?\nФайли з чужих архівів можуть бути небезпечними.", "Запустити"))
             return;
         try
