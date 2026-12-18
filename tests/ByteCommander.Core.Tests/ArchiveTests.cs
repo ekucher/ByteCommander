@@ -93,6 +93,30 @@ public sealed class ArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenAsync_concurrent_calls_for_one_archive_ask_for_the_password_once()
+    {
+        using var gate = new ManualResetEventSlim();
+        int asked = 0;
+        var session = new ArchiveSession(Encoding.UTF8, new Store(), (_, _) =>
+        {
+            Interlocked.Increment(ref asked);
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return new ArchivePasswordAnswer("secret", false);
+        });
+
+        using var cts = new CancellationTokenSource();
+        var first = session.OpenAsync(Fixture("enchdr.mdz"), cts.Token);
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        var second = session.OpenAsync(Fixture("enchdr.mdz"));
+
+        gate.Set();
+        await second;
+
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
     public async Task OpenAsync_with_cancelled_token_does_not_read_the_archive()
     {
         var asker = new Asker();

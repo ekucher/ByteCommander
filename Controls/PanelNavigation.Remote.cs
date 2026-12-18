@@ -68,6 +68,8 @@ sealed partial class PanelNavigation
             () => { if (tab == panel.ActiveTab) OpenLoadedTab(tab); },
             ex =>
             {
+                // Вкладка в архіві, яку вже залишили, нічого не показує: діалог без видимої причини лише збиває.
+                if (!remote && tab != panel.ActiveTab) return;
                 ShowError(tab.Location, ex.Message);
                 if (remote) panel.ShowStatus("Немає з’єднання. Ctrl+R — спробувати знову.", clear: false);
                 else if (tab == panel.ActiveTab) Navigate(Profile, null, false);
