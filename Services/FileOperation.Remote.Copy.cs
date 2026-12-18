@@ -263,7 +263,7 @@ public sealed partial class FileOperation
         if (src.Remote is { } at)
         {
             var now = run.Session.Read(at, p => p.StatAsync(at.Path, run.Ct), run.Ct);
-            if (now == null || now.Size != copied.Size)
+            if (now == null || now.Size != copied.Size || now.ModifiedUtc != copied.ModifiedUtc)
                 throw new IOException("файл змінився під час передавання — джерело не видалено");
             run.Session.Run(at, p => p.DeleteFileAsync(at.Path, run.Ct), run.Ct);
             return;

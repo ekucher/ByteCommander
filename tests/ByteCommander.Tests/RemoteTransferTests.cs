@@ -159,6 +159,19 @@ public sealed class RemoteTransferTests : IDisposable
     }
 
     [Fact]
+    public void Move_keeps_remote_source_rewritten_with_same_size_during_download()
+    {
+        SA.Put("/m/a.txt", "old");
+        SA.OnChunk = () => SA.Files["/m/a.txt"] = new FakeFile(false, "new"u8.ToArray(), Stamp.AddHours(1));
+
+        Copy(A + "/m/a.txt", Local("out") + @"\", move: true);
+
+        Assert.Single(op.Errors);
+        Assert.Equal("new", SA.Text("/m/a.txt"));
+        NoServiceFiles();
+    }
+
+    [Fact]
     public void Truncated_upload_does_not_replace_file_or_delete_source()
     {
         SA.Put("/a.txt", "old");
