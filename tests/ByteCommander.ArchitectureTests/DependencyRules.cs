@@ -1,4 +1,4 @@
-// Правила з docs/architecture/dependency-rules.md (AR-01…AR-07; AR-08 — у CycleRules.cs).
+// Правила з docs/architecture/dependency-rules.md (AR-01…AR-07, AR-13; AR-08 — у CycleRules.cs).
 // API звірено з вихідним кодом TngTech.ArchUnitNET 0.13.5: ResideInNamespaceOrBelow, NotDependOnAny(IObjectProvider),
 // Types(includeReferenced), SliceRuleDefinition.Slices().Matching(...).Should().BeFreeOfCycles(), ICanBeEvaluated.Evaluate.
 using ArchUnitNET.Domain;
@@ -55,6 +55,14 @@ public class DependencyRules
         Baseline.Assert("AR-03", Violations(
             Types().That().ResideInNamespaceOrBelow("ByteCommander.Core")
                 .Should().NotDependOnAny(PresentationTypes())
+                .WithoutRequiringPositiveResults()));
+
+    [Fact] // AR-13: Core не залежить від решти застосунку (Services, Platform, Models, Compare, Dialogs тощо) —
+           // без цього перенесення Core в окремий проєкт (G3) неможливе. Платформне Core отримує через делегати й порти.
+    public void Core_is_self_contained() =>
+        Baseline.Assert("AR-13", Violations(
+            Types().That().ResideInNamespaceOrBelow("ByteCommander.Core")
+                .Should().NotDependOnAny(Types().That().HaveFullNameMatching(@"^ByteCommander\.(?!Core\.)"))
                 .WithoutRequiringPositiveResults()));
 
     [Fact] // AR-04: UI не працює з диском напряму (наявне — у baseline).

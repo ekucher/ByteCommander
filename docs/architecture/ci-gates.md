@@ -7,6 +7,7 @@
 | Gate | Інструмент | Baseline | Старт | Посилення |
 |---|---|---|---|---|
 | Залежності AR-02…AR-07 | TngTech.ArchUnitNET.xUnit 0.13.5 | AR-04: 10 типів; AR-05: 1; AR-06: 1 | ratchet | AR-02/03/07 blocking з G3; AR-04 — після G5 |
+| Core ізольований AR-13 | ArchUnitNET `NotDependOnAny` | `ByteCommander.Core.*` не залежить від решти `ByteCommander.*`; baseline порожній | blocking | blocking з G2 |
 | Цикли AR-08 (типи) | ArchUnitNET `Types.Dependencies` + пошук компонент сильного зв'язку (Тар'ян) | 0 циклів між типами, baseline порожній. Не бачить: значення `const`, типи лише в BAML (розмітка без `x:Name`), рефлексію й рядкові імена | blocking | blocking з G1 |
 | Цикли AR-01 | ArchUnitNET `BeFreeOfCycles` за підпросторами імен | 0 між підпросторами (цикли v0.3.0 проходять через кореневий простір — їх ловлять AR-05/AR-06) | ratchet | blocking після G1 |
 | Розмір файлів, стан, catch (AR-10…AR-12) | тести за вихідним кодом | 6 файлів > 400; 5 static mutable; 9 порожніх catch | ratchet | стелі знижуються з кожним кроком G2 |
