@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using static ByteCommander.Platform.Windows.ExactPath;
@@ -211,13 +210,5 @@ public sealed partial class FileOperation
         return relative.Contains(':') ? null : root + relative;
     }
 
-    /// <summary>Кодування імен для ZIP без прапорця UTF-8 (Провідник пише їх у OEM-кодуванні, для uk-UA — CP866).</summary>
-    static Encoding ZipNameEncoding
-    {
-        get
-        {
-            try { return TextEncodings.CodePage(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
-            catch { return TextEncodings.CodePage(866); }
-        }
-    }
+    static Encoding ZipNameEncoding => TextEncodings.OemCodePage();
 }

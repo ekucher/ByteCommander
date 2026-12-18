@@ -17,30 +17,9 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Панель інструментів -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                <Button Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Назад (Alt+←)" Click="Back_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="Вперед (Alt+→)" Click="Forward_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE74A;" ToolTip="Вгору (Backspace)" Click="Up_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Оновити (Ctrl+R)" Click="Refresh_Click"/>
-                <Border Width="1" Background="{DynamicResource LineBrush}" Margin="6,7"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE8F4;" ToolTip="Новий каталог (F7)" Click="MkDir_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" ToolTip="Копіювати (F5)" Click="Copy_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE8DE;" ToolTip="Перемістити (F6)" Click="Move_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE8AC;" ToolTip="Перейменувати (F2)" Click="Rename_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Видалити в кошик (F8 / Del)" Click="Delete_Click"/>
-                <Border Width="1" Background="{DynamicResource LineBrush}" Margin="6,7"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="Пошук файлів (Alt+F7)" Click="Search_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE7C4;" ToolTip="Порівняти файли (Ctrl+F2) / каталоги (Shift+F2)" Click="Compare_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE734;" ToolTip="Закладки (Ctrl+D)" Click="Bookmarks_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE7B8;" ToolTip="Запакувати в ZIP (Alt+F5)" Click="Pack_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE8AB;" ToolTip="Поміняти панелі (Ctrl+U)" Click="Swap_Click"/>
-                <Button Style="{StaticResource IconButton}" x:Name="HiddenButton" Content="&#xE7B3;" ToolTip="Приховані файли (Ctrl+H)" Click="Hidden_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE756;" ToolTip="Термінал у поточному каталозі (Ctrl+`)" Click="Terminal_Click"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE706;" ToolTip="Тема: як у системі → темна → світла (усі варіанти — у палітрі команд)" Click="Theme_Click"/>
-            </StackPanel>
-            <Button DockPanel.Dock="Right" Click="Palette_Click" Focusable="False" Padding="12,6" ToolTip="Палітра команд (Ctrl+Shift+P або F1)">
+        <!-- Панель кнопок користувача й палітра команд -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" Tag="app.palette" Click="Toolbar_Click" Focusable="False" Padding="12,6" ToolTip="Палітра команд (Ctrl+Shift+P або F1)">
                 <DockPanel Width="300" LastChildFill="False">
                     <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
                     <TextBlock Text="Команди, закладки, диски…" Margin="9,0,0,0" Foreground="{DynamicResource TextDimBrush}"/>
@@ -49,6 +28,7 @@
                     </Border>
                 </DockPanel>
             </Button>
+            <c:ButtonStrip x:Name="TopBar" Margin="0,0,8,0" Visibility="Collapsed"/>
         </DockPanel>
 
         <!-- Дві панелі -->
@@ -56,12 +36,68 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="250"/>
                 <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="*" MinWidth="250"/>
+                <ColumnDefinition Width="*" MinWidth="340"/>
             </Grid.ColumnDefinitions>
             <c:FilePanel x:Name="LeftPanel" Grid.Column="0"/>
             <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"
                           ResizeBehavior="PreviousAndNext" Focusable="False"/>
-            <c:FilePanel x:Name="RightPanel" Grid.Column="2"/>
+            <DockPanel Grid.Column="2">
+                <!-- Команди посередині одним стовпчиком; у низькому вікні пропорційно меншають. -->
+                <Viewbox DockPanel.Dock="Left" StretchDirection="DownOnly" VerticalAlignment="Top" Margin="0,0,6,0">
+                <StackPanel x:Name="MiddleColumn">
+                    <StackPanel.Resources>
+                        <Style x:Key="MiddleButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Setter Property="Width" Value="44"/>
+                            <Setter Property="Height" Value="40"/>
+                            <Setter Property="FontSize" Value="21"/>
+                            <Setter Property="Margin" Value="0,1"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid Background="Transparent">
+                                            <Border x:Name="Hover" CornerRadius="8" Background="{DynamicResource HoverBrush}" Opacity="0"/>
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="Hover" Property="Background" Value="{DynamicResource LineBrush}"/>
+                                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </StackPanel.Resources>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE72B;" ToolTip="Назад (Alt+←)" Tag="nav.back" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE72A;" ToolTip="Вперед (Alt+→)" Tag="nav.forward" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE74A;" ToolTip="Вгору (Backspace)" Tag="nav.up" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE72C;" ToolTip="Оновити (Ctrl+R)" Tag="panel.refresh" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE968;" ToolTip="Менеджер підключень: SFTP / FTP (Ctrl+N)" Tag="net.connect" Click="Toolbar_Click"/>
+                    <Border Width="30" Height="1" Background="{DynamicResource LineBrush}" Margin="7,5"/>
+                    <Button Foreground="#A9853F" Style="{StaticResource MiddleButton}" Content="&#xE8F4;" ToolTip="Новий каталог (F7)" Tag="file.mkdir" Click="Toolbar_Click"/>
+                    <Button Foreground="#4C7DAF" Style="{StaticResource MiddleButton}" Content="&#xE8C8;" ToolTip="Копіювати (F5)" Tag="file.copy" Click="Toolbar_Click"/>
+                    <Button Foreground="#4C7DAF" Style="{StaticResource MiddleButton}" Content="&#xE8DE;" ToolTip="Перемістити (F6)" Tag="file.move" Click="Toolbar_Click"/>
+                    <Button Foreground="#4C7DAF" Style="{StaticResource MiddleButton}" Content="&#xE8AC;" ToolTip="Перейменувати (F2)" Tag="file.rename" Click="Toolbar_Click"/>
+                    <Button Foreground="#B85C5C" Style="{StaticResource MiddleButton}" Content="&#xE74D;" ToolTip="Видалити в кошик (F8 / Del)" Tag="file.delete" Click="Toolbar_Click"/>
+                    <Button Foreground="#4F8F6E" Style="{StaticResource MiddleButton}" Content="&#xE9D5;" ToolTip="Створити файл контрольної суми" Tag="file.checksum.create" Click="Toolbar_Click"/>
+                    <Border Width="30" Height="1" Background="{DynamicResource LineBrush}" Margin="7,5"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE721;" ToolTip="Пошук файлів (Alt+F7)" Tag="search.files" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE7C4;" ToolTip="Порівняти файли (Ctrl+F2) / каталоги (Shift+F2)" Tag="compare.files" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE734;" ToolTip="Закладки (Ctrl+D)" Tag="bookmarks.show" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE7B8;" ToolTip="Запакувати в ZIP (Alt+F5)" Tag="archive.pack" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE8AB;" ToolTip="Поміняти панелі (Ctrl+U)" Tag="panel.swap" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" x:Name="HiddenButton" Content="&#xE7B3;" ToolTip="Приховані файли (Ctrl+H)" Tag="view.hidden.toggle" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE756;" ToolTip="Термінал у поточному каталозі (Ctrl+`)" Tag="terminal.open" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE706;" ToolTip="Тема: як у системі → темна → світла (усі варіанти — у палітрі команд)" x:Name="ThemeButton" Click="Theme_Click"/>
+                </StackPanel>
+                </Viewbox>
+                <c:ButtonStrip x:Name="SideBar" DockPanel.Dock="Left" Margin="0,0,6,0" Visibility="Collapsed"/>
+                <c:FilePanel x:Name="RightPanel"/>
+            </DockPanel>
 
             <Border x:Name="Toast" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Margin="0,0,0,40" Padding="16,9" CornerRadius="8" Background="{DynamicResource PanelAltBrush}"

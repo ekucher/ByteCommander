@@ -24,7 +24,7 @@ Windows-адаптери  ───┘         ▲
 | Проєкт | TFM | Вміст | Може посилатися на |
 |---|---|---|---|
 | `ByteCommander` | net10.0-windows, WPF | вікна, панелі, теми, реєстр команд UI, `Platform/Windows` (P/Invoke, Shell, кошик, DWM), composition root | `ByteCommander.Core` |
-| `ByteCommander.Core` | net10.0 | модулі Common, Vfs, Vfs.Local, Navigation, Operations, Compare, Search, Text, Settings | лише BCL |
+| `ByteCommander.Core` | net10.0 | модулі Common, Vfs, Vfs.Local, Navigation, Operations, Compare, Search, Text, Settings, ButtonBars | лише BCL |
 | `ByteCommander.Core.Tests` | net10.0 | unit + contract + інтеграційні з реальною ФС | Core |
 | `ByteCommander.Tests` | net10.0-windows | тести застосунку (XAML, адаптери Windows) | застосунок, Core |
 | `ByteCommander.ArchitectureTests` | net10.0-windows | правила залежностей з baseline | обидві збірки |
@@ -59,4 +59,4 @@ baseline може лише зменшуватися. Деталі — `ci-gates.
 
 ## 6. Рішення
 
-`docs/adr/` — ADR-0001…0012 (цільова архітектура, 21.11.2026) і ADR-0013…0020 (врядування). Усі зі статусом Proposed, доки власник не погодить кожен окремо.
+`docs/adr/` — ADR-0001…0012 (цільова архітектура, 21.11.2026) і ADR-0013…0020 (врядування) — зі статусом Proposed, доки власник не погодить кожен окремо; ADR-0021 (панелі кнопок) — Accepted.

@@ -10,13 +10,6 @@ namespace ByteCommander;
 /// </summary>
 static class ExactNames
 {
-    /// <summary>Каталог, у якому лежить <paramref name="path"/>, у вигляді, придатному для побудови нового імені.</summary>
-    public static string Parent(string path)
-    {
-        var parent = Path.GetDirectoryName(path)!;
-        return ExactPath.NeedsExact(parent) ? parent : ExactPath.Plain(parent);
-    }
-
     /// <summary>Показати помилку кошика (код <paramref name="rc"/> ≠ 0 і не «скасовано»).</summary>
     public static void RecycleError(Window owner, int rc)
     {

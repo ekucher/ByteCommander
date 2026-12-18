@@ -1,0 +1,385 @@
+#nullable enable
+ByteCommander.Core.Navigation.HistoryMode
+ByteCommander.Core.Navigation.HistoryMode.Record = 0 -> ByteCommander.Core.Navigation.HistoryMode
+ByteCommander.Core.Navigation.HistoryMode.Replace = 1 -> ByteCommander.Core.Navigation.HistoryMode
+ByteCommander.Core.Navigation.Listing<T>
+ByteCommander.Core.Navigation.Listing<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
+ByteCommander.Core.Navigation.Listing<T>.Listing(string! path, System.Collections.Generic.IReadOnlyList<T>! items) -> void
+ByteCommander.Core.Navigation.Listing<T>.Path.get -> string!
+ByteCommander.Core.Navigation.NavigationResult
+ByteCommander.Core.Navigation.NavigationResult.Error.get -> System.Exception?
+ByteCommander.Core.Navigation.NavigationResult.Status.get -> ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.NavigationStatus.Failed = 1 -> ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.NavigationStatus.Loaded = 0 -> ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.NavigationStatus.Skipped = 4 -> ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.NavigationStatus.Superseded = 3 -> ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.NavigationStatus.TimedOut = 2 -> ByteCommander.Core.Navigation.NavigationStatus
+ByteCommander.Core.Navigation.PanelModel<TEntry>
+ByteCommander.Core.Navigation.PanelModel<TEntry>.BackAsync(System.Action<string!, System.Exception!>? onEntryFailed = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.CanGoBack.get -> bool
+ByteCommander.Core.Navigation.PanelModel<TEntry>.CanGoForward.get -> bool
+ByteCommander.Core.Navigation.PanelModel<TEntry>.CurrentPath.get -> string?
+ByteCommander.Core.Navigation.PanelModel<TEntry>.ForwardAsync(System.Action<string!, System.Exception!>? onEntryFailed = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.GoUpAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.IsLoading.get -> bool
+ByteCommander.Core.Navigation.PanelModel<TEntry>.NavigateAsync(string! path, string? selectName = null, ByteCommander.Core.Navigation.HistoryMode mode = ByteCommander.Core.Navigation.HistoryMode.Record, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.PanelModel(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<ByteCommander.Core.Navigation.Listing<TEntry>!>!>! load, System.Func<string!, string?>! parentOf, System.Collections.Generic.IComparer<string!>! nameComparer, System.TimeSpan? timeout = null, System.TimeProvider? timeProvider = null) -> void
+ByteCommander.Core.Navigation.PanelModel<TEntry>.RefreshAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
+ByteCommander.Core.Navigation.PanelModel<TEntry>.Select(int index) -> void
+ByteCommander.Core.Navigation.PanelModel<TEntry>.SelectedIndex.get -> int
+ByteCommander.Core.Navigation.PanelModel<TEntry>.SelectedName.get -> string?
+ByteCommander.Core.Navigation.PanelModel<TEntry>.View.get -> ByteCommander.Core.Navigation.PanelView<TEntry>!
+static ByteCommander.Core.Navigation.NavigationResult.Failed(System.Exception! error) -> ByteCommander.Core.Navigation.NavigationResult!
+static ByteCommander.Core.Navigation.NavigationResult.Loaded.get -> ByteCommander.Core.Navigation.NavigationResult!
+static ByteCommander.Core.Navigation.NavigationResult.Skipped.get -> ByteCommander.Core.Navigation.NavigationResult!
+static ByteCommander.Core.Navigation.NavigationResult.Superseded.get -> ByteCommander.Core.Navigation.NavigationResult!
+static ByteCommander.Core.Navigation.NavigationResult.TimedOut.get -> ByteCommander.Core.Navigation.NavigationResult!
+static readonly ByteCommander.Core.Navigation.PanelModel<TEntry>.DefaultTimeout -> System.TimeSpan
+ByteCommander.Core.Archives.ArchiveEntry
+ByteCommander.Core.Archives.ArchiveEntry.<Clone>$() -> ByteCommander.Core.Archives.ArchiveEntry!
+ByteCommander.Core.Archives.ArchiveEntry.ArchiveEntry(string! Path, bool IsDirectory, long Size, System.DateTime Modified, bool IsEncrypted, uint Crc, bool IsLink) -> void
+ByteCommander.Core.Archives.ArchiveEntry.Crc.get -> uint
+ByteCommander.Core.Archives.ArchiveEntry.Crc.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Deconstruct(out string! Path, out bool IsDirectory, out long Size, out System.DateTime Modified, out bool IsEncrypted, out uint Crc, out bool IsLink) -> void
+ByteCommander.Core.Archives.ArchiveEntry.Equals(ByteCommander.Core.Archives.ArchiveEntry? other) -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsDirectory.get -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsDirectory.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.IsEncrypted.get -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsEncrypted.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.IsLink.get -> bool
+ByteCommander.Core.Archives.ArchiveEntry.IsLink.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Modified.get -> System.DateTime
+ByteCommander.Core.Archives.ArchiveEntry.Modified.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Name.get -> string!
+ByteCommander.Core.Archives.ArchiveEntry.Path.get -> string!
+ByteCommander.Core.Archives.ArchiveEntry.Path.init -> void
+ByteCommander.Core.Archives.ArchiveEntry.Size.get -> long
+ByteCommander.Core.Archives.ArchiveEntry.Size.init -> void
+ByteCommander.Core.Archives.ArchiveIndex
+ByteCommander.Core.Archives.ArchiveIndex.Files.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Archives.ArchiveEntry!>!
+ByteCommander.Core.Archives.ArchiveIndex.List(string! directory) -> System.Collections.Generic.IReadOnlyCollection<ByteCommander.Core.Archives.ArchiveEntry!>?
+ByteCommander.Core.Archives.ArchiveIndex.Rejected.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Archives.ArchiveIndex.SizeOf(string! directory) -> long
+ByteCommander.Core.Archives.ArchivePasswordAnswer
+ByteCommander.Core.Archives.ArchivePasswordAnswer.<Clone>$() -> ByteCommander.Core.Archives.ArchivePasswordAnswer!
+ByteCommander.Core.Archives.ArchivePasswordAnswer.ArchivePasswordAnswer(string! Password, bool Save) -> void
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Deconstruct(out string! Password, out bool Save) -> void
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Equals(ByteCommander.Core.Archives.ArchivePasswordAnswer? other) -> bool
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Password.get -> string!
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Password.init -> void
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Save.get -> bool
+ByteCommander.Core.Archives.ArchivePasswordAnswer.Save.init -> void
+ByteCommander.Core.Archives.ArchivePasswordException
+ByteCommander.Core.Archives.ArchivePasswordException.ArchivePasswordException(string! message, System.Exception? inner = null) -> void
+ByteCommander.Core.Archives.ArchivePath
+ByteCommander.Core.Archives.ArchiveSession
+ByteCommander.Core.Archives.ArchiveSession.ArchiveSession(System.Text.Encoding! zipNames, ByteCommander.Core.Archives.IArchivePasswordStore! store, System.Func<string!, bool, ByteCommander.Core.Archives.ArchivePasswordAnswer?>! ask) -> void
+ByteCommander.Core.Archives.ArchiveSession.Open(string! archive) -> ByteCommander.Core.Archives.ArchiveIndex!
+ByteCommander.Core.Archives.ArchiveSession.OpenAsync(string! archive, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Archives.ArchiveSession.PasswordFor(string! archive, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> string?
+ByteCommander.Core.Archives.ArchiveSession.Read(string! archive, string? password, System.Func<ByteCommander.Core.Archives.ArchiveEntry!, bool>! wanted, System.Func<ByteCommander.Core.Archives.ArchiveEntry!, System.IO.Stream!, bool>! consume, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> void
+ByteCommander.Core.Archives.IArchivePasswordStore
+ByteCommander.Core.Archives.IArchivePasswordStore.Add(string! password) -> void
+ByteCommander.Core.Archives.IArchivePasswordStore.Load() -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Common.Crc32
+ByteCommander.Core.Common.Crc32.Append(System.ReadOnlySpan<byte> data) -> void
+ByteCommander.Core.Common.Crc32.Crc32() -> void
+ByteCommander.Core.Common.Crc32.Value.get -> uint
+override ByteCommander.Core.Archives.ArchiveEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Archives.ArchiveEntry.GetHashCode() -> int
+override ByteCommander.Core.Archives.ArchiveEntry.ToString() -> string!
+override ByteCommander.Core.Archives.ArchivePasswordAnswer.Equals(object? obj) -> bool
+override ByteCommander.Core.Archives.ArchivePasswordAnswer.GetHashCode() -> int
+override ByteCommander.Core.Archives.ArchivePasswordAnswer.ToString() -> string!
+static ByteCommander.Core.Archives.ArchiveEntry.operator !=(ByteCommander.Core.Archives.ArchiveEntry? left, ByteCommander.Core.Archives.ArchiveEntry? right) -> bool
+static ByteCommander.Core.Archives.ArchiveEntry.operator ==(ByteCommander.Core.Archives.ArchiveEntry? left, ByteCommander.Core.Archives.ArchiveEntry? right) -> bool
+static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator !=(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
+static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
+static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
+static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
+ByteCommander.Core.Vfs.ConnectionLease
+ByteCommander.Core.Vfs.ConnectionLease.Dispose() -> void
+ByteCommander.Core.Vfs.ConnectionLease.Provider.get -> ByteCommander.Core.Vfs.IFileProvider!
+ByteCommander.Core.Vfs.ConnectionManager
+ByteCommander.Core.Vfs.ConnectionManager.ConnectionManager(ByteCommander.Core.Vfs.ProviderFactory! factory, ByteCommander.Core.Vfs.IRemoteSecretStore! secrets, ByteCommander.Core.Vfs.IRemoteInteraction! interaction, System.Collections.Generic.IList<ByteCommander.Core.Vfs.ConnectionProfile!>! profiles) -> void
+ByteCommander.Core.Vfs.ConnectionManager.Disconnect(ByteCommander.Core.Vfs.VfsPath! path) -> void
+ByteCommander.Core.Vfs.ConnectionManager.Dispose() -> void
+ByteCommander.Core.Vfs.ConnectionManager.IsKnown(ByteCommander.Core.Vfs.VfsPath! path) -> bool
+ByteCommander.Core.Vfs.ConnectionManager.RentAsync(ByteCommander.Core.Vfs.VfsPath! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.ConnectionLease!>!
+ByteCommander.Core.Vfs.ConnectionManager.RunAsync<T>(ByteCommander.Core.Vfs.VfsPath! path, System.Func<ByteCommander.Core.Vfs.IFileProvider!, System.Threading.Tasks.Task<T>!>! action, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<T>!
+ByteCommander.Core.Vfs.ConnectionManager.Use(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, bool save = false) -> void
+ByteCommander.Core.Vfs.ConnectionProfile
+ByteCommander.Core.Vfs.ConnectionProfile.Auth.get -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.ConnectionProfile.Auth.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.ConnectionProfile() -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Directory.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.Directory.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Host.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.Host.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.KeyPath.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.KeyPath.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Name.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.Name.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Port.get -> int
+ByteCommander.Core.Vfs.ConnectionProfile.Port.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.Protocol.get -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.ConnectionProfile.Protocol.set -> void
+ByteCommander.Core.Vfs.ConnectionProfile.ToPath() -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.ConnectionProfile.User.get -> string!
+ByteCommander.Core.Vfs.ConnectionProfile.User.set -> void
+ByteCommander.Core.Vfs.FtpProvider
+ByteCommander.Core.Vfs.FtpProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.Dispose() -> void
+ByteCommander.Core.Vfs.FtpProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.FtpProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.FtpProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.FtpProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Changed = 2 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Revoked = 3 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Trusted = 0 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.HostKeyStatus.Unknown = 1 -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.IFileProvider
+ByteCommander.Core.Vfs.IFileProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.IFileProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.IFileProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IFileProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.IFileProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IRemoteInteraction
+ByteCommander.Core.Vfs.IRemoteInteraction.AskSecret(string! prompt, bool retry) -> ByteCommander.Core.Vfs.SecretAnswer?
+ByteCommander.Core.Vfs.IRemoteInteraction.Trust(string! question) -> bool
+ByteCommander.Core.Vfs.IRemoteSecretStore
+ByteCommander.Core.Vfs.IRemoteSecretStore.Delete(string! key) -> void
+ByteCommander.Core.Vfs.IRemoteSecretStore.Read(string! key) -> string?
+ByteCommander.Core.Vfs.IRemoteSecretStore.Write(string! key, string! secret) -> void
+ByteCommander.Core.Vfs.KnownHosts
+ByteCommander.Core.Vfs.KnownHosts.Add(string! host, int port, byte[]! key) -> void
+ByteCommander.Core.Vfs.KnownHosts.Check(string! host, int port, byte[]! key) -> ByteCommander.Core.Vfs.HostKeyStatus
+ByteCommander.Core.Vfs.KnownHosts.KnownHosts(string! ownFile, params string![]! otherFiles) -> void
+ByteCommander.Core.Vfs.KnownHosts.Types(string! host, int port) -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Vfs.ProviderFactory
+ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuth.Agent = 0 -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuth.KeyFile = 2 -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuth.Password = 1 -> ByteCommander.Core.Vfs.RemoteAuth
+ByteCommander.Core.Vfs.RemoteAuthException
+ByteCommander.Core.Vfs.RemoteAuthException.RemoteAuthException(string! message, System.Exception? inner = null) -> void
+ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.Ftp = 2 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.Ftps = 1 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.Sftp = 0 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteTrustException
+ByteCommander.Core.Vfs.RemoteTrustException.Accept.get -> System.Action!
+ByteCommander.Core.Vfs.RemoteTrustException.RemoteTrustException(string! message, System.Action! accept) -> void
+ByteCommander.Core.Vfs.SecretAnswer
+ByteCommander.Core.Vfs.SecretAnswer.<Clone>$() -> ByteCommander.Core.Vfs.SecretAnswer!
+ByteCommander.Core.Vfs.SecretAnswer.Deconstruct(out string! Secret, out bool Save) -> void
+ByteCommander.Core.Vfs.SecretAnswer.Equals(ByteCommander.Core.Vfs.SecretAnswer? other) -> bool
+ByteCommander.Core.Vfs.SecretAnswer.Save.get -> bool
+ByteCommander.Core.Vfs.SecretAnswer.Save.init -> void
+ByteCommander.Core.Vfs.SecretAnswer.Secret.get -> string!
+ByteCommander.Core.Vfs.SecretAnswer.Secret.init -> void
+ByteCommander.Core.Vfs.SecretAnswer.SecretAnswer(string! Secret, bool Save) -> void
+ByteCommander.Core.Vfs.SftpProvider
+ByteCommander.Core.Vfs.SftpProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.Dispose() -> void
+ByteCommander.Core.Vfs.SftpProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.SftpProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.SftpProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.SftpProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.VfsEntry
+ByteCommander.Core.Vfs.VfsEntry.<Clone>$() -> ByteCommander.Core.Vfs.VfsEntry!
+ByteCommander.Core.Vfs.VfsEntry.Deconstruct(out string! Name, out bool IsDirectory, out long Size, out System.DateTime ModifiedUtc, out bool IsLink) -> void
+ByteCommander.Core.Vfs.VfsEntry.Equals(ByteCommander.Core.Vfs.VfsEntry? other) -> bool
+ByteCommander.Core.Vfs.VfsEntry.IsDirectory.get -> bool
+ByteCommander.Core.Vfs.VfsEntry.IsDirectory.init -> void
+ByteCommander.Core.Vfs.VfsEntry.IsLink.get -> bool
+ByteCommander.Core.Vfs.VfsEntry.IsLink.init -> void
+ByteCommander.Core.Vfs.VfsEntry.ModifiedUtc.get -> System.DateTime
+ByteCommander.Core.Vfs.VfsEntry.ModifiedUtc.init -> void
+ByteCommander.Core.Vfs.VfsEntry.Name.get -> string!
+ByteCommander.Core.Vfs.VfsEntry.Name.init -> void
+ByteCommander.Core.Vfs.VfsEntry.Size.get -> long
+ByteCommander.Core.Vfs.VfsEntry.Size.init -> void
+ByteCommander.Core.Vfs.VfsEntry.VfsEntry(string! Name, bool IsDirectory, long Size, System.DateTime ModifiedUtc, bool IsLink) -> void
+ByteCommander.Core.Vfs.VfsPath
+ByteCommander.Core.Vfs.VfsPath.<Clone>$() -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.VfsPath.Combine(string! relative) -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.VfsPath.Endpoint.get -> string!
+ByteCommander.Core.Vfs.VfsPath.Equals(ByteCommander.Core.Vfs.VfsPath? other) -> bool
+ByteCommander.Core.Vfs.VfsPath.Host.get -> string!
+ByteCommander.Core.Vfs.VfsPath.IsRoot.get -> bool
+ByteCommander.Core.Vfs.VfsPath.Name.get -> string!
+ByteCommander.Core.Vfs.VfsPath.Parent.get -> ByteCommander.Core.Vfs.VfsPath?
+ByteCommander.Core.Vfs.VfsPath.Path.get -> string!
+ByteCommander.Core.Vfs.VfsPath.Port.get -> int
+ByteCommander.Core.Vfs.VfsPath.Protocol.get -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.VfsPath.Root.get -> ByteCommander.Core.Vfs.VfsPath!
+ByteCommander.Core.Vfs.VfsPath.User.get -> string!
+override ByteCommander.Core.Vfs.SecretAnswer.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.SecretAnswer.GetHashCode() -> int
+override ByteCommander.Core.Vfs.SecretAnswer.ToString() -> string!
+override ByteCommander.Core.Vfs.VfsEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.VfsEntry.GetHashCode() -> int
+override ByteCommander.Core.Vfs.VfsEntry.ToString() -> string!
+override ByteCommander.Core.Vfs.VfsPath.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.VfsPath.GetHashCode() -> int
+override ByteCommander.Core.Vfs.VfsPath.ToString() -> string!
+static ByteCommander.Core.Vfs.ConnectionManager.DefaultFactory(ByteCommander.Core.Vfs.KnownHosts! hosts, string! certificateTrustFile) -> ByteCommander.Core.Vfs.ProviderFactory!
+static ByteCommander.Core.Vfs.FtpProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.FtpProvider!>!
+static ByteCommander.Core.Vfs.KnownHosts.Fingerprint(byte[]! key) -> string!
+static ByteCommander.Core.Vfs.KnownHosts.KeyType(byte[]! key) -> string!
+static ByteCommander.Core.Vfs.SecretAnswer.operator !=(ByteCommander.Core.Vfs.SecretAnswer? left, ByteCommander.Core.Vfs.SecretAnswer? right) -> bool
+static ByteCommander.Core.Vfs.SecretAnswer.operator ==(ByteCommander.Core.Vfs.SecretAnswer? left, ByteCommander.Core.Vfs.SecretAnswer? right) -> bool
+static ByteCommander.Core.Vfs.SftpProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, ByteCommander.Core.Vfs.KnownHosts! hosts, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.SftpProvider!>!
+static ByteCommander.Core.Vfs.VfsEntry.operator !=(ByteCommander.Core.Vfs.VfsEntry? left, ByteCommander.Core.Vfs.VfsEntry? right) -> bool
+static ByteCommander.Core.Vfs.VfsEntry.operator ==(ByteCommander.Core.Vfs.VfsEntry? left, ByteCommander.Core.Vfs.VfsEntry? right) -> bool
+static ByteCommander.Core.Vfs.VfsPath.Create(ByteCommander.Core.Vfs.RemoteProtocol protocol, string! user, string! host, int port, string! path = "/") -> ByteCommander.Core.Vfs.VfsPath!
+static ByteCommander.Core.Vfs.VfsPath.DefaultPort(ByteCommander.Core.Vfs.RemoteProtocol protocol) -> int
+static ByteCommander.Core.Vfs.VfsPath.IsRemote(string? path) -> bool
+static ByteCommander.Core.Vfs.VfsPath.Parse(string! text) -> ByteCommander.Core.Vfs.VfsPath!
+static ByteCommander.Core.Vfs.VfsPath.operator !=(ByteCommander.Core.Vfs.VfsPath? left, ByteCommander.Core.Vfs.VfsPath? right) -> bool
+static ByteCommander.Core.Vfs.VfsPath.operator ==(ByteCommander.Core.Vfs.VfsPath? left, ByteCommander.Core.Vfs.VfsPath? right) -> bool
+virtual ByteCommander.Core.Vfs.ProviderFactory.Invoke(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? secret, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.IFileProvider!>!
+ByteCommander.Core.Vfs.ConnectionCatalog
+ByteCommander.Core.Vfs.ConnectionCatalog.Check(ByteCommander.Core.Vfs.ConnectionProfile? original, ByteCommander.Core.Vfs.ConnectionProfile! profile) -> string?
+ByteCommander.Core.Vfs.ConnectionCatalog.ConnectionCatalog(System.Collections.Generic.IList<ByteCommander.Core.Vfs.ConnectionProfile!>! profiles, ByteCommander.Core.Vfs.IRemoteSecretStore! secrets, ByteCommander.Core.Vfs.ConnectionManager! connections, System.Action! changed) -> void
+ByteCommander.Core.Vfs.ConnectionCatalog.Items.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.ConnectionProfile!>!
+ByteCommander.Core.Vfs.ConnectionCatalog.Remove(ByteCommander.Core.Vfs.ConnectionProfile! profile) -> void
+ByteCommander.Core.Vfs.ConnectionCatalog.Save(ByteCommander.Core.Vfs.ConnectionProfile? original, ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password) -> void
+ByteCommander.Core.ButtonBars.BarButton
+ByteCommander.Core.ButtonBars.BarButton.Arguments.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Arguments.set -> void
+ByteCommander.Core.ButtonBars.BarButton.BarButton() -> void
+ByteCommander.Core.ButtonBars.BarButton.Icon.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Icon.set -> void
+ByteCommander.Core.ButtonBars.BarButton.Kind.get -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.BarButton.Kind.set -> void
+ByteCommander.Core.ButtonBars.BarButton.RunAsAdmin.get -> bool
+ByteCommander.Core.ButtonBars.BarButton.RunAsAdmin.set -> void
+ByteCommander.Core.ButtonBars.BarButton.Target.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Target.set -> void
+ByteCommander.Core.ButtonBars.BarButton.Title.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.Title.set -> void
+ByteCommander.Core.ButtonBars.BarButton.WorkingDirectory.get -> string!
+ByteCommander.Core.ButtonBars.BarButton.WorkingDirectory.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.ButtonBarDefinition() -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Buttons.get -> System.Collections.Generic.List<ByteCommander.Core.ButtonBars.BarButton!>!
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Buttons.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Id.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Id.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Name.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarDefinition.Name.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet
+ByteCommander.Core.ButtonBars.ButtonBarSet.Bars.get -> System.Collections.Generic.List<ByteCommander.Core.ButtonBars.ButtonBarDefinition!>!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Bars.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ButtonBarSet() -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.Find(string! id) -> ByteCommander.Core.ButtonBars.ButtonBarDefinition?
+ByteCommander.Core.ButtonBars.ButtonBarSet.Horizontal.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Horizontal.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.SchemaVersion.get -> int
+ByteCommander.Core.ButtonBars.ButtonBarSet.SchemaVersion.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowHorizontal.get -> bool
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowHorizontal.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowVertical.get -> bool
+ByteCommander.Core.ButtonBars.ButtonBarSet.ShowVertical.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.ToJson() -> string!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Variables.get -> System.Collections.Generic.Dictionary<string!, string!>!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Variables.set -> void
+ByteCommander.Core.ButtonBars.ButtonBarSet.Vertical.get -> string!
+ByteCommander.Core.ButtonBars.ButtonBarSet.Vertical.set -> void
+ByteCommander.Core.ButtonBars.ButtonCommand
+ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Bar = 2 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Folder = 1 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Launch = 0 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.ButtonKind.Separator = 3 -> ByteCommander.Core.ButtonBars.ButtonKind
+ByteCommander.Core.ButtonBars.LaunchRequest
+ByteCommander.Core.ButtonBars.LaunchRequest.<Clone>$() -> ByteCommander.Core.ButtonBars.LaunchRequest!
+ByteCommander.Core.ButtonBars.LaunchRequest.Arguments.get -> string!
+ByteCommander.Core.ButtonBars.LaunchRequest.Arguments.init -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.Deconstruct(out string! FileName, out string! Arguments, out string! WorkingDirectory, out bool RunAsAdmin) -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.Equals(ByteCommander.Core.ButtonBars.LaunchRequest? other) -> bool
+ByteCommander.Core.ButtonBars.LaunchRequest.FileName.get -> string!
+ByteCommander.Core.ButtonBars.LaunchRequest.FileName.init -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.LaunchRequest(string! FileName, string! Arguments, string! WorkingDirectory, bool RunAsAdmin) -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.RunAsAdmin.get -> bool
+ByteCommander.Core.ButtonBars.LaunchRequest.RunAsAdmin.init -> void
+ByteCommander.Core.ButtonBars.LaunchRequest.WorkingDirectory.get -> string!
+ByteCommander.Core.ButtonBars.LaunchRequest.WorkingDirectory.init -> void
+ByteCommander.Core.ButtonBars.PanelContext
+ByteCommander.Core.ButtonBars.PanelContext.<Clone>$() -> ByteCommander.Core.ButtonBars.PanelContext!
+ByteCommander.Core.ButtonBars.PanelContext.CurrentName.get -> string?
+ByteCommander.Core.ButtonBars.PanelContext.CurrentName.init -> void
+ByteCommander.Core.ButtonBars.PanelContext.Deconstruct(out string! Directory, out string? CurrentName, out System.Collections.Generic.IReadOnlyList<string!>! SelectedNames, out string! OtherDirectory) -> void
+ByteCommander.Core.ButtonBars.PanelContext.Directory.get -> string!
+ByteCommander.Core.ButtonBars.PanelContext.Directory.init -> void
+ByteCommander.Core.ButtonBars.PanelContext.Equals(ByteCommander.Core.ButtonBars.PanelContext? other) -> bool
+ByteCommander.Core.ButtonBars.PanelContext.OtherDirectory.get -> string!
+ByteCommander.Core.ButtonBars.PanelContext.OtherDirectory.init -> void
+ByteCommander.Core.ButtonBars.PanelContext.PanelContext(string! Directory, string? CurrentName, System.Collections.Generic.IReadOnlyList<string!>! SelectedNames, string! OtherDirectory) -> void
+ByteCommander.Core.ButtonBars.PanelContext.SelectedNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.ButtonBars.PanelContext.SelectedNames.init -> void
+const ByteCommander.Core.ButtonBars.ButtonBarSet.CurrentVersion = 1 -> int
+override ByteCommander.Core.ButtonBars.LaunchRequest.Equals(object? obj) -> bool
+override ByteCommander.Core.ButtonBars.LaunchRequest.GetHashCode() -> int
+override ByteCommander.Core.ButtonBars.LaunchRequest.ToString() -> string!
+override ByteCommander.Core.ButtonBars.PanelContext.Equals(object? obj) -> bool
+override ByteCommander.Core.ButtonBars.PanelContext.GetHashCode() -> int
+override ByteCommander.Core.ButtonBars.PanelContext.ToString() -> string!
+static ByteCommander.Core.ButtonBars.ButtonBarSet.Parse(string! json) -> ByteCommander.Core.ButtonBars.ButtonBarSet!
+static ByteCommander.Core.ButtonBars.ButtonCommand.Build(ByteCommander.Core.ButtonBars.BarButton! button, ByteCommander.Core.ButtonBars.ButtonBarSet! set, ByteCommander.Core.ButtonBars.PanelContext! panel, System.Collections.Generic.IReadOnlyList<string!>? dropped, System.Func<string!, string?>! environment, System.Func<string!, bool>! fileExists) -> ByteCommander.Core.ButtonBars.LaunchRequest!
+static ByteCommander.Core.ButtonBars.ButtonCommand.ExpandVariables(string! text, ByteCommander.Core.ButtonBars.ButtonBarSet! set, System.Func<string!, string?>! environment) -> string!
+static ByteCommander.Core.ButtonBars.ButtonCommand.Quote(string! value) -> string!
+static ByteCommander.Core.ButtonBars.LaunchRequest.operator !=(ByteCommander.Core.ButtonBars.LaunchRequest? left, ByteCommander.Core.ButtonBars.LaunchRequest? right) -> bool
+static ByteCommander.Core.ButtonBars.LaunchRequest.operator ==(ByteCommander.Core.ButtonBars.LaunchRequest? left, ByteCommander.Core.ButtonBars.LaunchRequest? right) -> bool
+static ByteCommander.Core.ButtonBars.PanelContext.operator !=(ByteCommander.Core.ButtonBars.PanelContext? left, ByteCommander.Core.ButtonBars.PanelContext? right) -> bool
+static ByteCommander.Core.ButtonBars.PanelContext.operator ==(ByteCommander.Core.ButtonBars.PanelContext? left, ByteCommander.Core.ButtonBars.PanelContext? right) -> bool
+ByteCommander.Core.ButtonBars.TotalCommanderImport
+ByteCommander.Core.ButtonBars.TotalCommanderImportResult
+ByteCommander.Core.ButtonBars.TotalCommanderImportResult.Set.get -> ByteCommander.Core.ButtonBars.ButtonBarSet!
+ByteCommander.Core.ButtonBars.TotalCommanderImportResult.Skipped.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static ByteCommander.Core.ButtonBars.TotalCommanderImport.Import(string! tcDirectory) -> ByteCommander.Core.ButtonBars.TotalCommanderImportResult!
+ByteCommander.Core.Operations.ChecksumEntry
+ByteCommander.Core.Operations.ChecksumEntry.<Clone>$() -> ByteCommander.Core.Operations.ChecksumEntry!
+ByteCommander.Core.Operations.ChecksumEntry.Algorithm.get -> System.Security.Cryptography.HashAlgorithmName
+ByteCommander.Core.Operations.ChecksumEntry.Algorithm.init -> void
+ByteCommander.Core.Operations.ChecksumEntry.ChecksumEntry(string! File, System.Security.Cryptography.HashAlgorithmName Algorithm, string! Hex) -> void
+ByteCommander.Core.Operations.ChecksumEntry.Deconstruct(out string! File, out System.Security.Cryptography.HashAlgorithmName Algorithm, out string! Hex) -> void
+ByteCommander.Core.Operations.ChecksumEntry.Equals(ByteCommander.Core.Operations.ChecksumEntry? other) -> bool
+ByteCommander.Core.Operations.ChecksumEntry.File.get -> string!
+ByteCommander.Core.Operations.ChecksumEntry.File.init -> void
+ByteCommander.Core.Operations.ChecksumEntry.Hex.get -> string!
+ByteCommander.Core.Operations.ChecksumEntry.Hex.init -> void
+ByteCommander.Core.Operations.ChecksumFile
+override ByteCommander.Core.Operations.ChecksumEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Operations.ChecksumEntry.GetHashCode() -> int
+override ByteCommander.Core.Operations.ChecksumEntry.ToString() -> string!
+static ByteCommander.Core.Operations.ChecksumEntry.operator !=(ByteCommander.Core.Operations.ChecksumEntry? left, ByteCommander.Core.Operations.ChecksumEntry? right) -> bool
+static ByteCommander.Core.Operations.ChecksumEntry.operator ==(ByteCommander.Core.Operations.ChecksumEntry? left, ByteCommander.Core.Operations.ChecksumEntry? right) -> bool
+static ByteCommander.Core.Operations.ChecksumFile.IsChecksumFile(string! name) -> bool
+static ByteCommander.Core.Operations.ChecksumFile.Parse(string! name, string! text) -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Operations.ChecksumEntry!>!
+static ByteCommander.Core.Operations.ChecksumFile.Extension(System.Security.Cryptography.HashAlgorithmName algorithm) -> string!
+static ByteCommander.Core.Operations.ChecksumFile.Format(string! hex, string! name) -> string!
+ByteCommander.Core.Vfs.IRemoteHasher
+ByteCommander.Core.Vfs.IRemoteHasher.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!
+ByteCommander.Core.Vfs.SftpProvider.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!
+ByteCommander.Core.Common.LaunchPolicy
+static ByteCommander.Core.Common.LaunchPolicy.NeedsConfirmation(string! fileName) -> bool

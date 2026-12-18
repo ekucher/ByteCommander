@@ -16,19 +16,26 @@ public sealed class TestWorkspace : IDisposable
 
     readonly string driveLetter;
 
+    static readonly object SubstGate = new();
+
     public TestWorkspace()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         Root = Path.Combine(Path.GetTempPath(), "ByteCommander.Tests", Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(Root);
 
-        var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
-        var free = "TQRSPOVWXUN".FirstOrDefault(c => !used.Contains(c));
-        if (free == default) throw new InvalidOperationException("Немає вільної літери диска для subst.");
-        driveLetter = free + ":";
-        RunSubst($"{driveLetter} \"{Root}\"");
-        OtherVolumeRoot = driveLetter + "\\";
-        if (!Directory.Exists(OtherVolumeRoot)) throw new InvalidOperationException("subst не спрацював.");
+        // xUnit запускає тестові класи паралельно: вибір вільної літери і subst мають бути атомарними,
+        // інакше два робочі каталоги беруть ту саму літеру і другий subst перекриває перший.
+        lock (SubstGate)
+        {
+            var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
+            var free = "TQRSPOVWXUN".FirstOrDefault(c => !used.Contains(c));
+            if (free == default) throw new InvalidOperationException("Немає вільної літери диска для subst.");
+            driveLetter = free + ":";
+            RunSubst($"{driveLetter} \"{Root}\"");
+            OtherVolumeRoot = driveLetter + "\\";
+            if (!Directory.Exists(OtherVolumeRoot)) throw new InvalidOperationException("subst не спрацював.");
+        }
     }
 
     public string Fresh(string name)

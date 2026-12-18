@@ -15,6 +15,13 @@ public static class TextEncodings
     /// <summary>Кодування за номером кодової сторінки (зокрема однобайтові: 1251, 866, 21866, OEM).</summary>
     public static Encoding CodePage(int codePage) => Encoding.GetEncoding(codePage);
 
+    /// <summary>OEM-кодування системи: ним Провідник пише імена в ZIP без прапорця UTF-8 (для uk-UA — CP866).</summary>
+    public static Encoding OemCodePage()
+    {
+        try { return CodePage(System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
+        catch { return CodePage(866); }
+    }
+
     public sealed record Choice(string Name, Func<Encoding> Create)
     {
         /// <summary>Це кодування (з урахуванням BOM): так меню знає, який пункт позначити.</summary>

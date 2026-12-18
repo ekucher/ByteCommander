@@ -2,6 +2,12 @@
 
 > Назви типів — цільові; поточні джерела вказано в «Звідки».
 > Спільні правила для всіх модулів: `README.md`, розділ 4. Дозволені залежності: `dependency-rules.md`.
+>
+> **G3-2:** для Core активні PublicApiAnalyzers (`PublicAPI.Shipped.txt`/`Unshipped.txt`, RS0016/RS0017 — error) і BannedApiAnalyzers (`build/BannedSymbols.Core.txt`, RS0030 — error); ADR-0019 лишається Proposed.
+>
+> **G3-1:** проєкт Core виділено: код лежить у `src/ByteCommander.Core` (net10.0, збірка `ByteCommander.Core`), тести — у
+> `tests/ByteCommander.Core.Tests`. Простори імен `ByteCommander.Core.*` не змінилися, тож шляхи `Core/…` у колонках «Є в коді»
+> нижче читаються як `src/ByteCommander.Core/…`. Виконано: проєкт Core, PublicApi/BannedApi-аналізатори, composition root (DI). Лишилось: порти платформи (з’являться разом з `IFileProvider`, G5) і перемикання architecture-tests на blocking.
 
 ## Спільна модель помилок
 
@@ -62,6 +68,8 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | **Contract-набір** `FileProviderContractTests<T>`: однакові сценарії для InMemory, Local, (пізніше) SFTP у контейнері; сценарії, що вимагають можливості, пропускаються або перевіряють `NotSupported`. |
 | Версіонування | `IFileProvider.ApiVersion` (ціле, зараз 1). Додавання методу з типовою реалізацією — мінорне; зміна сигнатури — ADR + нова версія інтерфейсу. Стабільність гарантується з моменту Plugin SDK (ADR-19). |
 
+**Реалізовано (лише для серверів):** `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider` (вузький набір: перелік, відомості, завантаження й вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкова можливість `IRemoteHasher` (ADR-22). Ще немає: `NegotiateAsync`, можливостей, `ApiVersion`, локального провайдера — це лишається на G5.
+
 ## Vfs.Local
 
 | Поле | Контракт |
@@ -81,9 +89,10 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Відповідальність | Модель панелі без WPF: поточний каталог, вкладки, історія назад/вперед, сортування, фільтр, позначення, швидкий пошук як предикат, асинхронне завантаження каталогу з таймаутом і скасуванням попереднього. |
 | Межі | Не малює, не знає про `ListView`, іконки, drag&drop, контекстне меню Провідника. |
 | Звідки | `FilePanel.Navigate/LoadItems/Refresh/Compare/HistoryStep/*Tab*/Mark*/SetSort`, `PanelTab` |
+| Є в коді (G2a, `Core/Navigation`) | `PanelView<T> where T : IPanelEntry` (фільтр, сортування через `PanelSortKey`, позначення `MarkAll/Invert/MarkByMask`, `Targets`, `Status`, `FilterStatus`, `QuickFind`; натуральне порівняння імен приходить `IComparer<string>`), `IPanelEntry`, `PanelOptions` (`ShowHidden` + подія `Changed`; екземпляр на вікно замість `static FilePanel.ShowHidden`). `NavigationHistory` (Visit/Replace/Back/Forward з делегатом переходу) — внутрішня складова `PanelModel`, а не публічний контракт. `PanelModel`, вкладки й `NavigateAsync` — G4. **G2b:** `BookmarkList` (`Contains`, `Toggle → BookmarkChange`; порівняння шляхів без урахування регістру), використовується `Dialogs/BookmarksMenu`. Завантаження каталогу, оновлення, спостерігач і диски `FilePanel` тепер у `Services` (див. «Тимчасові адаптери»); смуга вкладок (`Controls/TabStrip`) і рядок фільтра (`Controls/FilterBar`) винесені з `FilePanel` у G4-1 (UI-контроли без доступу до диска, спілкуються подіями; стан вкладок `PanelTab` і застосування фільтра лишаються в панелі); **G4-2:** смуга шляху (`Controls/PathBar`: хлібні крихти, редагування шляху, меню дисків, вільне місце) винесена з `FilePanel`; не знає про панель — шлях бере в делегата, наміри віддає подіями `NavigateRequested`/`FocusListRequested`; синхронні виклики `Drives`/`LocalPaths` збережені (асинхронність — G4-6/7); вкладки як модель і `PanelModel` — решта G4. **G4-4:** `PanelModel<TEntry>` (ще не підключена до застосунку): усередині `PanelView`, `NavigationHistory`, `CurrentPath`, `IsLoading`, курсор (`Select`, `SelectedIndex`, `SelectedName`); `NavigateAsync(path, selectName, HistoryMode, ct)`, `RefreshAsync`, `GoUpAsync`, `BackAsync`, `ForwardAsync` → `NavigationResult` (`Loaded`, `Failed(exception)`, `TimedOut`, `Superseded`, `Skipped`). Завантаження — делегат `(path, ct) → Task<Listing<TEntry>>` (нормалізований шлях + елементи), батько шляху — делегат `parentOf` (у застосунку `ExactPath.ParentOf`). Покоління запитів і власний CTS на запит; таймаут `WaitAsync(timeout, TimeProvider, ct)`, типово 10 с; історія — лише після успіху; Back/Back під час очікування — два кроки; мертвий запис історії при Back/Forward, як і раніше, відкидається й пробується наступний (onEntryFailed для діалогу), таймаут запис не відкидає; Refresh не скасовує перехід і зливається з незавершеним запитом. Деталі — ADR-0016, «Реалізація (G4)». **G4-5:** навігацію `FilePanel` (перехід, оновлення, назад/вперед, відкриття вкладки, фолбеки й діалоги помилок) винесено в `Controls/PanelNavigation`; панель лише показує результат через `IPanelNavigationHost`. Шлях обирає прапорець `AppSettings.Features.AsyncNavigation` (типово вимкнено, ADR-0011 «Features»): вимкнено — попередній синхронний код (історія в `PanelTab.History`); увімкнено — `PanelModel<FileItem>` на кожну вкладку (історія вкладки — в моделі; сортування й фільтр лишаються панельними й переходять у перегляд показаної вкладки), завантажувач поки синхронний (`Task.FromResult(DirectoryListing.Load(...))`), результат показується на наступному кроці диспетчера. Справжнє асинхронне завантаження з таймаутом та індикатором — G4-6. |
 | Публічний API | `PanelModel { CurrentPath; Items; Tabs; NavigateAsync(path, select, ct); RefreshAsync; GoBack/GoForward/GoUp; SetSort; SetFilter; Mark… }`, `PanelEntry` (без `ImageSource`) |
 | Залежності | Common, Vfs |
-| Помилки | недоступний каталог → `NavigationResult.Failed(code)`; модель лишається на попередньому каталозі |
+| Помилки | недоступний каталог → `NavigationResult.Failed(code)`; модель лишається на попередньому каталозі. G4-4: `Failed` несе виняток делегата (`Error`), код помилки — з `FileProviderException` у G5 |
 | Асинхронність | новий `NavigateAsync` скасовує попередній; таймаут читання (типово 10 с, налаштовується); результат застосовується лише якщо запит актуальний |
 | Безпека | — |
 | Тести | unit з `InMemoryFileProvider`: історія, сортування (натуральне через порт), фільтр, скасування, таймаут, недоступний каталог |
@@ -96,6 +105,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Відповідальність | Планування й виконання файлових операцій: копіювання, переміщення, видалення (кошик/назавжди), перейменування, створення каталогів, ZIP; конфлікти; `DeletePolicy`; `NameValidator`; черга (ADR-2). |
 | Межі | Єдиний шлях зміни файлів. Rename/MkDir/NewFile/Recycle теж ідуть сюди (зараз в обхід). |
 | Звідки | `FileOperation`, `ProgressState`, `ConflictChoice`, `OperationRunner` (без UI-частини), `MainWindow.Rename/MakeDir/Delete` |
+| Є в коді (G2a) | `NameValidator.Validate(name, NameKind) → NameCheck` у `Core/Operations` (чиста функція; без аргументу провайдера, на відміну від цільового підпису нижче); одиничні операції в `Services/FileOperation.Items.cs`: `Rename`, `CreateDirectory`, `CreateEmptyFile`, `Recycle` (статичні методи `FileOperation`, ще не `IOperationService`; `MainWindow` викликає їх замість прямої роботи з диском). `NameValidator` у UI ще не підключено (fix-PR F-06). **G2b:** `ArchiveNaming` (`SuggestBaseName`, `WithZipExtension`, `IsZip`) у `Core/Operations` — запропоноване ім'я ZIP за виділеними елементами; діалог конфлікту імен — `Dialogs/ConflictPrompt` (+ `Services/FileSummary`). |
 | Публічний API | `IOperationService { PlanAsync(request, ct) → OperationPlan; ExecuteAsync(plan, IConflictResolver, IProgress<OperationProgress>, ct) → OperationResult }`; `DeletePolicy.Check(plan)`; `NameValidator.Validate(name, provider)` |
 | Залежності | Common, Vfs, Text (кодування імен ZIP) |
 | Можливості | План обирає стратегію за `MountCapabilities`: ServerCopy → серверне копіювання; AtomicRename → temp+rename, інакше попередження «перезапис не атомарний»; Recycle відсутній → лише явне «назавжди». |
@@ -111,6 +121,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Порівняння текстів (Майєрс) і каталогів; планувальник копіювання з результату порівняння (без перезапису новіших — F-01). |
 | Звідки | `TextDiff`, `FolderComparer`, `DiffArguments`, логіка `FolderCompareWindow.CopyAsync`, `TextCompareWindow.Side.Load` |
+| Є в коді (G2a, `Core/Compare`) | `CompareCopyPlanner.Plan(IReadOnlyList<CompareNode>) → CopyPlan` (`CopyGroup`-и, `NewerOnTarget`, `UnverifiedOnTarget` для непрочитаних каталогів); лише планує, рішення про новіші файли ціли приймає виклик. Фактичний підпис відрізняється від цільового нижче; підключено в `FolderCompareWindow` (`CompareCopyPlanner.Plan`, CONFIRMED). **G2b:** `ComparePairResolver.Resolve(active, other, activeIsLeft, …) → CompareRequest` (`Files`, `Folders`, `AskFile`) за знімками панелей `PanelSnapshot`/`PanelEntry` — вибір пари для порівняння без доступу до диска; `Compare/TextCompareSide` — сторона текстового порівняння (завантаження), винесена з `TextCompareWindow`. |
 | Публічний API | `TextDiff.Compare`, `FolderComparer.CompareAsync(left, right, options, ct)`, `CompareCopyPlanner.Plan(tree, direction) → (OperationRequest, NewerOnTarget[])` |
 | Залежності | Common, Vfs, Text, Operations (лише типи запиту) |
 | Помилки | недоступна сторона → результат з позначкою, не виняток |
@@ -125,6 +136,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Обхід дерева, фільтри (маски, текст; пізніше дати, розмір, regex), потокові результати. |
 | Звідки | `SearchWindow.Worker`, `SearchWindow.FileContains` |
+| Є в коді (G2a, `Core/Search`) | `SearchEngine` (конструктор: `exactPath`, `openShared`, `legacyEncodings`), `SearchQuery`, `SearchHit`; `Search(query, Action<int> scanned, ct) → IEnumerable<SearchHit>`, `FileContains`. **Проміжний синхронний API**: контракт `ISearchEngine`/`IAsyncEnumerable` нижче — на G5. Підключено в `SearchWindow` (`engine = new SearchEngine(...)`, CONFIRMED). |
 | Публічний API | `ISearchEngine.SearchAsync(root, SearchQuery, ct) → IAsyncEnumerable<SearchHit>` |
 | Залежності | Common, Vfs, Text |
 | Обмеження | ліміт розміру файла для пошуку вмісту (зараз 256 МБ) — параметр запиту |
@@ -132,12 +144,23 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | unit з InMemory; наявні тести `FileContains` переносяться |
 | Версіонування | внутрішній |
 
+## Archives (підпростір Core)
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Читання архівів (SharpCompress, ADR-7) і образів ISO/UDF (DiscUtils, ADR-23): віртуальний шлях «архів\\шлях усередині», дерево вмісту, пул паролів. Лише читання. |
+| Публічний API | `ArchivePath { IsArchiveName; TrySplit }`; `ArchiveSession { Open; PasswordFor; Read }`; `ArchiveIndex`, `ArchiveEntry`; порт `IArchivePasswordStore` (DPAPI — `Platform/Windows`). |
+| Залежності | Common |
+| Безпека | імена з «..» і «:» відкидаються; пароль перевіряється контрольною сумою; понад 200 000 записів — відмова. Запис на диск і його захисти — `FileOperation.Extract`. |
+| Тимчасове | до появи `IFileProvider` (G5) панель читає архів через `DirectoryListing`; тоді стане `ArchiveProvider`. |
+
 ## Text
 
 | Поле | Контракт |
 |---|---|
 | Відповідальність | Визначення й перетворення кодувань, закінчення рядків, індексація великих файлів (джерела рядків для переглядача). |
 | Звідки | `TextEncodings`, `TextLines`, `Viewer/RowSources` (без `NativeMethods.IsSameFile` → порт `IFileIdentity`) |
+| Є в коді (G2b) | `Services/ViewerDocument` (шлях, кодування, `Dirty`/`Lossy`, стан файла на диску) — без UI, але залежить від `TextEncodings` і `AtomicWrite`, які ще в `Services`. **Цільовий стан:** `Core/Text` після G3 (разом із `TextEncodings`/`AtomicWrite`); до того лишається в `Services`. |
 | Залежності | Common |
 | Обмеження | читання потоками; ліміти розміру для повного завантаження (8 МБ для редактора — параметр) |
 | Тести | наявні тести кодувань, переглядача й follow |
@@ -156,6 +179,34 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | сумісність (наявний тест), пошкоджений, порожній, майбутня версія схеми |
 | Версіонування | `SchemaVersion`; невідомі поля зберігаються |
 
+## ButtonBars
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Панелі кнопок: модель наборів і кнопок, схема `buttonbars.json`, підстановка змінних і параметрів `%P %N %S %T`, разовий імпорт `.bar` з Total Commander. ADR-0021. |
+| Межі | Не знає про UI, значки й запуск процесів. Файл `buttonbars.json` читає й пише `Services/ButtonBarStore`; смуга кнопок — `Controls/ButtonStrip`, дії — `ButtonBarCommands`, значки й запуск — `Platform/Windows/LargeIcons`, `ProcessLauncher`. Гарячих клавіш на кнопки, спільної роботи з `.bar` і list-файлів (`%L`) немає. |
+| Публічний API | `ButtonBarSet { Parse; ToJson; Find }`, `ButtonBarDefinition`, `BarButton`, `ButtonKind` (`Launch, Folder, Bar, Separator`); `ButtonCommand { ExpandVariables; Build → LaunchRequest; Quote }`, `PanelContext`; `TotalCommanderImport.Import(каталог) → TotalCommanderImportResult` |
+| Залежності | Common |
+| Помилки | пошкоджений JSON → `JsonException`; новіша `SchemaVersion` → `NotSupportedException`; немає каталогу TC → `DirectoryNotFoundException`; пропущене під час імпорту → список `Skipped`, не виняток |
+| Асинхронність | синхронний; імпорт застосунок виконує поза UI-потоком |
+| Безпека | підстановка однопрохідна: `%` в іменах файлів вдруге не розгортається; у `PanelContext` лише локальні шляхи; файли TC лише читаються |
+| Тести | `ButtonCommandTests`, `TotalCommanderImportTests` |
+| Версіонування | `SchemaVersion` файла (зараз 1); API — разом із Core |
+
+## Commands (підпростір Core, ADR-0013, доповнення G2)
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Реєстр команд застосунку з унікальними `Id` і клавішами без залежності від WPF. |
+| Звідки | реєстр команд у `MainWindow`, `Commands.cs` |
+| Публічний API | `CommandRegistry<TKey>` (`Add`, `All`, `Get(id)`, `TryGetByKey`), `Command<TKey>` (`Id`, `Title`, `Glyph`, `Run`, `PanelKeys`, `Keys`; конструктор internal) |
+| Є в коді (G2b) | `Core/Commands/CommandLine.cs`: `CommandLineParser.Parse(line) → CommandLineIntent` (`Drive`, `ChangeDir`, `Other`), `AppendName`; `CommandHistory` (`Add`, `Older`, `Newer`, `Trim`). Запуск процесів — `Platform/Windows/ShellProcesses`, розбір цілі введення — `Services/UserInput`. Кнопки панелі інструментів і F-панель (`AppCommandTable.FKeyBar`, `UiKit.MakeFKeyButton`) працюють через реєстр. Рішення власника — ADR-0013, «Доповнення (G2b)».**G4-3:** файлові команди вікна (копіювання/переміщення, видалення, перейменування, створення, пакування, буфер обміну) — `FileCommands` у кореневому просторі імен поруч із `Commands.cs`: це не вікно й не Core (залежить від `Prompts`, `FilePanel`, `FileOperation`), `MainWindow` не передається, а лише делегати активної/іншої панелі, оновлення, тост і відкриття редактора. |
+| Межі | `TKey` узагальнений: `Hotkey` і жести лишаються в UI (`Commands.cs`: `CommandRegistry<Hotkey>`). `RequiredCapabilities` ще немає (G5). |
+| Залежності | лише BCL / Common |
+| Помилки | дубль `Id` чи клавіші → `InvalidOperationException` (реєстр не змінюється); порожній `Id` → `ArgumentException`; невідомий `Id` у `Get` → `KeyNotFoundException` |
+| Тести | `CommandRegistryTests`, `AppCommandTableTests` |
+| Версіонування | внутрішній |
+
 ## Presentation (застосунок)
 
 | Поле | Контракт |
@@ -170,12 +221,37 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | P/Invoke, COM, Shell: іконки, контекстне меню, кошик (`IFileOperation`, F-08), DWM, `StrCmpLogicalW`, hardlink count, запуск процесів з `ArgumentList`. Також рядкові Windows-специфічні операції зі шляхами, що залежать від платформи, навіть без P/Invoke і COM (префікси `\\?\` і `\\?\UNC\`, обрізання крапки/пробіла, `Path.GetFullPath`): `ExactPath { NeedsExact, Exact, Plain, NormalizeDir, PathEquals, IsSubPathOf, SameVolume, AsDirTarget }` (CONFIRMED: `Platform/Windows/ExactPath.cs`). Рішення власника, AGENTS.md §5.5: така логіка не потрапляє в Core. Реалізує порти Core. |
 | Залежності | Common, Vfs (порти) |
-| Безпека | аргументи процесів лише через `ArgumentList`; COM-ресурси звільняються у `finally` (як зараз) |
+| Безпека | аргументи процесів лише через `ArgumentList` (виняток — параметри кнопок у `ProcessLauncher`, ADR-0021); COM-ресурси звільняються у `finally` (як зараз) |
 | Тести | адаптерні тести на Windows |
 | Версіонування | внутрішній |
+
+## Тимчасові адаптери в `Services` (G2b)
+
+Винесені з `MainWindow`/`FilePanel`/вікон, щоб зменшити code-behind. Це **не** цільова архітектура: усі працюють з локальною ФС
+або WPF напряму й **тимчасово до G3–G5** розчиняються в `Vfs.Local`, портах Core і `Platform.Windows`.
+
+| Тип (`Services/`) | Що робить | Цільове місце |
+|---|---|---|
+| `LocalPaths` | `DirectoryExists`, `FileExists`, `NearestExistingDirectory` (адаптер до `Vfs.Local`) | зникає після G5 |
+| `DirectoryListing` | читання каталогу в `FileItem` (адаптер до `Vfs.Local`) | `IFileProvider.ListAsync` (G5), `PanelModel` (G4) |
+| `DirectoryWatcher` | спостерігач одного каталогу (`FileSystemWatcher`) | `IWatchableProvider` (G5) |
+| `Drives` | записи для меню дисків і типових місць | порт платформи + `Vfs.Local` (G3–G5) |
+| `FileClipboard` | файли в буфері обміну WPF (FileDrop + `Preferred DropEffect`) | `Platform.Windows` за портом (G3) |
+| `ImageFiles` | завантаження зображення й перехід до сусіднього файлу | `Vfs.Local` + UI (G5) |
+| `FileSummary` | «розмір, дата» для діалогів | Operations/Vfs (G5) |
+| `UserInput` | розбір введення користувача (шляхи, `Navigate`/`Open`/`Run`), потребує диска | Commands + порт платформи (G3) |
+| `DropPolicy` | яку дію (`DropAction`) обрати для скинутих файлів | Core (чиста політика) після G3, якщо позбутись WPF-залежностей — UNKNOWN |
+| `WindowPlacement` | позиція/розмір/стан головного вікна | Presentation (лишається в застосунку) |
+| `ViewerDocument` | модель документа переглядача | `Core/Text` після G3 (залежить від `TextEncodings`, `AtomicWrite`) |
+
+Платформні винесення цього кроку: `Platform/Windows/ShellProcesses` (cmd, термінал, Провідник), `ExactPath.ParentOf/Segments/DirectoryName`.
+Діалоги: `Dialogs/ConflictPrompt`, `Dialogs/BookmarksMenu`, `Dialogs/PaletteEntries`. Спільні UI-хелпери: `Themes/UiKit.FindAncestor`, `UiKit.MakeFKeyButton`;
+`FileItem.CarryOver` переносить позначення й розміри при оновленні списку.
 
 ## Майбутні модулі (створюються лише за ADR відповідної фази)
 
 Security (CredentialStore, KnownHosts, LogRedactor — ADR-5), Sync (SyncPlanner, стан — ADR-3),
 Providers.Sftp (ADR-4), Archive provider (ADR-7), Plugin.Abstractions + хост (ADR-6), Git (ADR-8).
 Кожен отримує картку за цим шаблоном до першого PR з кодом.
+
+> **G3 (composition root):** `CompositionRoot` у застосунку реєструє `AppSettings`, `PanelOptions`, `BookmarkList`, `CommandHistory` (ADR-0018, розділ «Реалізація (G3)»).

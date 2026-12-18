@@ -31,3 +31,6 @@
 | 18 | Composition root і впровадження залежностей | Proposed |
 | 19 | Публічний API і версіонування | Proposed |
 | 20 | AGENTS.md — єдине джерело правил розробки | Proposed |
+| 21 | Панелі кнопок (button bar) | Accepted (18.12.2026) |
+| 22 | Контрольна сума на сервері через SSH | Accepted (18.12.2026) |
+| 23 | Образи дисків ISO через DiscUtils | Accepted (18.12.2026) |

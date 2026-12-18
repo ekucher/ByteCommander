@@ -18,7 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\FileManager.csproj" />
-    <!-- з етапу G3: <ProjectReference Include="..\..\src\ByteCommander.Core\ByteCommander.Core.csproj" /> -->
+    <ProjectReference Include="..\..\src\ByteCommander.Core\ByteCommander.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\build\architecture-baseline.txt" Link="architecture-baseline.txt" CopyToOutputDirectory="PreserveNewest" />

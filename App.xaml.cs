@@ -1,11 +1,17 @@
 using System.Text;
 using System.Windows;
+using ByteCommander.Core.Commands;
+using ByteCommander.Core.Navigation;
 using ByteCommander.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ByteCommander;
 
 public partial class App : Application
 {
+    // Контейнер живе стільки, скільки застосунок; поле екземпляра, не static (AR-11).
+    ServiceProvider? services;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -69,8 +75,25 @@ public partial class App : Application
             return;
         }
 
-        MainWindow = new MainWindow(settings);
+        ArchiveTemp.Cleanup();
+        services = CompositionRoot.Build(settings);
+        MainWindow = new MainWindow(settings,
+            services.GetRequiredService<PanelOptions>(),
+            services.GetRequiredService<FeatureFlags>(),
+            services.GetRequiredService<BookmarkList>(),
+            services.GetRequiredService<CommandHistory>(),
+            services.GetRequiredService<Core.Archives.ArchiveSession>(),
+            services.GetRequiredService<RemoteBrowser>(),
+            services.GetRequiredService<Core.Vfs.ConnectionCatalog>(),
+            services.GetRequiredService<ButtonBarStore>());
         MainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        services?.Dispose();
+        ArchiveTemp.Cleanup();
+        base.OnExit(e);
     }
 
     /// <summary>

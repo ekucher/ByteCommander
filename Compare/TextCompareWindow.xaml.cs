@@ -13,68 +13,13 @@ namespace ByteCommander.Compare;
 /// </summary>
 public partial class TextCompareWindow : Window
 {
-    /// <summary>Більші файли порівнюються лише побайтно (без порядкового вигляду).</summary>
-    const long MaxTextBytes = 64L * 1024 * 1024;
-
     public static readonly DependencyProperty HOffsetProperty =
         DependencyProperty.Register(nameof(HOffset), typeof(double), typeof(TextCompareWindow), new PropertyMetadata(0.0));
 
     /// <summary>Горизонтальний зсув тексту в пікселях — спільний для обох сторін.</summary>
     public double HOffset { get => (double)GetValue(HOffsetProperty); set => SetValue(HOffsetProperty, value); }
 
-    /// <summary>
-    /// Одна сторона порівняння: файл, його рядки з власними переносами й кодування (з BOM чи без),
-    /// щоб незмінений файл зберігся байт у байт так само.
-    /// </summary>
-    sealed class Side
-    {
-        public required string Path { get; set; }
-        public TextLines Text { get; private set; } = new();
-        public Encoding Encoding { get; set; } = new UTF8Encoding(false);
-        /// <summary>Байти файлу, як їх прочитано (поки сторону не змінено) — для перевірки «файли однакові».</summary>
-        byte[] original = Array.Empty<byte>();
-        public bool Dirty { get; private set; }
-        /// <summary>Стан файлу, коли його читали або востаннє записали.</summary>
-        FileStamp? stamp;
-        /// <summary>Частину байтів (своїх чи перенесених) не вдалося прочитати: збереження записало б не їх.</summary>
-        public bool Lossy { get; private set; }
-
-        public static Side Load(string path)
-        {
-            var stamp = FileStamp.Of(path);
-            var bytes = File.ReadAllBytes(path);
-            var (text, enc) = TextEncodings.Decode(bytes);
-            return new Side
-            {
-                Path = path,
-                Encoding = enc,
-                Text = TextLines.Parse(text),
-                original = bytes,
-                stamp = stamp,
-                Lossy = !TextEncodings.IsLossless(bytes, enc),
-            };
-        }
-
-        public void MarkDirty() => Dirty = true;
-
-        /// <summary>Поточний вміст у байтах: незмінений — як на диску, змінений — як буде збережено.</summary>
-        public byte[] CurrentBytes() => Dirty ? TextEncodings.Encode(Text.Join(), Encoding) : original;
-
-        public void MarkLossy() => Lossy = true;
-
-        public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp, Lossy);
-
-        public void MarkSaved(SavedText saved)
-        {
-            Encoding = saved.Encoding;
-            Dirty = false;
-            stamp = saved.Stamp;
-            Lossy = false;
-            original = TextEncodings.Encode(Text.Join(), Encoding);
-        }
-    }
-
-    Side left, right;
+    TextCompareSide left, right;
     TextDiffResult? diff;
     List<DiffRow> shown = new();
     CancellationTokenSource? computeCts;
@@ -92,8 +37,8 @@ public partial class TextCompareWindow : Window
     {
         InitializeComponent();
         UiKit.ApplyWindowTheme(this);
-        left = new Side { Path = leftPath };
-        right = new Side { Path = rightPath };
+        left = new TextCompareSide { Path = leftPath };
+        right = new TextCompareSide { Path = rightPath };
         Loaded += async (_, _) => await LoadAsync();
         SizeChanged += (_, _) => UpdateHBar();
     }
@@ -110,13 +55,13 @@ public partial class TextCompareWindow : Window
         {
             var lp = left.Path;
             var rp = right.Path;
-            binary = await Task.Run(() => IsBinaryOrHuge(lp) || IsBinaryOrHuge(rp));
+            binary = await Task.Run(() => TextCompareSide.IsBinaryOrHuge(lp) || TextCompareSide.IsBinaryOrHuge(rp));
             if (binary)
             {
                 await ShowBinaryAsync();
                 return;
             }
-            (left, right) = await Task.Run(() => (Side.Load(lp), Side.Load(rp)));
+            (left, right) = await Task.Run(() => (TextCompareSide.Load(lp), TextCompareSide.Load(rp)));
             version++;
             BinaryPanel.Visibility = Visibility.Collapsed;
             TextPanel.Visibility = Visibility.Visible;
@@ -126,16 +71,6 @@ public partial class TextCompareWindow : Window
         {
             StatusText.Text = "Помилка: " + ex.Message;
         }
-    }
-
-    static bool IsBinaryOrHuge(string path)
-    {
-        var fi = new FileInfo(path);
-        if (fi.Length > MaxTextBytes) return true;
-        using var fs = SharedFile.OpenShared(path);
-        var head = new byte[(int)Math.Min(fi.Length, 8192)];
-        int n = fs.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
-        return TextEncodings.LooksBinary(head.AsSpan(0, n));
     }
 
     async Task ShowBinaryAsync()
@@ -148,7 +83,7 @@ public partial class TextCompareWindow : Window
         var rp = right.Path;
         long? at = await Task.Run(() => SharedFile.FirstDifference(lp, rp));
         firstDifference = at;
-        long ls = new FileInfo(lp).Length, rs = new FileInfo(rp).Length;
+        var (ls, rs) = TextCompareSide.Sizes(lp, rp);
         var sizes = $"Розміри: {SizeFormat.FormatSize(ls)} ({ls:N0} Б) / {SizeFormat.FormatSize(rs)} ({rs:N0} Б)";
         BinaryText.Text = at is long off
             ? $"Файли відрізняються.\nПерша відмінність — байт {off:N0} (0x{off:X}).\n{sizes}"
@@ -225,7 +160,7 @@ public partial class TextCompareWindow : Window
 
     void UpdateHeaders()
     {
-        string Header(Side s) => (s.Dirty ? "● " : "") + s.Path + (binary ? "" : $"   ·   {TextEncodings.NameOf(s.Encoding)}");
+        string Header(TextCompareSide s) => (s.Dirty ? "● " : "") + s.Path + (binary ? "" : $"   ·   {TextEncodings.NameOf(s.Encoding)}");
         LeftHeader.Text = Header(left);
         RightHeader.Text = Header(right);
         UpdateTitle();

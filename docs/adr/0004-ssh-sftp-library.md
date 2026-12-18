@@ -31,3 +31,9 @@ SSH.NET 2026.x. ProxyJump — через локальний forwarded port на 
 ## Перевірка (тести)
 
 OpenSSH у контейнері: пароль/ключ, змінений ключ, обрив, Unicode, 10 ГБ файл, паралельні передачі.
+
+## Доповнення (2026-12-17)
+
+Додано SSH.NET 2026.0.1 і SshNet.Agent 2026.0.0 (вхід ключами з SSH-агента, зокрема Bitwarden). Для FTP і явного FTPS —
+FluentFTP 55.1.0. Пакети дозволив власник. ProxyJump, PTY і SCP не реалізовано.
+`known_hosts` користувача лише читається; прийняті в застосунку ключі — у `%APPDATA%\ByteCommander\known_hosts`.

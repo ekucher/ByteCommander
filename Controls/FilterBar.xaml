@@ -1,0 +1,10 @@
+<UserControl x:Class="ByteCommander.Controls.FilterBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock Text="&#xE71C;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentBrush}"
+                   VerticalAlignment="Center" Margin="4,0,8,0"/>
+        <TextBox x:Name="FilterBox" TextChanged="FilterBox_TextChanged" PreviewKeyDown="FilterBox_PreviewKeyDown"
+                 ToolTip="Фільтр за частиною імені · Esc — закрити"/>
+    </DockPanel>
+</UserControl>

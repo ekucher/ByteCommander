@@ -44,6 +44,8 @@ public sealed class ProgressWindow : Window
             phase.Text = "Скасування…";
         };
 
+        bar.SetResourceReference(StyleProperty, StyleKeys.BusyProgress);
+
         var root = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
         root.Children.Add(phase);
         root.Children.Add(file);
@@ -76,7 +78,9 @@ public sealed class ProgressWindow : Window
             : st.TotalFiles > 0 ? (double)st.DoneFiles / st.TotalFiles : 0;
         frac = Math.Clamp(frac, 0, 1);
         bar.Value = frac * 1000;
-        phase.Text = $"{st.Phase}  {frac * 100:0}%";
+        // Ще нічого не пораховано (підготовка, рахує сервер) — відсотків немає.
+        bar.IsIndeterminate = frac == 0 || st.Phase == FileOperation.ServerHashPhase;
+        phase.Text = bar.IsIndeterminate ? st.Phase : $"{st.Phase}  {frac * 100:0}%";
         file.Text = st.Current;
 
         double t = sw.Elapsed.TotalSeconds;

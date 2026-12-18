@@ -1,0 +1,63 @@
+using Xunit.Abstractions;
+using Xunit.Sdk;
+
+namespace ByteCommander.Core.Tests;
+
+/// <summary>
+/// Класу потрібна змінна середовища (і ключі в ній). Без них <see cref="VfsFactAttribute"/> і
+/// <see cref="VfsTheoryAttribute"/> позначають тести пропущеними — зокрема успадковані з contract-набору.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+public sealed class VfsRequiresAttribute(string variable, params string[] keys) : Attribute
+{
+    public string Variable { get; } = variable;
+    public string[] Keys { get; } = keys;
+
+    internal static string? Missing(ITestMethod method)
+    {
+        if (method.Method.GetCustomAttributes(typeof(VfsExactNamesAttribute).AssemblyQualifiedName).Any()
+            && method.TestClass.Class.GetCustomAttributes(typeof(VfsInexactNamesAttribute).AssemblyQualifiedName).Any())
+            return "Формат LIST не передає такі імена однозначно.";
+        foreach (var attribute in method.TestClass.Class.GetCustomAttributes(typeof(VfsRequiresAttribute).AssemblyQualifiedName))
+        {
+            var arguments = attribute.GetConstructorArguments().ToArray();
+            var variable = (string)arguments[0];
+            var text = Environment.GetEnvironmentVariable(variable);
+            if (string.IsNullOrEmpty(text)) return $"Задайте {variable}, щоб запустити живі тести.";
+            var present = text.Split(';').Select(p => p.Split('=')[0].Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in (string[])arguments[1])
+                if (!present.Contains(key)) return $"У {variable} немає «{key}».";
+        }
+        return null;
+    }
+}
+
+/// <summary>Тест про імена, які передає лише протокол із машинним переліком (MLSD, SFTP).</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class VfsExactNamesAttribute : Attribute;
+
+/// <summary>Сервер стенда віддає лише LIST: тести <see cref="VfsExactNamesAttribute"/> пропускаються.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class VfsInexactNamesAttribute : Attribute;
+
+[XunitTestCaseDiscoverer("ByteCommander.Core.Tests.VfsFactDiscoverer", "ByteCommander.Core.Tests")]
+public sealed class VfsFactAttribute : FactAttribute;
+
+[XunitTestCaseDiscoverer("ByteCommander.Core.Tests.VfsTheoryDiscoverer", "ByteCommander.Core.Tests")]
+public sealed class VfsTheoryAttribute : TheoryAttribute;
+
+public sealed class VfsFactDiscoverer(IMessageSink sink) : FactDiscoverer(sink)
+{
+    public override IEnumerable<IXunitTestCase> Discover(ITestFrameworkDiscoveryOptions options, ITestMethod method, IAttributeInfo attribute) =>
+        VfsRequiresAttribute.Missing(method) is { } reason
+            ? [new XunitSkippedDataRowTestCase(DiagnosticMessageSink, options.MethodDisplayOrDefault(), options.MethodDisplayOptionsOrDefault(), method, reason)]
+            : base.Discover(options, method, attribute);
+}
+
+public sealed class VfsTheoryDiscoverer(IMessageSink sink) : TheoryDiscoverer(sink)
+{
+    public override IEnumerable<IXunitTestCase> Discover(ITestFrameworkDiscoveryOptions options, ITestMethod method, IAttributeInfo attribute) =>
+        VfsRequiresAttribute.Missing(method) is { } reason
+            ? [new XunitSkippedDataRowTestCase(DiagnosticMessageSink, options.MethodDisplayOrDefault(), options.MethodDisplayOptionsOrDefault(), method, reason)]
+            : base.Discover(options, method, attribute);
+}

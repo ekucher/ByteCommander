@@ -11,5 +11,7 @@ public static class StyleKeys
     public const string IconFont = nameof(IconFont);
     public const string AccentButton = nameof(AccentButton);
     public const string CrumbButton = nameof(CrumbButton);
+    public const string IconButton = nameof(IconButton);
+    public const string BusyProgress = nameof(BusyProgress);
     public const string FKeyButton = nameof(FKeyButton);
 }

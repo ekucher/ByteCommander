@@ -2,22 +2,23 @@
 
 > Рядок залежить від стовпця. ✓ дозволено · ✗ заборонено · П — лише через порт (інтерфейс Core) · — сам модуль.
 
-| ↓ залежить від → | Common | Vfs | Vfs.Local | Text | Settings | Navigation | Operations | Compare | Search | Platform.Win | Themes | FeatureUI | Panels | Shell |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Common** | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Vfs** | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Vfs.Local** | ✓ | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Text** | ✓ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Settings** | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Navigation** | ✓ | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Operations** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | — | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Compare** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | — | ✗ | П | ✗ | ✗ | ✗ | ✗ |
-| **Search** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Platform.Win** | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ |
-| **Themes** | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | — | ✗ | ✗ | ✗ |
-| **FeatureUI** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✗ | ✗ |
-| **Panels** | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ | — | ✗ |
-| **Shell** | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| ↓ залежить від → | Common | Vfs | Vfs.Local | Text | Settings | Navigation | Operations | Compare | Search | ButtonBars | Platform.Win | Themes | FeatureUI | Panels | Shell |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Common** | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Vfs** | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Vfs.Local** | ✓ | ✓ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Text** | ✓ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Settings** | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Navigation** | ✓ | ✓ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Operations** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | — | ✗ | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Compare** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | — | ✗ | ✗ | П | ✗ | ✗ | ✗ | ✗ |
+| **Search** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **ButtonBars** | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Platform.Win** | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | — | ✗ | ✗ | ✗ | ✗ |
+| **Themes** | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | — | ✗ | ✗ | ✗ |
+| **FeatureUI** | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✗ | ✗ |
+| **Panels** | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ | — | ✗ |
+| **Shell** | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 
 Composition root (`App.xaml.cs`) може посилатися на будь-який модуль, зокрема `Vfs.Local` і `Platform.Win`.
 
@@ -34,12 +35,18 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 | Operations | `ByteCommander.Core.Operations` |
 | Compare | `ByteCommander.Core.Compare` |
 | Search | `ByteCommander.Core.Search` |
+| ButtonBars | `ByteCommander.Core.ButtonBars` |
+| Commands (допоміжний підпростір, ADR-0013, доповнення G2) | `ByteCommander.Core.Commands` |
 | Platform.Win | `ByteCommander.Platform.Windows` (папка `Platform/Windows` у застосунку) |
 | Themes | `ByteCommander.Themes` |
 | FeatureUI | `ByteCommander.Viewer`, `ByteCommander.Compare` (вікна), `ByteCommander.Dialogs`, `ByteCommander.Search` |
 | Panels | `ByteCommander.Controls` |
 | Shell | `ByteCommander` (`MainWindow`, `Commands`, `App`) |
 | (перехідний) | `ByteCommander.Services` — не модуль матриці; тимчасовий простір імен, що розформовується. CONFIRMED: містить `SharedFile` і `AtomicWrite` (файлові функції з `Util`; цільове місце — `Vfs.Local`, крок G5), а також наявні `NativeMethods`, `OperationRunner`, `ThemeManager`, `ShellIcons` та ін. (розподіл за модулями — G3/G5, INFERRED із `modules.md`). Правило `Services_do_not_depend_on_windows` у `DependencyRules.cs` діє. Рядка в матриці немає: PROPOSED — не додавати, доки код не розподілено |
+
+Підпростір `ByteCommander.Core.Commands` (`CommandRegistry<TKey>`, `Command<TKey>`) не є окремим модулем матриці: він залежить
+лише від `Core.Common` і BCL, не посилається на `System.Windows*` і на `ByteCommander.*` поза `Core` (AR-13). Жест клавіші
+(`Hotkey`) лишається в Shell і підставляється як `TKey`. Самі правила й матриця цим не змінюються.
 
 ## Загальні заборони
 
@@ -48,7 +55,8 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
 - Core → `System.Windows*`, `Microsoft.Win32*`, P/Invoke, COM, `System.Diagnostics.Process` — заборонено.
 - `ByteCommander.Core.*` → будь-який простір імен `ByteCommander.*` поза `Core` (Services, Platform, Models, Compare, Dialogs…) —
   заборонено (AR-13, baseline порожній). Платформні можливості Core отримує через делегати й порти, які передає застосунок;
-  це умова перенесення Core в окремий проєкт (G3).
+  це умова перенесення Core в окремий проєкт (G3). Проєкт `src/ByteCommander.Core` виділено (G3-1): `ProjectReference`
+  застосунок → Core, зворотної залежності немає; ArchUnit завантажує `ByteCommander.Core.dll` у `Arch`, тож AR-01/02/03/13 діють проти нього.
 - Presentation (Shell, Panels, FeatureUI, Themes) → `System.IO.File`, `Directory`, `FileInfo`, `DirectoryInfo`,
   `DriveInfo`, `FileStream`, `FileSystemWatcher` — заборонено (baseline для наявного коду).
 
