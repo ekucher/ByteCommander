@@ -24,6 +24,29 @@ public sealed class NavigationHistoryTests
     }
 
     [Fact]
+    public void Visit_RemotePathsDifferingOnlyByCase_AreDifferentDirectories()
+    {
+        var h = new NavigationHistory();
+        h.Visit("sftp://u@host/a");
+
+        h.Visit("sftp://u@host/A");
+
+        Assert.True(h.CanGoBack);
+        Assert.Equal("sftp://u@host/A", h.Current);
+    }
+
+    [Fact]
+    public void Visit_LocalPathsDifferingOnlyByCase_AreSameDirectory()
+    {
+        var h = new NavigationHistory();
+        h.Visit(@"C:\Data");
+
+        h.Visit(@"C:\DATA");
+
+        Assert.False(h.CanGoBack);
+    }
+
+    [Fact]
     public void FirstVisit_SetsCurrentWithoutHistory()
     {
         var h = new NavigationHistory();

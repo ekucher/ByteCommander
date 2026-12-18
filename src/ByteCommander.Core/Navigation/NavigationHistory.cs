@@ -31,13 +31,17 @@ public sealed class NavigationHistory
     public void Visit(string path)
     {
         var old = Current;
-        if (!string.IsNullOrEmpty(old) && !string.Equals(old, path, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(old) && !string.Equals(old, path, SameDirectory(old, path)))
         {
             back.Push(old);
             forward.Clear();
         }
         Current = path;
     }
+
+    // Сервер розрізняє регістр у шляхах; локальна ФС Windows — ні.
+    static StringComparison SameDirectory(string a, string b) =>
+        Vfs.VfsPath.IsRemote(a) || Vfs.VfsPath.IsRemote(b) ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
     /// <summary>
     /// Встановлює Current без зміни стеків «назад» і «вперед». Для переходів без запису в історію:
