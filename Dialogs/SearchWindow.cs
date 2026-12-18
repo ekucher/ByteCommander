@@ -25,7 +25,7 @@ public sealed class SearchHit
 /// <summary>Пошук файлів (Alt+F7): маски імен, текст усередині файлів, рекурсивно, у фоні.</summary>
 public sealed class SearchWindow : Window
 {
-    readonly MainWindow main;
+    readonly Action<string> goToFile;
     readonly TextBox where = new(), mask = new() { Text = "*" }, needle = new();
     readonly CheckBox subdirs = new() { Content = "У підкаталогах", IsChecked = true, Margin = new Thickness(0, 0, 18, 0) };
     readonly Button go;
@@ -38,10 +38,12 @@ public sealed class SearchWindow : Window
     CancellationTokenSource? cts;
     int scanned;
 
-    public SearchWindow(MainWindow main, string startDir)
+    /// <param name="owner">Головне вікно; до нього прив’язується власник і активація після переходу.</param>
+    /// <param name="goToFile">Перехід панелі до знайденого файла (надається власником).</param>
+    public SearchWindow(Window owner, string startDir, Action<string> goToFile)
     {
-        this.main = main;
-        Owner = main;
+        this.goToFile = goToFile;
+        Owner = owner;
         Title = "Пошук файлів";
         Width = 960;
         Height = 640;
@@ -145,8 +147,8 @@ public sealed class SearchWindow : Window
     void GoToSelected()
     {
         if (results.SelectedItem is not SearchHit h) return;
-        main.GoToFile(h.FullPath);
-        main.Activate();
+        goToFile(h.FullPath);
+        Owner?.Activate();
     }
 
     void StartOrStop()

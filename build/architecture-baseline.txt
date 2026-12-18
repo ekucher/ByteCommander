@@ -17,7 +17,6 @@ AR-04 | ByteCommander.Compare.TextCompareWindow+Side
 # AR-05: сервіси, що залежать від вікон
 
 # AR-06: залежність від конкретного MainWindow поза composition root
-AR-06 | ByteCommander.SearchWindow
 
 # AR-10: стелі розміру файлів (рядків); ціль — < 400
 AR-10 | Compare/TextCompareWindow.xaml.cs | 424
