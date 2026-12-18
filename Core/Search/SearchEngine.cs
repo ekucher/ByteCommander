@@ -47,7 +47,7 @@ public sealed class SearchEngine(Func<string, string> exactPath, Func<string, St
             scanned(++count);
             bool isDir = fsi is DirectoryInfo;
             if (!NameMask.MatchAny(query.Masks, fsi.Name)) continue;
-            if (query.Text.Length > 0 && (isDir || !FileContains(exactPath(fsi.FullName), query.Text, ct, query.MaxContentBytes))) continue;
+            if (query.Text.Length > 0 && (isDir || !FileContains(exactPath(fsi.FullName), query.Text, query.MaxContentBytes, ct))) continue;
             yield return new SearchHit(
                 fsi.Name,
                 Path.GetDirectoryName(fsi.FullName) ?? "",
@@ -63,9 +63,9 @@ public sealed class SearchEngine(Func<string, string> exactPath, Func<string, St
     /// — ще застарілі кодування. Недоступний чи завеликий файл — <c>false</c>.
     /// </summary>
     public bool FileContains(string path, string text, CancellationToken ct) =>
-        FileContains(path, text, ct, DefaultMaxContentBytes);
+        FileContains(path, text, DefaultMaxContentBytes, ct);
 
-    bool FileContains(string path, string text, CancellationToken ct, long maxBytes)
+    bool FileContains(string path, string text, long maxBytes, CancellationToken ct)
     {
         try
         {
