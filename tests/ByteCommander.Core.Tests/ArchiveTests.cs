@@ -68,6 +68,42 @@ public sealed class ArchiveTests : IDisposable
         Assert.Empty(asker.Retries);
     }
 
+    [Fact]
+    public async Task OpenAsync_does_not_block_the_caller_and_leaves_the_index_in_the_cache()
+    {
+        using var gate = new ManualResetEventSlim();
+        int asked = 0;
+        var session = new ArchiveSession(Encoding.UTF8, new Store(), (_, _) =>
+        {
+            Interlocked.Increment(ref asked);
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return new ArchivePasswordAnswer("secret", false);
+        });
+
+        // Імена зашифровано, тож читання архіву зупиняється на запиті пароля, поки його не відпустять.
+        var pending = session.OpenAsync(Fixture("enchdr.mdz"));
+        Assert.False(pending.IsCompleted);
+
+        gate.Set();
+        await pending;
+        var index = session.Open(Fixture("enchdr.mdz"));
+
+        Assert.Equal(1, asked);
+        Assert.Equal(["a.txt", "docs"], index.List("")!.Select(e => e.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task OpenAsync_with_cancelled_token_does_not_read_the_archive()
+    {
+        var asker = new Asker();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Session(asker).OpenAsync(Fixture("enchdr.mdz"), cts.Token));
+
+        Assert.Empty(asker.Retries);
+    }
+
     [Theory]
     [InlineData("plain.mdz")]
     [InlineData("t.tar")]

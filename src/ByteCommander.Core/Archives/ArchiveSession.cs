@@ -48,6 +48,13 @@ public sealed class ArchiveSession
         this.ask = ask;
     }
 
+    /// <summary>
+    /// Те саме, що <see cref="Open"/>, але поза викликаючим потоком (UI не чекає диск, розпакування й запит пароля):
+    /// прочитаний вміст лишається в кеші, тож наступний <see cref="Open"/> повертає його одразу.
+    /// Скасування відпускає чекаючого, а вже розпочате читання доходить до кінця й теж потрапляє в кеш.
+    /// </summary>
+    public Task OpenAsync(string archive, CancellationToken ct = default) => Task.Run(() => Open(archive), ct);
+
     /// <summary>Вміст архіву; перечитується, лише якщо файл змінився.</summary>
     public ArchiveIndex Open(string archive)
     {

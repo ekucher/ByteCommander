@@ -1,5 +1,6 @@
 using ByteCommander.Core.Vfs;
 using ByteCommander.Models;
+using ByteCommander.Services;
 
 namespace ByteCommander.Controls;
 
@@ -12,6 +13,21 @@ sealed partial class PanelNavigation
     bool pendingNavigation;
 
     bool IsRemote(string path) => sources?.Remote != null && VfsPath.IsRemote(path);
+
+    /// <summary>Шлях у файлі архіву (або сам архів): його вміст читається поза UI-потоком, як і каталог сервера.</summary>
+    bool IsArchive(string path, out string archive)
+    {
+        archive = "";
+        return sources?.Session != null && LocalPaths.TrySplitArchive(path, out archive, out _);
+    }
+
+    /// <summary>Каталог, вміст якого спершу завантажується асинхронно (сервер або архів).</summary>
+    bool IsDeferred(string path) => IsRemote(path) || IsArchive(path, out _);
+
+    Task FetchListing(string path, CancellationToken ct) =>
+        IsRemote(path) ? sources!.Remote!.FetchAsync(path, ct)
+        : IsArchive(path, out var archive) ? sources!.Session.OpenAsync(archive, ct)
+        : Task.CompletedTask;
 
     List<FileItem> Load(string path) => DirectoryListing.Load(path, options.ShowHidden, sources?.Session, sources?.Remote);
 
@@ -46,13 +62,15 @@ sealed partial class PanelNavigation
     {
         // Вміст попередньої вкладки не повинен лишатися під шляхом сервера.
         displayedPath = "";
-        panel.ShowStatus($"Підключення до {tab.Location}…", clear: true);
+        bool remote = IsRemote(tab.Location);
+        panel.ShowStatus(remote ? $"Підключення до {tab.Location}…" : $"Відкриття {tab.Location}…", clear: true);
         Fetch(tab.Location, navigation: true,
             () => { if (tab == panel.ActiveTab) OpenLoadedTab(tab); },
             ex =>
             {
-                panel.ShowStatus("Немає з’єднання. Ctrl+R — спробувати знову.", clear: false);
                 ShowError(tab.Location, ex.Message);
+                if (remote) panel.ShowStatus("Немає з’єднання. Ctrl+R — спробувати знову.", clear: false);
+                else if (tab == panel.ActiveTab) Navigate(Profile, null, false);
             });
     }
 
@@ -62,11 +80,11 @@ sealed partial class PanelNavigation
         if (pending != null && pendingNavigation) return true;
         if (displayedPath.Length == 0)
         {
-            if (!IsRemote(panel.ActiveTab.Location)) return false;
+            if (!IsDeferred(panel.ActiveTab.Location)) return false;
             OpenRemoteTab(panel.ActiveTab);
             return true;
         }
-        if (!IsRemote(displayedPath)) return false;
+        if (!IsDeferred(displayedPath)) return false;
         var shown = displayedPath;
         Fetch(shown, navigation: false,
             () =>
@@ -96,7 +114,7 @@ sealed partial class PanelNavigation
         Exception? error = null;
         try
         {
-            await sources!.Remote!.FetchAsync(path, request.Token);
+            await FetchListing(path, request.Token);
         }
         catch (Exception ex)
         {

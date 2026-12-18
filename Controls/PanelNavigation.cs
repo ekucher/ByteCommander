@@ -46,7 +46,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     public bool Navigate(string path, string? selectName = null, bool addHistory = true)
     {
         CancelPending();
-        return IsRemote(path) ? NavigateRemote(path, selectName, addHistory) : NavigateNow(path, selectName, addHistory);
+        return IsDeferred(path) ? NavigateRemote(path, selectName, addHistory) : NavigateNow(path, selectName, addHistory);
     }
 
     bool NavigateNow(string path, string? selectName, bool addHistory)
@@ -81,7 +81,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     public void OpenTab(PanelTab tab)
     {
         CancelPending();
-        if (IsRemote(tab.Location))
+        if (IsDeferred(tab.Location))
         {
             OpenRemoteTab(tab);
             return;
