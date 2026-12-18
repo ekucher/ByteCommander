@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 using ByteCommander.Services;
 using ByteCommander.Viewer;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 /// <summary>
 /// Переглядач (F3, лише читання), редактор (F4) чи переглядач, що завжди відкриває файл у hex

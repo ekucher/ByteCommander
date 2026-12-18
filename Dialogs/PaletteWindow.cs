@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 public sealed record PaletteEntry(string Title, string Hint, string Glyph, Action Run);
 

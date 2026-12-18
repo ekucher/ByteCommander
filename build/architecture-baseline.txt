@@ -5,8 +5,8 @@
 # AR-04: UI-типи з прямим доступом до файлової системи
 AR-04 | ByteCommander.App
 AR-04 | ByteCommander.MainWindow
-AR-04 | ByteCommander.SearchWindow
-AR-04 | ByteCommander.ViewerWindow
+AR-04 | ByteCommander.Dialogs.SearchWindow
+AR-04 | ByteCommander.Dialogs.ViewerWindow
 AR-04 | ByteCommander.Controls.FilePanel
 AR-04 | ByteCommander.Compare.FolderCompareWindow
 AR-04 | ByteCommander.Compare.FolderRow

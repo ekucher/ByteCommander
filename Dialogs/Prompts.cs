@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 /// <summary>Прості модальні діалоги у темному стилі.</summary>
 public static class Prompts

@@ -1,7 +1,7 @@
 using System.Windows;
 using ByteCommander.Services;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 /// <summary>Запитання перед збереженням тексту; однакові для редактора й порівняння.</summary>
 static class TextSaveDialogs

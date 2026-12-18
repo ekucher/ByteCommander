@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using ByteCommander.Platform.Windows;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 /// <summary>Відкриття файлу програмою Windows за асоціацією.</summary>
 public static class ShellLauncher

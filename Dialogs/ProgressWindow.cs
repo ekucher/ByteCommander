@@ -6,7 +6,7 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using ByteCommander.Services;
 
-namespace ByteCommander;
+namespace ByteCommander.Dialogs;
 
 /// <summary>Немодальне вікно прогресу; з’являється лише якщо операція триває довше ~0,4 с.</summary>
 public sealed class ProgressWindow : Window
