@@ -65,7 +65,7 @@ public static class TextEncodings
     public static bool FileHasUtf8Bom(string path)
     {
         Span<byte> b = stackalloc byte[3];
-        using var fs = Util.OpenShared(path);
+        using var fs = SharedFile.OpenShared(path);
         return HasUtf8Bom(b[..fs.ReadAtLeast(b, b.Length, throwOnEndOfStream: false)]);
     }
 
@@ -164,7 +164,7 @@ public static class TextEncodings
     public static long WriteFile(string path, string text, Encoding encoding)
     {
         var bytes = Encode(text, encoding);
-        Util.WriteViaTemp(path, tmp =>
+        AtomicWrite.WriteViaTemp(path, tmp =>
         {
             using var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write);
             fs.Write(bytes);

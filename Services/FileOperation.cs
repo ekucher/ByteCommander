@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Globalization;
-using System.Text;
-using static ByteCommander.Util;
 using System.IO.Compression;
+using System.Text;
+using static ByteCommander.Platform.Windows.ExactPath;
 
 namespace ByteCommander.Services;
 
@@ -64,7 +64,7 @@ public sealed partial class FileOperation
             if (!isDir && !File.Exists(s)) { Errors.Add($"{s}: не знайдено"); continue; }
 
             var d = destIsDir ? Exact(Path.Combine(dest, Path.GetFileName(s))) : dest;
-            if (Util.PathEquals(s, d))
+            if (PathEquals(s, d))
             {
                 if (move) continue;                 // переміщення «на місце» — нічого робити
                 d = UniqueName(d, " - копія");      // копія в той самий каталог
@@ -76,11 +76,11 @@ public sealed partial class FileOperation
                 d = UniqueName(d, " - копія");
             }
             // Переміщення посилання в межах тому переносить лише саме посилання, тож його ціль тут не важить.
-            bool movesLinkOnly = isDir && move && Util.SameVolume(s, d) && File.GetAttributes(s).HasFlag(FileAttributes.ReparsePoint);
-            if (isDir && (Util.IsSubPathOf(d, s) || (!movesLinkOnly && IsInside(d, s))))
+            bool movesLinkOnly = isDir && move && SameVolume(s, d) && File.GetAttributes(s).HasFlag(FileAttributes.ReparsePoint);
+            if (isDir && (IsSubPathOf(d, s) || (!movesLinkOnly && IsInside(d, s))))
                 throw new IOException($"Неможливо {(move ? "перемістити" : "скопіювати")} каталог «{Path.GetFileName(s)}» сам у себе.");
 
-            bool fast = move && Util.SameVolume(s, d) && !File.Exists(d) && !Directory.Exists(d);
+            bool fast = move && SameVolume(s, d) && !File.Exists(d) && !Directory.Exists(d);
             plan.Add((s, d, fast));
         }
 
@@ -128,7 +128,7 @@ public sealed partial class FileOperation
                 st.TotalBytes += new FileInfo(path).Length;
                 return;
             }
-            foreach (var f in Util.ScanFiles(path, ct))
+            foreach (var f in SharedFile.ScanFiles(path, ct))
             {
                 st.TotalFiles++;
                 st.TotalBytes += f.Length;
@@ -243,16 +243,16 @@ public sealed partial class FileOperation
         long before = st.DoneBytes;
         try
         {
-            if (move && Util.SameVolume(src, dst))
+            if (move && SameVolume(src, dst))
             {
                 // MoveFileEx атомарний: при збої наявний файл призначення лишається цілим.
-                WithoutReadOnly(dst, () => File.Move(src, dst, overwrite: true));
+                AtomicWrite.WithoutReadOnly(dst, () => File.Move(src, dst, overwrite: true));
                 st.DoneBytes += len;
             }
             else
             {
                 var lost = new List<string>();
-                WriteViaTemp(dst, tmp =>
+                AtomicWrite.WriteViaTemp(dst, tmp =>
                 {
                     CopyContent(src, tmp, ct);
                     lost = CopyStreams(src, tmp, ct);
@@ -266,7 +266,7 @@ public sealed partial class FileOperation
                     st.DoneFiles++;
                     return false;
                 }
-                if (move) WithoutReadOnly(src, () => File.Delete(src));
+                if (move) AtomicWrite.WithoutReadOnly(src, () => File.Delete(src));
             }
             st.DoneFiles++;
             return true;
@@ -286,7 +286,7 @@ public sealed partial class FileOperation
 
     void CopyContent(string src, string dst, CancellationToken ct)
     {
-        using var input = OpenShared(src, FileOptions.SequentialScan);
+        using var input = SharedFile.OpenShared(src, FileOptions.SequentialScan);
         using var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1);
         try { output.SetLength(input.Length); } catch { }
         Pump(input, output, ct);
@@ -315,10 +315,10 @@ public sealed partial class FileOperation
             {
                 if (existing.Contains(name))
                 {
-                    if (!zone && !FilesEqual(src + name, dst + name, ct)) lost.Add(name.Split(':')[1]);
+                    if (!zone && !SharedFile.FilesEqual(src + name, dst + name, ct)) lost.Add(name.Split(':')[1]);
                     continue;
                 }
-                using var input = OpenShared(src + name);
+                using var input = SharedFile.OpenShared(src + name);
                 using var output = new FileStream(dst + name, FileMode.Create, FileAccess.Write);
                 var buf = new byte[81920];
                 int n;
@@ -371,7 +371,7 @@ public sealed partial class FileOperation
             {
                 try
                 {
-                    st.TotalFiles += Util.ScanFiles(p, ct).Count();
+                    st.TotalFiles += SharedFile.ScanFiles(p, ct).Count();
                 }
                 catch (OperationCanceledException) { throw; }
                 catch { }
@@ -392,7 +392,7 @@ public sealed partial class FileOperation
         st.Current = p;
         try
         {
-            WithoutReadOnly(p, () => File.Delete(p));
+            AtomicWrite.WithoutReadOnly(p, () => File.Delete(p));
         }
         catch (Exception ex)
         {

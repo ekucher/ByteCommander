@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using static ByteCommander.Util;
+using static ByteCommander.Platform.Windows.ExactPath;
 
 namespace ByteCommander.Services;
 
@@ -48,7 +48,7 @@ public sealed partial class FileOperation
                 {
                     var full = Exact(d.FullName);
                     entries.Add((full, Rel(full) + "/", true));
-                    if (depth >= DeepScan.MaxRecursionDepth) unread.Add($"{full}: надто глибока вкладеність");
+                    if (depth >= SharedFile.DeepScan.MaxRecursionDepth) unread.Add($"{full}: надто глибока вкладеність");
                     else Walk(new DirectoryInfo(full), depth + 1);
                 }
             }
@@ -67,7 +67,7 @@ public sealed partial class FileOperation
         st.Phase = "Пакування";
         bool replacing = File.Exists(zipPath);   // після «Перейменувати» ім’я вже вільне
         // Архів пишеться у тимчасовий файл: при збої/скасуванні наявний архів з тим самим ім’ям не втрачається.
-        WriteViaTemp(zipPath, tmp =>
+        AtomicWrite.WriteViaTemp(zipPath, tmp =>
         {
             using (var fs = new FileStream(tmp, FileMode.CreateNew))
             using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
@@ -85,7 +85,7 @@ public sealed partial class FileOperation
                     FileStream input;
                     try
                     {
-                        input = OpenShared(e.full, FileOptions.SequentialScan);
+                        input = SharedFile.OpenShared(e.full, FileOptions.SequentialScan);
                     }
                     catch (Exception ex)
                     {
@@ -169,7 +169,7 @@ public sealed partial class FileOperation
                         }
                         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                         if (!ClaimTarget(z + " → " + e.FullName, ref target, e.Length)) continue;
-                        WriteViaTemp(target, tmp =>
+                        AtomicWrite.WriteViaTemp(target, tmp =>
                         {
                             var crc = new Crc32();
                             using (var input = e.Open())
