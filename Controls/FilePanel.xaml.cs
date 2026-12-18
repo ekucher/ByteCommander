@@ -11,7 +11,7 @@ using ByteCommander.Services;
 namespace ByteCommander.Controls;
 
 /// <summary>Одна файлова панель: вкладки, хлібні крихти, список, позначення, швидкий пошук, фільтр, drag&amp;drop.</summary>
-public partial class FilePanel : UserControl, IPanelNavigationHost
+public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 {
     PanelNavigation nav = null!;
     PanelSources? sources;

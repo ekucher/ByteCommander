@@ -428,7 +428,7 @@ public sealed class RemoteTransferTests : IDisposable
     [Fact]
     public void Creates_renames_and_replaces()
     {
-        op.CreateRemoteDirectory(connections, A + "/", "a/b/c", default);
+        FileOperation.CreateRemoteDirectory(connections, A + "/", "a/b/c", default);
         Assert.True(SA.Files["/a/b/c"].Dir);
 
         op.CreateRemoteFile(connections, A + "/a", "new.txt", default);
@@ -438,9 +438,9 @@ public sealed class RemoteTransferTests : IDisposable
         Assert.Equal("filled", SA.Text("/a/new.txt"));
 
         SA.Put("/a/other.txt", "o");
-        Assert.Throws<IOException>(() => op.RenameRemote(connections, A + "/a/new.txt", "other.txt", default));
-        Assert.Throws<IOException>(() => op.RenameRemote(connections, A + "/a/new.txt", "../x", default));
-        op.RenameRemote(connections, A + "/a/new.txt", "renamed.txt", default);
+        Assert.Throws<IOException>(() => FileOperation.RenameRemote(connections, A + "/a/new.txt", "other.txt", default));
+        Assert.Throws<IOException>(() => FileOperation.RenameRemote(connections, A + "/a/new.txt", "../x", default));
+        FileOperation.RenameRemote(connections, A + "/a/new.txt", "renamed.txt", default);
         Assert.Equal("filled", SA.Text("/a/renamed.txt"));
 
         op.UploadReplace(connections, WriteLocal("edit.txt", "edited"), A + "/a/renamed.txt", default);

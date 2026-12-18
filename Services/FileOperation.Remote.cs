@@ -210,7 +210,7 @@ public sealed partial class FileOperation
     }
 
     /// <summary>Перейменовує на сервері; наявне не перезаписує.</summary>
-    public void RenameRemote(ConnectionManager connections, string path, string newName, CancellationToken ct)
+    public static void RenameRemote(ConnectionManager connections, string path, string newName, CancellationToken ct)
     {
         var node = Node.Parse(path);
         if (IsTraversal(newName) || newName.Contains('\\')) throw new IOException($"Некоректне ім’я: «{newName}»");
@@ -223,7 +223,7 @@ public sealed partial class FileOperation
     }
 
     /// <summary>Створює каталог (можна вкладені a/b/c).</summary>
-    public void CreateRemoteDirectory(ConnectionManager connections, string parent, string relative, CancellationToken ct)
+    public static void CreateRemoteDirectory(ConnectionManager connections, string parent, string relative, CancellationToken ct)
     {
         var parts = RelativeParts(relative);
         using var run = new RemoteRun(connections, false, ct);

@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -104,6 +104,8 @@ public partial class MainWindow : Window
         WindowPlacement.Capture(this, settings);
         settings.CommandHistory = CommandHistory.Trim(settings.CommandHistory, 100);
         settings.Save();
+        LeftPanel.Dispose();
+        RightPanel.Dispose();
     }
 
     void SetActive(FilePanel p)
@@ -261,7 +263,7 @@ public partial class MainWindow : Window
     // Файлові операції
     // =====================================================================
 
-    Window ShowViewer(string path, ViewerMode mode)
+    ViewerWindow ShowViewer(string path, ViewerMode mode)
     {
         var viewer = new ViewerWindow(path, mode) { Owner = this };
         viewer.Show();

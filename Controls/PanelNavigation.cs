@@ -22,8 +22,16 @@ namespace ByteCommander.Controls;
 /// Показ каталогу (фільтр, швидкий пошук, watcher, курсор, фокус, смуга шляху, статус) — у панелі
 /// (<see cref="IPanelNavigationHost"/>), спільний для обох шляхів.
 /// </summary>
-sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, PanelSources? sources = null)
+sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, PanelSources? sources = null) : IDisposable
 {
+    /// <summary>Скасовує незавершений перехід на сервер і звільняє його токен.</summary>
+    public void Dispose()
+    {
+        pending?.Cancel();
+        pending?.Dispose();
+        pending = null;
+    }
+
     const string TimeoutMessage = "каталог не відповідає (час очікування вичерпано).";
 
     readonly bool useModel = features.AsyncNavigation;

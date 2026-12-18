@@ -124,7 +124,7 @@ public sealed class ButtonStrip : UserControl
         return text;
     }
 
-    static object Letter(BarButton button) => button.Kind switch
+    static TextBlock Letter(BarButton button) => button.Kind switch
     {
         ButtonKind.Bar => Glyph("\uE8B7"),
         ButtonKind.Folder => Glyph(Core.Vfs.VfsPath.IsRemote(button.Target) ? "\uE968" : "\uE8B7"),
@@ -139,7 +139,7 @@ public sealed class ButtonStrip : UserControl
         return text;
     }
 
-    FrameworkElement Separator()
+    Border Separator()
     {
         var line = new Border { Width = vertical ? 22 : 1, Height = vertical ? 1 : 22 };
         line.SetResourceReference(Border.BackgroundProperty, ThemeKeys.LineBrush);

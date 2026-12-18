@@ -73,7 +73,7 @@ public static class LargeIcons
         return result.Task;
     }
 
-    static ImageSource? Load(string path, int index, int size)
+    static BitmapSource? Load(string path, int index, int size)
     {
         path = Path.GetFullPath(path);
         // Явно заданий номер означає бібліотеку значків, хоч яке в неї розширення.
@@ -85,7 +85,7 @@ public static class LargeIcons
         return File.Exists(path) || Directory.Exists(path) ? ShellImage(path, size) : null;
     }
 
-    static ImageSource? Extract(string path, int index, int size)
+    static BitmapSource? Extract(string path, int index, int size)
     {
         var result = SHDefExtractIconW(path, index, 0, out var icon, IntPtr.Zero, (uint)size);
         if (icon == IntPtr.Zero) return null;
@@ -102,7 +102,7 @@ public static class LargeIcons
         }
     }
 
-    static ImageSource? ShellImage(string path, int size)
+    static BitmapSource? ShellImage(string path, int size)
     {
         var iid = typeof(IShellItemImageFactory).GUID;
         if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var factory) != 0 || factory == null) return null;

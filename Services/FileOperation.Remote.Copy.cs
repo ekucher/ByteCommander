@@ -190,7 +190,7 @@ public sealed partial class FileOperation
         }
     }
 
-    void Download(RemoteRun run, Node src, string file, long size, Action<int> count)
+    static void Download(RemoteRun run, Node src, string file, long size, Action<int> count)
     {
         var at = src.Remote!;
         using var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -258,7 +258,7 @@ public sealed partial class FileOperation
     // Видалення джерела після переміщення
     // =====================================================================
 
-    void DeleteSourceFile(RemoteRun run, Node src, VfsEntry copied)
+    static void DeleteSourceFile(RemoteRun run, Node src, VfsEntry copied)
     {
         if (src.Remote is { } at)
         {

@@ -25,7 +25,7 @@ sealed class RemoteEdit
         var safe = string.Concat(name.Select(c => Array.IndexOf(Path.GetInvalidFileNameChars(), c) >= 0 ? '_' : c)).TrimEnd('.', ' ');
         var stem = safe.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
         bool reserved = stem is "CON" or "PRN" or "AUX" or "NUL"
-                        || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsAsciiDigit(stem[3]));
+                        || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) && char.IsAsciiDigit(stem[3]));
         return safe.Length == 0 ? "_" : reserved ? "_" + safe : safe;
     }
 

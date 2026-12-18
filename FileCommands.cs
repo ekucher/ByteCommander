@@ -57,7 +57,7 @@ sealed partial class FileCommands(
         if (string.IsNullOrEmpty(name)) { panel.FocusList(); return; }
         if (IsRemote(parent))
         {
-            _ = RunOperation("Новий каталог", (op, ct) => op.CreateRemoteDirectory(Connections, parent, name, ct), toast: false);
+            _ = RunOperation("Новий каталог", (_, ct) => FileOperation.CreateRemoteDirectory(Connections, parent, name, ct), toast: false);
             return;
         }
         try
@@ -79,7 +79,7 @@ sealed partial class FileCommands(
         if (string.IsNullOrEmpty(newName) || newName == it.Name) { active().FocusList(); return; }
         if (it.IsRemote)
         {
-            _ = RunOperation("Перейменування", (op, ct) => op.RenameRemote(Connections, it.FullPath, newName, ct), toast: false);
+            _ = RunOperation("Перейменування", (_, ct) => FileOperation.RenameRemote(Connections, it.FullPath, newName, ct), toast: false);
             return;
         }
         ClosePreview();
