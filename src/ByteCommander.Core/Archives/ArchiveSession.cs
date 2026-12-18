@@ -36,6 +36,7 @@ public sealed class ArchiveSession
     readonly List<string> pool = [];
     readonly Dictionary<string, (DateTime Time, long Length, ArchiveIndex Index)> cache = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, string> known = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, Task> opening = new(StringComparer.OrdinalIgnoreCase);
     bool storeLoaded;
 
     /// <param name="zipNames">Кодування імен ZIP без прапорця UTF-8.</param>
@@ -46,6 +47,34 @@ public sealed class ArchiveSession
         this.zipNames = zipNames;
         this.store = store;
         this.ask = ask;
+    }
+
+    /// <summary>
+    /// Те саме, що <see cref="Open"/>, але поза викликаючим потоком (UI не чекає диск, розпакування й запит пароля):
+    /// прочитаний вміст лишається в кеші, тож наступний <see cref="Open"/> повертає його одразу.
+    /// Скасування відпускає чекаючого, а вже розпочате читання доходить до кінця й теж потрапляє в кеш.
+    /// </summary>
+    public Task OpenAsync(string archive, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Task running;
+        lock (gate)
+        {
+            // Одне читання на архів: повторний запит (напр., після скасованого) чекає його, а не відкриває ще один запит пароля.
+            if (!opening.TryGetValue(archive, out running!))
+            {
+                running = Task.Run(() =>
+                {
+                    try { Open(archive); }
+                    finally { lock (gate) opening.Remove(archive); }
+                }, CancellationToken.None);
+                // Якщо всі чекаючі скасували очікування, помилку читання все одно хтось має спостерігати.
+                running.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                opening[archive] = running;
+            }
+        }
+        return running.WaitAsync(ct);
     }
 
     /// <summary>Вміст архіву; перечитується, лише якщо файл змінився.</summary>

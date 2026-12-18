@@ -1,9 +1,10 @@
 using ByteCommander.Core.Vfs;
 using ByteCommander.Models;
+using ByteCommander.Services;
 
 namespace ByteCommander.Controls;
 
-// Сервери: перелік спершу завантажується асинхронно, а далі показується тим самим шляхом, що й локальний каталог.
+// Сервери й архіви: перелік спершу завантажується асинхронно, а далі показується тим самим шляхом, що й локальний каталог.
 sealed partial class PanelNavigation
 {
     /// <summary>Незавершене завантаження; новий перехід його скасовує.</summary>
@@ -12,6 +13,21 @@ sealed partial class PanelNavigation
     bool pendingNavigation;
 
     bool IsRemote(string path) => sources?.Remote != null && VfsPath.IsRemote(path);
+
+    /// <summary>Шлях у файлі архіву (або сам архів): його вміст читається поза UI-потоком, як і каталог сервера.</summary>
+    bool IsArchive(string path, out string archive)
+    {
+        archive = "";
+        return sources?.Session != null && LocalPaths.TrySplitArchive(path, out archive, out _);
+    }
+
+    /// <summary>Каталог, вміст якого спершу завантажується асинхронно (сервер або архів).</summary>
+    bool IsDeferred(string path) => IsRemote(path) || IsArchive(path, out _);
+
+    Task FetchListing(string path, CancellationToken ct) =>
+        IsRemote(path) ? sources!.Remote!.FetchAsync(path, ct)
+        : IsArchive(path, out var archive) ? sources!.Session.OpenAsync(archive, ct)
+        : Task.CompletedTask;
 
     List<FileItem> Load(string path) => DirectoryListing.Load(path, options.ShowHidden, sources?.Session, sources?.Remote);
 
@@ -23,7 +39,7 @@ sealed partial class PanelNavigation
         panel.ShowStatus("", clear: false);
     }
 
-    bool NavigateRemote(string path, string? selectName, bool addHistory)
+    bool NavigateDeferred(string path, string? selectName, bool addHistory)
     {
         string full;
         try
@@ -42,31 +58,35 @@ sealed partial class PanelNavigation
         return true;
     }
 
-    void OpenRemoteTab(PanelTab tab)
+    void OpenDeferredTab(PanelTab tab)
     {
         // Вміст попередньої вкладки не повинен лишатися під шляхом сервера.
         displayedPath = "";
-        panel.ShowStatus($"Підключення до {tab.Location}…", clear: true);
+        bool remote = IsRemote(tab.Location);
+        panel.ShowStatus(remote ? $"Підключення до {tab.Location}…" : $"Відкриття {tab.Location}…", clear: true);
         Fetch(tab.Location, navigation: true,
             () => { if (tab == panel.ActiveTab) OpenLoadedTab(tab); },
             ex =>
             {
-                panel.ShowStatus("Немає з’єднання. Ctrl+R — спробувати знову.", clear: false);
+                // Вкладка в архіві, яку вже залишили, нічого не показує: діалог без видимої причини лише збиває.
+                if (!remote && tab != panel.ActiveTab) return;
                 ShowError(tab.Location, ex.Message);
+                if (remote) panel.ShowStatus("Немає з’єднання. Ctrl+R — спробувати знову.", clear: false);
+                else if (tab == panel.ActiveTab) Navigate(Profile, null, false);
             });
     }
 
     /// <returns>true — оновлення панелі сервера вже виконується (або зараз неможливе).</returns>
-    bool RefreshRemote()
+    bool RefreshDeferred()
     {
         if (pending != null && pendingNavigation) return true;
         if (displayedPath.Length == 0)
         {
-            if (!IsRemote(panel.ActiveTab.Location)) return false;
-            OpenRemoteTab(panel.ActiveTab);
+            if (!IsDeferred(panel.ActiveTab.Location)) return false;
+            OpenDeferredTab(panel.ActiveTab);
             return true;
         }
-        if (!IsRemote(displayedPath)) return false;
+        if (!IsDeferred(displayedPath)) return false;
         var shown = displayedPath;
         Fetch(shown, navigation: false,
             () =>
@@ -84,7 +104,7 @@ sealed partial class PanelNavigation
     void Step(Func<Func<string, bool>, string?> step)
     {
         HistoryStep(step);
-        if (IsRemote(displayedPath)) RefreshRemote();
+        if (IsRemote(displayedPath)) RefreshDeferred();
     }
 
     async void Fetch(string path, bool navigation, Action done, Action<Exception> failed)
@@ -96,7 +116,7 @@ sealed partial class PanelNavigation
         Exception? error = null;
         try
         {
-            await sources!.Remote!.FetchAsync(path, request.Token);
+            await FetchListing(path, request.Token);
         }
         catch (Exception ex)
         {

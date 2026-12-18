@@ -76,6 +76,7 @@ ByteCommander.Core.Archives.ArchivePath
 ByteCommander.Core.Archives.ArchiveSession
 ByteCommander.Core.Archives.ArchiveSession.ArchiveSession(System.Text.Encoding! zipNames, ByteCommander.Core.Archives.IArchivePasswordStore! store, System.Func<string!, bool, ByteCommander.Core.Archives.ArchivePasswordAnswer?>! ask) -> void
 ByteCommander.Core.Archives.ArchiveSession.Open(string! archive) -> ByteCommander.Core.Archives.ArchiveIndex!
+ByteCommander.Core.Archives.ArchiveSession.OpenAsync(string! archive, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Archives.ArchiveSession.PasswordFor(string! archive, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> string?
 ByteCommander.Core.Archives.ArchiveSession.Read(string! archive, string? password, System.Func<ByteCommander.Core.Archives.ArchiveEntry!, bool>! wanted, System.Func<ByteCommander.Core.Archives.ArchiveEntry!, System.IO.Stream!, bool>! consume, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> void
 ByteCommander.Core.Archives.IArchivePasswordStore

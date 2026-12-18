@@ -19,7 +19,8 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
 
     sealed class QueueContext : SynchronizationContext
     {
-        readonly Queue<(SendOrPostCallback Callback, object? State)> posted = new();
+        // Продовження архівних переходів приходять із пулу потоків, тож черга має бути потокобезпечною.
+        readonly System.Collections.Concurrent.ConcurrentQueue<(SendOrPostCallback Callback, object? State)> posted = new();
 
         public override void Post(SendOrPostCallback d, object? state) => posted.Enqueue((d, state));
 
@@ -101,11 +102,11 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     {
         readonly QueueContext ctx = new();
 
-        public Run(string root, bool useModel)
+        public Run(string root, bool useModel, PanelSources? sources = null)
         {
             Root = root;
             Panel = new FakePanel(root);
-            Nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel });
+            Nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources);
         }
 
         public string Root { get; }
@@ -131,6 +132,17 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         }
 
         public void Open(string rel) => Do((n, p) => p.Activate(n, new PanelTab(P(rel))));
+
+        /// <summary>Чекає завершення фонового завантаження: продовження з пулу потоків виконуються через чергу «UI».</summary>
+        public async Task SettleAsync(Func<bool> done)
+        {
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (!done() && DateTime.UtcNow < until)
+            {
+                Do((_, _) => { });
+                await Task.Delay(10);
+            }
+        }
     }
 
     /// <summary>Сценарій двічі (без прапорця й з ним) у свіжих однакових каталогах; повертає обидва журнали.</summary>
@@ -323,5 +335,56 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         Assert.Equal(2, log.Count);
         Assert.StartsWith(@"error Не вдалося відкрити «<root>\gone»", log[0]);
         Assert.StartsWith($"show {profile} changed=True tab={profile}", log[1]);
+    }
+
+    sealed class NoPasswords : Core.Archives.IArchivePasswordStore
+    {
+        public IReadOnlyList<string> Load() => [];
+        public void Add(string password) { }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Navigate_into_archive_does_not_read_it_on_the_caller_thread(bool useModel)
+    {
+        var root = ws.Fresh($"nav-archive-{useModel}");
+        var archive = Path.Combine(root, "enchdr.mdz");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "enchdr.mdz"), archive);
+        using var gate = new ManualResetEventSlim();
+        var session = new Core.Archives.ArchiveSession(System.Text.Encoding.UTF8, new NoPasswords(), (_, _) =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return new Core.Archives.ArchivePasswordAnswer("secret", false);
+        });
+        var run = new Run(root, useModel, new PanelSources(session, _ => { }));
+
+        // Імена в архіві зашифровано: читання індексу стоїть на запиті пароля. Перехід не чекає на нього.
+        run.Do((n, _) => n.Navigate(archive));
+        Assert.Empty(run.Panel.Log);
+
+        gate.Set();
+        await run.SettleAsync(() => run.Panel.Log.Count > 0);
+
+        Assert.Single(run.Panel.Log);
+        Assert.StartsWith(@"show <root>\enchdr.mdz changed=True", run.Panel.Log[0]);
+        Assert.EndsWith("items=..,docs[7600],a.txt", run.Panel.Log[0]);
+    }
+
+    [Fact]
+    public async Task OpenTab_in_archive_that_cannot_be_read_shows_error_and_falls_back_to_profile()
+    {
+        var root = ws.Fresh("nav-archive-bad");
+        var archive = Path.Combine(root, "bad.mdz");
+        File.WriteAllText(archive, "це не архів");
+        var session = new Core.Archives.ArchiveSession(System.Text.Encoding.UTF8, new NoPasswords(), (_, _) => null);
+        var run = new Run(root, useModel: false, new PanelSources(session, _ => { }));
+
+        run.Do((n, p) => p.Activate(n, new PanelTab(archive)));
+        await run.SettleAsync(() => run.Panel.Log.Count >= 2);
+
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.StartsWith("error Не вдалося відкрити", run.Panel.Log[0]);
+        Assert.StartsWith($"show {profile} changed=True tab={profile}", run.Panel.Log[1]);
     }
 }
