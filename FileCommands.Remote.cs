@@ -1,5 +1,5 @@
-using ByteCommander.Core.Archives;
 using System.Windows;
+using ByteCommander.Core.Archives;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Models;
 using ByteCommander.Services;
