@@ -1,3 +1,4 @@
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
 
@@ -34,7 +35,7 @@ public sealed class DirectoryStreamTests(TestWorkspace ws)
         var (_, src, dstParent) = Arrange($"dirads-{move}-{otherVolume}");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer([src], Util.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dstParent) : dstParent), move, default);
+        op.Transfer([src], ExactPath.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dstParent) : dstParent), move, default);
 
         var dst = Path.Combine(dstParent, "box");
         Assert.Empty(op.Errors);
@@ -56,7 +57,7 @@ public sealed class DirectoryStreamTests(TestWorkspace ws)
         File.WriteAllText(dst + ":note", "TARGET NOTE");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer([src], Util.AsDirTarget(ws.ViaOtherVolume(dstParent)), move, default);
+        op.Transfer([src], ExactPath.AsDirTarget(ws.ViaOtherVolume(dstParent)), move, default);
 
         Assert.Equal("TARGET NOTE", File.ReadAllText(dst + ":note"));
         Assert.Contains("note", Assert.Single(op.Errors));
@@ -74,7 +75,7 @@ public sealed class DirectoryStreamTests(TestWorkspace ws)
         File.WriteAllText(dst + ":note", "BOX NOTE");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer([src], Util.AsDirTarget(ws.ViaOtherVolume(dstParent)), true, default);
+        op.Transfer([src], ExactPath.AsDirTarget(ws.ViaOtherVolume(dstParent)), true, default);
 
         Assert.Empty(op.Errors);
         Assert.False(Directory.Exists(src));

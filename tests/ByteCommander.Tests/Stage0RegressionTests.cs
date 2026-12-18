@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using ByteCommander.Compare;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
 
@@ -92,9 +93,9 @@ public sealed class Stage0RegressionTests(TestWorkspace ws)
         else if (action == "move-away")
         {
             Directory.CreateDirectory(Path.Combine(d, "far"));
-            op.Transfer([other], Util.AsDirTarget(ws.ViaOtherVolume(Path.Combine(d, "far"))), true, default);
+            op.Transfer([other], ExactPath.AsDirTarget(ws.ViaOtherVolume(Path.Combine(d, "far"))), true, default);
         }
-        else op.Transfer([src], Util.AsDirTarget(Path.Combine(d, "other")), action == "overwrite-move", default);
+        else op.Transfer([src], ExactPath.AsDirTarget(Path.Combine(d, "other")), action == "overwrite-move", default);
 
         Assert.Equal("KEEP", File.ReadAllText(keep));
         Assert.True(File.GetAttributes(keep).HasFlag(FileAttributes.ReadOnly));

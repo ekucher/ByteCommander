@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using ByteCommander.Compare;
+using ByteCommander.Services;
 
 namespace ByteCommander.Tests;
 
@@ -197,8 +198,8 @@ public sealed class FolderComparerTests(TestWorkspace ws)
         File.WriteAllBytes(b, bytes);
         File.WriteAllBytes(c, bytes.AsSpan(0, 2_000_000).ToArray());
 
-        Assert.Equal(2_500_000L, Util.FirstDifference(a, b));
-        Assert.Equal(2_000_000L, Util.FirstDifference(a, c));
-        Assert.Null(Util.FirstDifference(a, a));
+        Assert.Equal(2_500_000L, SharedFile.FirstDifference(a, b));
+        Assert.Equal(2_000_000L, SharedFile.FirstDifference(a, c));
+        Assert.Null(SharedFile.FirstDifference(a, a));
     }
 }

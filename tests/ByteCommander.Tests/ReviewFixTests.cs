@@ -83,7 +83,7 @@ public sealed class ReviewFixTests(TestWorkspace ws)
         var created = new DateTime(2020, 5, 6, 7, 8, 9, DateTimeKind.Utc);
         File.SetCreationTimeUtc(p, created);
 
-        Util.WriteViaTemp(p, tmp => File.WriteAllText(tmp, "new"), keepDestinationMetadata: true);
+        AtomicWrite.WriteViaTemp(p, tmp => File.WriteAllText(tmp, "new"), keepDestinationMetadata: true);
 
         Assert.Equal("new", File.ReadAllText(p));
         Assert.True(File.GetAttributes(p).HasFlag(FileAttributes.Hidden));
@@ -101,7 +101,7 @@ public sealed class ReviewFixTests(TestWorkspace ws)
         TestWorkspace.CreateHardLink(b, a);
         File.SetAttributes(a, FileAttributes.Hidden);
 
-        Util.WriteViaTemp(a, tmp => File.WriteAllText(tmp, "new content"), keepDestinationMetadata: true);
+        AtomicWrite.WriteViaTemp(a, tmp => File.WriteAllText(tmp, "new content"), keepDestinationMetadata: true);
 
         Assert.Equal("new content", File.ReadAllText(a));
         Assert.Equal("new content", File.ReadAllText(b));
@@ -118,7 +118,7 @@ public sealed class ReviewFixTests(TestWorkspace ws)
         if (File.Exists(b)) File.Delete(b);
         TestWorkspace.CreateHardLink(b, a);
 
-        Util.WriteViaTemp(a, tmp => File.WriteAllText(tmp, "short"), keepDestinationMetadata: true);
+        AtomicWrite.WriteViaTemp(a, tmp => File.WriteAllText(tmp, "short"), keepDestinationMetadata: true);
 
         Assert.Equal("short", File.ReadAllText(b));
     }
@@ -128,7 +128,7 @@ public sealed class ReviewFixTests(TestWorkspace ws)
     {
         var p = WriteFile("keep.txt", Encoding.UTF8.GetBytes("original"));
 
-        Assert.Throws<IOException>(() => Util.WriteViaTemp(p, tmp =>
+        Assert.Throws<IOException>(() => AtomicWrite.WriteViaTemp(p, tmp =>
         {
             File.WriteAllText(tmp, "half-written");
             throw new IOException("Недостатньо місця на диску");

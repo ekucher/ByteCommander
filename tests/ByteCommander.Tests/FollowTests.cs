@@ -1,4 +1,5 @@
 using System.Text;
+using ByteCommander.Services;
 using ByteCommander.Viewer;
 
 namespace ByteCommander.Tests;
@@ -157,7 +158,7 @@ public sealed class FollowTests(TestWorkspace ws)
         // Захист від зациклення: якщо файл коротший, ніж вважає джерело (обрізали посеред читання),
         // сканер має закінчити, а не видавати нескінченні порожні рядки.
         var p = WriteFile("short.txt", "a\nb\n");
-        using var handle = Util.OpenSharedHandle(p);
+        using var handle = SharedFile.OpenSharedHandle(p);
         var sc = new LineScanner(handle, 0, end: 1_000_000, CodeUnitLayout.From(new UTF8Encoding(false)), TextRowSource.MaxLineBytes);
 
         int rows = 0;

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
 
@@ -84,7 +85,7 @@ public sealed class DataSafetyTests(TestWorkspace ws)
         var dstDir = Path.Combine(d, "dst");
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer(new[] { src }, Util.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dstDir) : dstDir), move, default);
+        op.Transfer(new[] { src }, ExactPath.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dstDir) : dstDir), move, default);
 
         var dst = Path.Combine(dstDir, "a.txt");
         Assert.Empty(op.Errors);
@@ -125,7 +126,7 @@ public sealed class DataSafetyTests(TestWorkspace ws)
         CreateJunction(link, outside);
         var op = Op(ConflictChoice.OverwriteAll);
 
-        op.Transfer(new[] { Path.Combine(d, "src", "data") }, Util.AsDirTarget(Path.Combine(d, "dst")), move, default);
+        op.Transfer(new[] { Path.Combine(d, "src", "data") }, ExactPath.AsDirTarget(Path.Combine(d, "dst")), move, default);
 
         AssertUntouched(outside);
         Assert.NotEmpty(op.Errors);
@@ -142,7 +143,7 @@ public sealed class DataSafetyTests(TestWorkspace ws)
         CreateJunction(link, real);
         var op = Op(ConflictChoice.Overwrite);
 
-        op.Transfer(new[] { Path.Combine(d, "src", "data") }, Util.AsDirTarget(link), false, default);
+        op.Transfer(new[] { Path.Combine(d, "src", "data") }, ExactPath.AsDirTarget(link), false, default);
 
         Assert.Empty(op.Errors);
         Assert.True(File.Exists(Path.Combine(real, "data", "sub", "canary.txt")));
@@ -193,7 +194,7 @@ public sealed class DataSafetyTests(TestWorkspace ws)
 
         // Без FileShare.Delete заміна файлу неможлива.
         using (Hold(dst, FileShare.Read))
-            op.Transfer(new[] { src }, Util.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dstDir) : dstDir), move, default);
+            op.Transfer(new[] { src }, ExactPath.AsDirTarget(otherVolume ? ws.ViaOtherVolume(dstDir) : dstDir), move, default);
 
         Assert.Single(op.Errors);
         Assert.Equal("OLD", File.ReadAllText(dst));
