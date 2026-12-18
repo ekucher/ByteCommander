@@ -90,6 +90,10 @@ sealed partial class FileCommands
 
     async Task OpenExternally(FileItem item)
     {
+        // З архіву чи сервера виконуваний файл запускається лише після підтвердження, як в OpenFromArchive/OpenFromServer.
+        if (item.IsVirtual && Executable.Contains(Path.GetExtension(item.Name))
+            && !Dialogs.Prompts.Confirm(owner, "Запуск із архіву чи сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих джерел можуть бути небезпечними.", "Запустити"))
+            return;
         var path = item.IsVirtual ? previews.GetValueOrDefault(item.FullPath) ?? await Fetch(item) : item.FullPath;
         if (path == null) return;
         try
