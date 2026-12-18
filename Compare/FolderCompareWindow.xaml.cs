@@ -45,7 +45,7 @@ public sealed class FolderRow
     static string Size(FileSystemInfo? f) => f switch
     {
         null => "",
-        FileInfo fi => Util.FormatSize(fi.Length),
+        FileInfo fi => SizeFormat.FormatSize(fi.Length),
         _ => "<DIR>",
     };
 
@@ -66,7 +66,7 @@ public partial class FolderCompareWindow : Window
     public FolderCompareWindow(string left, string right)
     {
         InitializeComponent();
-        Util.ApplyWindowTheme(this);
+        UiKit.ApplyWindowTheme(this);
         LeftPath.Text = left;
         RightPath.Text = right;
         LeftPath.KeyDown += PathBox_KeyDown;
@@ -81,8 +81,8 @@ public partial class FolderCompareWindow : Window
         _ = CompareAsync();
     }
 
-    string LeftRoot => Util.NormalizeDir(LeftPath.Text);
-    string RightRoot => Util.NormalizeDir(RightPath.Text);
+    string LeftRoot => ExactPath.NormalizeDir(LeftPath.Text);
+    string RightRoot => ExactPath.NormalizeDir(RightPath.Text);
 
     // =====================================================================
     // Сканування
@@ -141,7 +141,7 @@ public partial class FolderCompareWindow : Window
         if (root == null) return;
         var (s, d, lo, ro, nc) = FolderComparer.Count(root);
         StatusText.Text = root.Status == EntryStatus.Same
-            ? $"Каталоги однакові  ·  {Util.Count(s, "файл", "файли", "файлів")}"
+            ? $"Каталоги однакові  ·  {SizeFormat.Count(s, "файл", "файли", "файлів")}"
             : $"однакових {s}  ·  різних {d}  ·  лише зліва {lo}  ·  лише справа {ro}" + (nc > 0 ? $"  ·  не порівнювано (посилань) {nc}" : "") +
               (ByContentBox.IsChecked == true ? "  ·  порівняно за вмістом" : "  ·  порівняно за розміром і датою");
     }
@@ -257,7 +257,7 @@ public partial class FolderCompareWindow : Window
             return;
         }
         string srcRoot = toRight ? LeftRoot : RightRoot, dstRoot = toRight ? RightRoot : LeftRoot;
-        var what = Util.Describe(picked.Select(p => p.RelativePath).ToList());
+        var what = SizeFormat.Describe(picked.Select(p => p.RelativePath).ToList());
         if (!Dialogs.Confirm(this, toRight ? "Копіювати праворуч" : "Копіювати ліворуч",
                 $"Скопіювати {what} {(toRight ? "зліва направо" : "справа наліво")}?\nНаявні файли з того боку буде замінено.", "Копіювати"))
             return;
@@ -268,7 +268,7 @@ public partial class FolderCompareWindow : Window
             foreach (var g in groups)
             {
                 var sources = g.Select(p => Path.Combine(srcRoot, p.RelativePath)).ToArray();
-                op.Transfer(sources, Util.AsDirTarget(Util.Exact(Path.Combine(dstRoot, g.Key))), move: false, ct);
+                op.Transfer(sources, ExactPath.AsDirTarget(ExactPath.Exact(Path.Combine(dstRoot, g.Key))), move: false, ct);
             }
         });
         StatusText.Text = outcome.Canceled ? "Копіювання скасовано" : $"Скопійовано: {outcome.Summary}";
