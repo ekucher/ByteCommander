@@ -56,7 +56,7 @@ public sealed class SettingsTests
     }
 }
 
-public sealed class UtilTests
+public sealed class FormattingAndPathTests
 {
     [Theory]
     [InlineData(1, "файл")]
