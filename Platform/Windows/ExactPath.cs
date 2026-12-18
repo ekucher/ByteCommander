@@ -27,15 +27,15 @@ public static class ExactPath
     /// </summary>
     public static string Exact(string path)
     {
-        if (path.StartsWith(DevicePrefix) || !NeedsExact(path) || !Path.IsPathFullyQualified(path)) return path;
+        if (path.StartsWith(DevicePrefix, StringComparison.Ordinal) || !NeedsExact(path) || !Path.IsPathFullyQualified(path)) return path;
         var p = path.Replace('/', '\\');
-        return p.StartsWith(@"\\") ? UncDevicePrefix + p[2..] : DevicePrefix + p;
+        return p.StartsWith(@"\\", StringComparison.Ordinal) ? UncDevicePrefix + p[2..] : DevicePrefix + p;
     }
 
     /// <summary>Той самий шлях без префікса <c>\\?\</c> — для показу й порівняння рядків.</summary>
     public static string Plain(string path) =>
-        path.StartsWith(UncDevicePrefix) ? @"\\" + path[UncDevicePrefix.Length..]
-        : path.StartsWith(DevicePrefix) ? path[DevicePrefix.Length..]
+        path.StartsWith(UncDevicePrefix, StringComparison.Ordinal) ? @"\\" + path[UncDevicePrefix.Length..]
+        : path.StartsWith(DevicePrefix, StringComparison.Ordinal) ? path[DevicePrefix.Length..]
         : path;
 
     /// <summary>Каталог, у якому лежить <paramref name="path"/>, у вигляді, придатному для побудови нового імені.</summary>
@@ -49,7 +49,7 @@ public static class ExactPath
     {
         // Пробіл у кінці віддаленого імені — частина імені, тому прибираємо лише початкові.
         if (VfsPath.IsRemote(path)) return VfsPath.Parse(path.TrimStart()).ToString();
-        if (path.StartsWith(DevicePrefix))
+        if (path.StartsWith(DevicePrefix, StringComparison.Ordinal))
         {
             // Точний шлях із панелі: пробіл у кінці — частина імені, а не зайвий символ.
             if (NeedsExact(path)) return path.TrimEnd('\\', '/');
