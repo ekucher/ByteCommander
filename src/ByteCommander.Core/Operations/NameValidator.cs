@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace ByteCommander.Core.Operations;
 
 /// <summary>Вид імені, яке перевіряється: один сегмент (ім’я файлу чи каталогу) або відносний шлях з роздільниками.</summary>
@@ -25,6 +27,7 @@ public sealed record NameCheck(bool Ok, string? Error);
 public static class NameValidator
 {
     const string SeparatorChars = "\\/";
+    static readonly SearchValues<char> Separators = SearchValues.Create(SeparatorChars);
     const string ForbiddenChars = "<>\"|?*:";
 
     static readonly HashSet<string> ReservedBaseNames = BuildReservedNames();
@@ -36,7 +39,7 @@ public static class NameValidator
 
         if (kind == NameKind.Segment)
         {
-            if (name.IndexOfAny(SeparatorChars.ToCharArray()) >= 0)
+            if (name.AsSpan().IndexOfAny(Separators) >= 0)
                 return Fail("Ім’я не може містити роздільник «\\» або «/».");
             return CheckSegment(name);
         }
