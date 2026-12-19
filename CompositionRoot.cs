@@ -39,6 +39,7 @@ static class CompositionRoot
             return new ConnectionCatalog(saved.Connections, secrets, sp.GetRequiredService<ConnectionManager>(), saved.Save)
             {
                 Shares = new ShareCatalog(saved.Shares ??= new(), secrets, saved.Save),
+                CertificateTrustFile = CertificateTrustFile,
             };
         });
         services.AddSingleton(sp => new RemoteBrowser(sp.GetRequiredService<ConnectionManager>()));
@@ -46,13 +47,16 @@ static class CompositionRoot
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
+    static string CertificateTrustFile =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "trusted_certificates");
+
     static ConnectionManager Connections(AppSettings settings, IRemoteSecretStore secrets)
     {
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander");
         var ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "known_hosts");
         // ~/.ssh/known_hosts лише читається: нові ключі пишуться у власний файл застосунку.
         var hosts = new KnownHosts(Path.Combine(data, "known_hosts"), ssh);
-        return new ConnectionManager(ConnectionManager.DefaultFactory(hosts, Path.Combine(data, "trusted_certificates")),
+        return new ConnectionManager(ConnectionManager.DefaultFactory(hosts, CertificateTrustFile),
             secrets, new RemotePrompts(), settings.Connections);
     }
 }

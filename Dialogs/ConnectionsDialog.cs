@@ -13,7 +13,8 @@ public static class ConnectionsDialog
     sealed record Row(ConnectionProfile? Profile, ShareProfile? Share = null)
     {
         public string Name => Profile?.Name ?? Share!.Name;
-        public string Protocol => Profile is { } s ? VfsPath.Label(s.Protocol) : "SMB";
+        public string Protocol => Profile is not { } s ? "SMB"
+            : NextcloudAddress.TryRead(s, out _, out _, out _) ? "Nextcloud" : VfsPath.Label(s.Protocol);
         public string Server => Profile is { } p ? $"{p.Host}:{p.Port}" : Share!.Path;
         public string User => Profile?.User ?? Share!.User;
         public string Auth => Profile?.Auth switch
@@ -56,7 +57,7 @@ public static class ConnectionsDialog
             return column;
         }
         var nameColumn = Column("Назва", 190, nameof(Row.Name));
-        Column("Протокол", 80, nameof(Row.Protocol));
+        Column("Протокол", 100, nameof(Row.Protocol));
         var serverColumn = Column("Сервер", 220, nameof(Row.Server));
         var userColumn = Column("Користувач", 130, nameof(Row.User));
         Column("Вхід", 90, nameof(Row.Auth));
@@ -111,7 +112,7 @@ public static class ConnectionsDialog
             var request = ConnectDialog.Show(w, title, source?.Profile, p => catalog.Check(original?.Profile, p),
                 source?.Share, s => catalog.Shares!.Check(original?.Share, s),
                 // Зміна наявного запису не перетворює сервер на шару й навпаки.
-                original == null ? null : original.Share != null);
+                original == null ? null : original.Share != null, catalog.CertificateTrustFile);
             if (request == null) return;
             var password = request.SavePassword ? request.Password : null;
             Guard(() =>
@@ -160,7 +161,7 @@ public static class ConnectionsDialog
         // Вільну ширину ділять назва, сервер і користувач.
         list.SizeChanged += (_, _) =>
         {
-            double free = list.ActualWidth - 80 - 90 - 30;
+            double free = list.ActualWidth - 100 - 90 - 30;
             if (free <= 0) return;
             nameColumn.Width = free * 0.34;
             serverColumn.Width = free * 0.42;
