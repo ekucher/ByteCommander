@@ -1,10 +1,11 @@
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
 namespace ByteCommander.Tests;
 
 public sealed class CloudFoldersTests
 {
-    static CloudFolders.ShellFolder Folder(string? name, string? icon, string? target) => new(name, icon, target);
+    static ExplorerFolder Folder(string? name, string? icon, string? target) => new(name, icon, target);
 
     const string Icon = @"C:\Program Files\Nextcloud\nextcloud.exe";
 
@@ -21,6 +22,14 @@ public sealed class CloudFoldersTests
         ]);
 
         Assert.Equal([("Nextcloud", @"D:\NC"), ("Nextcloud2", @"E:\Work")], found);
+    }
+
+    [Fact]
+    public void Folder_is_offered_without_looking_at_its_drive()
+    {
+        var places = Drives.Places([("Nextcloud", @"\\no-such-server.invalid\share")]);
+
+        Assert.Contains(places, p => p.Title == "Nextcloud" && p.Path == @"\\no-such-server.invalid\share");
     }
 
     [Fact]

@@ -58,7 +58,9 @@ public static class Drives
     }
 
     /// <summary>Типові місця (домашній каталог, стіл, документи…), що існують на диску, у фіксованому порядку.</summary>
-    public static IReadOnlyList<(string Glyph, string Title, string Path)> Places()
+    public static IReadOnlyList<(string Glyph, string Title, string Path)> Places() => Places(CloudFolders.Nextcloud());
+
+    internal static IReadOnlyList<(string Glyph, string Title, string Path)> Places(IReadOnlyList<(string Title, string Path)> clouds)
     {
         var result = new List<(string Glyph, string Title, string Path)>();
         void Add(string glyph, string title, string? path)
@@ -73,7 +75,8 @@ public static class Drives
         Add("", "Завантаження", Path.Combine(home, "Downloads"));
         Add("", "Зображення", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
         Add("", "OneDrive", Environment.GetEnvironmentVariable("OneDrive"));
-        foreach (var (title, path) in CloudFolders.Nextcloud()) Add("\uE753", title, path);
+        // Без перевірки диска: тека клієнта може лежати на недоступному носії, а меню не повинно на нього чекати.
+        foreach (var (title, path) in clouds) result.Add(("\uE753", title, path));
         Add("", "Тимчасові файли", Path.GetTempPath());
         return result;
     }
