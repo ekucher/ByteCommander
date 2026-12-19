@@ -11,8 +11,8 @@ using ByteCommander.Services;
 namespace ByteCommander.Controls;
 
 /// <summary>
-/// Git у панелі: гілка в рядку шляху й колонка стану файлів. Стежить за списком панелі сам і за змінами в репозиторії
-/// (коміт чи push деінде); запит іде у фоні й скасовується новим. Помилка чи відсутність git панелі не заважають.
+/// Git у панелі: гілка в рядку шляху й колонка стану файлів. Стежить за списком панелі сам, за змінами у вкладених
+/// каталогах і в самому репозиторії (коміт чи push деінде); запит іде у фоні й скасовується новим. Помилка чи відсутність git панелі не заважають.
 /// </summary>
 sealed class GitColumn : IDisposable
 {
@@ -33,6 +33,10 @@ sealed class GitColumn : IDisposable
     readonly DispatcherTimer poll = new() { Interval = PollEvery };
     CancellationTokenSource? pending;
     long stamp;
+    /// <summary>Зміни в дереві перегляданого каталогу; їх забирає таймер, щоб потік подій не скасовував запит без кінця.</summary>
+    readonly DirectoryWatcher tree = new(recursive: true);
+    string watched = "";
+    volatile bool dirty;
     GitRepoStatus? shown;
     string shownPath = "";
     bool unavailable;
@@ -44,12 +48,14 @@ sealed class GitColumn : IDisposable
         this.service = service ?? new GitStatusService(new GitProcessRunner());
         itemsSource.AddValueChanged(list, OnItemsReplaced);
         poll.Tick += OnPoll;
+        tree.Changed += () => dirty = true;
     }
 
     public void Dispose()
     {
         itemsSource.RemoveValueChanged(list, OnItemsReplaced);
         poll.Stop();
+        tree.Dispose();
         pending?.Cancel();
         pending?.Dispose();
         pending = null;
@@ -65,7 +71,7 @@ sealed class GitColumn : IDisposable
         {
             var now = await Task.Run(() => GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
             if (!ReferenceEquals(repo, shown)) return; // уже показано інший стан — його запит сам запустить таймер
-            if (now != stamp) Refresh();
+            if (dirty || now != stamp) Refresh();
             else poll.Start();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -86,7 +92,12 @@ sealed class GitColumn : IDisposable
         Show(path, path == shownPath ? shown : null);
         // Мережа, сервер і «точні» імена: git або не зрозуміє шлях, або прочитає сусідню теку.
         if (unavailable || path.Length == 0 || VfsPath.IsRemote(path) || ExactPath.NeedsExact(path)
-            || UncPath.IsUnc(ExactPath.Plain(path))) return;
+            || UncPath.IsUnc(ExactPath.Plain(path)))
+        {
+            Watch("");
+            return;
+        }
+        Watch(path);
 
         var request = pending = new CancellationTokenSource();
         var token = request.Token; // джерело може бути звільнене наступним запитом раніше, ніж запуститься задача
@@ -94,11 +105,13 @@ sealed class GitColumn : IDisposable
         {
             await Task.Delay(Settle, token);
             var known = shown;
+            dirty = false;
             var (repo, seen) = await Task.Run(() => Query(path, known, token), token);
             if (token.IsCancellationRequested || path != currentPath()) return;
             stamp = seen;
             Show(path, repo);
             if (repo != null) poll.Start();
+            else Watch("");
         }
         catch (OperationCanceledException)
         {
@@ -112,6 +125,15 @@ sealed class GitColumn : IDisposable
         {
             // стан git — довідковий: панель працює без нього
         }
+    }
+
+    /// <summary>Стежить за деревом каталогу; порожній шлях — припиняє.</summary>
+    void Watch(string path)
+    {
+        if (path == watched) return;
+        watched = path;
+        if (path.Length == 0) tree.Dispose();
+        else tree.Watch(path);
     }
 
     /// <summary>
@@ -131,12 +153,10 @@ sealed class GitColumn : IDisposable
     void Show(string path, GitRepoStatus? repo)
     {
         (shownPath, shown) = (path, repo);
-        var states = repo?.Status.ForDirectory(repo.Prefix);
-        bool untracked = repo != null && repo.Status.IsInsideUntracked(repo.Prefix);
-        foreach (var item in list.Items.OfType<FileItem>())
-            item.GitState = item.IsParent || states == null ? GitFileState.None
-                : untracked ? GitFileState.Untracked
-                : states.GetValueOrDefault(item.Name);
+        var items = list.Items.OfType<FileItem>().ToList();
+        var states = repo?.ForListing(items.Where(i => !i.IsParent).Select(i => i.Name));
+        foreach (var item in items)
+            item.GitState = item.IsParent || states == null ? GitFileState.None : states.GetValueOrDefault(item.Name);
 
         branch.Visibility = repo == null ? Visibility.Collapsed : Visibility.Visible;
         branch.Text = repo?.Status.BranchText ?? "";

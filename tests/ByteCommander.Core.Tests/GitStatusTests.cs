@@ -144,6 +144,25 @@ public sealed class GitStatusExtensionsTests
     }
 }
 
+public sealed class GitListingTests
+{
+    static GitRepoStatus Inside(params string[] ignored) =>
+        new("new/", new GitStatus("main", null, null, 0, 0, [new GitEntry("new/", GitFileState.Untracked)]), "g", "g")
+        {
+            Ignored = ignored,
+        };
+
+    [Fact]
+    public void Ignored_entries_are_not_marked_inside_an_untracked_folder()
+    {
+        var states = Inside("debug.log", "onlylog/", "logs/x.log").ForListing(["a.txt", "debug.log", "onlylog", "logs"]);
+        Assert.Equal(["a.txt", "logs"], states.Keys.Order().ToArray());
+    }
+
+    [Fact]
+    public void Wholly_ignored_folder_has_no_marks() => Assert.Empty(Inside("./").ForListing(["e.txt"]));
+}
+
 public sealed class GitStatusServiceTests
 {
     sealed class FakeRunner(Func<IReadOnlyList<string>, GitCommandResult> reply) : IGitCommandRunner

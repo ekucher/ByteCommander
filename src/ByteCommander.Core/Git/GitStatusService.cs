@@ -15,6 +15,8 @@ public sealed class GitStatusService(IGitCommandRunner runner)
     static readonly string[] StatusArgs =
         ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignore-submodules=dirty"];
 
+    static readonly string[] IgnoredArgs = ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"];
+
     static readonly GitSetting[] Safe =
     [
         new("core.fsmonitor", "false"),
@@ -38,12 +40,17 @@ public sealed class GitStatusService(IGitCommandRunner runner)
         var filters = await runner.RunAsync(directory, FilterArgs, Safe, ct).ConfigureAwait(false);
         if (filters.ExitCode != 0 || !SettingsApplied(filters.Output)) return null;
 
-        var status = await runner.RunAsync(directory, StatusArgs, [.. Safe, .. DisableRepositoryFilters(filters.Output)], ct)
-            .ConfigureAwait(false);
+        GitSetting[] settings = [.. Safe, .. DisableRepositoryFilters(filters.Output)];
+        var status = await runner.RunAsync(directory, StatusArgs, settings, ct).ConfigureAwait(false);
         if (status.ExitCode != 0) return null;
         // Прибирається лише кінець рядка: пробіли можуть бути частиною імені теки.
-        return new GitRepoStatus(lines[0].TrimEnd('\r'), GitStatusParser.Parse(status.Output),
+        var repo = new GitRepoStatus(lines[0].TrimEnd('\r'), GitStatusParser.Parse(status.Output),
             lines[1].TrimEnd('\r'), lines[2].TrimEnd('\r'));
+        if (!repo.Status.IsInsideUntracked(repo.Prefix)) return repo;
+
+        var ignored = await runner.RunAsync(directory, IgnoredArgs, settings, ct).ConfigureAwait(false);
+        // Без списку ігнорованих краще не позначати нічого, ніж позначити зайве.
+        return repo with { Ignored = ignored.ExitCode == 0 ? ignored.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : ["./"] };
     }
 
     /// <summary>Чи є серед прочитаного параметр, переданий саме нами (область «command»).</summary>

@@ -93,6 +93,22 @@ public sealed class GitProcessRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Ignored_files_in_an_untracked_folder_are_not_marked()
+    {
+        Write(".gitignore", "*.log\ncache/\n");
+        CommitFile("root.txt");
+        foreach (var folder in new[] { "new/logs", "new/cache" }) Directory.CreateDirectory(Path.Combine(dir, folder));
+        foreach (var file in new[] { "new/a.txt", "new/debug.log", "new/logs/keep.txt", "new/cache/e.txt" }) Write(file, "1");
+
+        var inside = await service.QueryAsync(Path.Combine(dir, "new"), CancellationToken.None);
+        var states = inside!.ForListing(["a.txt", "debug.log", "logs", "cache"]);
+        Assert.Equal(["a.txt", "logs"], states.Keys.Order().ToArray());
+
+        var ignored = await service.QueryAsync(Path.Combine(dir, "new", "cache"), CancellationToken.None);
+        Assert.Empty(ignored!.ForListing(["e.txt"]));
+    }
+
+    [Fact]
     public async Task Leading_spaces_in_the_folder_name_are_kept()
     {
         Directory.CreateDirectory(Path.Combine(dir, " leading"));

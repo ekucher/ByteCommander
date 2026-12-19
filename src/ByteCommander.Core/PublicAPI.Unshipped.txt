@@ -488,3 +488,6 @@ ByteCommander.Core.Git.GitRepoStatus.Deconstruct(out string! Prefix, out ByteCom
 ByteCommander.Core.Git.GitRepoStatus.GitDirectory.get -> string!
 ByteCommander.Core.Git.GitRepoStatus.GitDirectory.init -> void
 ByteCommander.Core.Git.GitRepoStatus.GitRepoStatus(string! Prefix, ByteCommander.Core.Git.GitStatus! Status, string! GitDirectory, string! CommonDirectory) -> void
+ByteCommander.Core.Git.GitRepoStatus.Ignored.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Git.GitRepoStatus.Ignored.init -> void
+static ByteCommander.Core.Git.GitStatusExtensions.ForListing(this ByteCommander.Core.Git.GitRepoStatus! repo, System.Collections.Generic.IEnumerable<string!>! names) -> System.Collections.Generic.IReadOnlyDictionary<string!, ByteCommander.Core.Git.GitFileState>!

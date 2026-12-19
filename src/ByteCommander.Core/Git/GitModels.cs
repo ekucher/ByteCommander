@@ -47,7 +47,14 @@ public sealed record GitStatus(
 /// Статус репозиторію разом зі шляхом перегляданого каталогу відносно кореня («» або «src/app/») і каталогами git:
 /// власним для робочого дерева (index, HEAD) та спільним (refs; у worktree вони різні).
 /// </summary>
-public sealed record GitRepoStatus(string Prefix, GitStatus Status, string GitDirectory, string CommonDirectory);
+public sealed record GitRepoStatus(string Prefix, GitStatus Status, string GitDirectory, string CommonDirectory)
+{
+    /// <summary>
+    /// Ігноровані записи відносно перегляданого каталогу, як їх називає <c>git ls-files</c> (каталоги — з «/»,
+    /// «./» — увесь каталог). Заповнюється лише всередині невідстежуваного каталогу.
+    /// </summary>
+    public IReadOnlyList<string> Ignored { get; init; } = [];
+}
 
 public sealed record GitCommandResult(int ExitCode, string Output);
 

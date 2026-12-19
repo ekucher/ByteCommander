@@ -1,10 +1,10 @@
 namespace ByteCommander.Services;
 
 /// <summary>
-/// Спостерігач за вмістом одного каталогу (без підкаталогів). Подія <see cref="Changed"/> надходить із потоку пулу.
+/// Спостерігач за вмістом одного каталогу (типово без підкаталогів). Подія <see cref="Changed"/> надходить із потоку пулу.
 /// Шляхи, що не підтримують спостереження (мережеві/віртуальні) або не існують, мовчки ігноруються.
 /// </summary>
-public sealed class DirectoryWatcher : IDisposable
+public sealed class DirectoryWatcher(bool recursive = false) : IDisposable
 {
     FileSystemWatcher? watcher;
 
@@ -20,7 +20,7 @@ public sealed class DirectoryWatcher : IDisposable
         {
             var w = new FileSystemWatcher(path)
             {
-                IncludeSubdirectories = false,
+                IncludeSubdirectories = recursive,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size |
                                NotifyFilters.LastWrite | NotifyFilters.Attributes,
             };
@@ -29,6 +29,8 @@ public sealed class DirectoryWatcher : IDisposable
             w.Deleted += (_, _) => Raise();
             w.Changed += (_, _) => Raise();
             w.Renamed += (_, _) => Raise();
+            // У дереві подій буває багато: переповнення буфера теж означає зміну.
+            if (recursive) w.Error += (_, _) => Raise();
             w.EnableRaisingEvents = true;
             watcher = w;
         }

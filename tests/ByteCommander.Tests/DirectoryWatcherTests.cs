@@ -55,4 +55,18 @@ public sealed class DirectoryWatcherTests : IDisposable
 
         Assert.False(raised.Wait(TimeSpan.FromMilliseconds(700)));
     }
+
+    [Fact]
+    public void Recursive_watcher_reports_changes_in_subfolders()
+    {
+        var sub = Directory.CreateDirectory(Path.Combine(dir, "sub")).FullName;
+        using var changed = new ManualResetEventSlim();
+        using var w = new DirectoryWatcher(recursive: true);
+        w.Changed += changed.Set;
+        w.Watch(dir);
+
+        File.WriteAllText(Path.Combine(sub, "a.txt"), "x");
+
+        Assert.True(changed.Wait(TimeSpan.FromSeconds(10)));
+    }
 }
