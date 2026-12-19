@@ -248,10 +248,22 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 Діалоги: `Dialogs/ConflictPrompt`, `Dialogs/BookmarksMenu`, `Dialogs/PaletteEntries`. Спільні UI-хелпери: `Themes/UiKit.FindAncestor`, `UiKit.MakeFKeyButton`;
 `FileItem.CarryOver` переносить позначення й розміри при оновленні списку.
 
+## Git (ADR-8, етап 1 — лише читання)
+
+| Поле | Контракт |
+|---|---|
+| Відповідальність | Стан репозиторію для перегляданого каталогу: гілка, ahead/behind, стан файлів. Розбір `git status --porcelain=v2 --branch -z`. |
+| Звідки | `src/ByteCommander.Core/Git/`; запуск процесу — `Platform/Windows/GitProcessRunner`; відображення — `Controls/GitColumn` |
+| Публічний API | `GitStatusService.QueryAsync(dir, ct) → GitRepoStatus?`; порт `IGitCommandRunner` |
+| Залежності | лише BCL; процес запускається через порт |
+| Помилки | не репозиторій, помилка чи тайм-аут git → `null`; git не встановлено → `GitUnavailableException`; скасування → `OperationCanceledException` |
+| Безпека | лише читання; конфігурація репозиторію не запускає команд; `git.exe` — за повним шляхом |
+| Тести | розбір, `ForDirectory`, сервіс із підміненим runner; інтеграційні з реальним git |
+
 ## Майбутні модулі (створюються лише за ADR відповідної фази)
 
 Security (CredentialStore, KnownHosts, LogRedactor — ADR-5), Sync (SyncPlanner, стан — ADR-3),
-Providers.Sftp (ADR-4), Archive provider (ADR-7), Plugin.Abstractions + хост (ADR-6), Git (ADR-8).
+Providers.Sftp (ADR-4), Archive provider (ADR-7), Plugin.Abstractions + хост (ADR-6).
 Кожен отримує картку за цим шаблоном до першого PR з кодом.
 
 > **G3 (composition root):** `CompositionRoot` у застосунку реєструє `AppSettings`, `PanelOptions`, `BookmarkList`, `CommandHistory` (ADR-0018, розділ «Реалізація (G3)»).

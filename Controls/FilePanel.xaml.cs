@@ -30,6 +30,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     public event Action<FilePanel, string[], string, bool>? FilesDropped;
 
     List<FileItem> allItems = new();
+    readonly GitColumn git;
     ObservableCollection<FileItem> items = new();
     /// <summary>Показаний перегляд: сортування й фільтр панелі (з прапорцем AsyncNavigation — перегляд моделі активної вкладки).</summary>
     Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
@@ -67,6 +68,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
             [SortKey.Size] = (ColSize, "Розмір"),
             [SortKey.Date] = (ColDate, "Змінено"),
         };
+        git = new(List, ColGit, PathBar.BranchText, () => CurrentPath, () => List_SizeChanged(List, null!));
         watcher.Changed += () => Dispatcher.InvokeAsync(ScheduleRefresh);
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         refreshTimer.Tick += (_, _) =>
@@ -672,7 +674,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     void List_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        double others = ColExt.ActualWidth + ColSize.ActualWidth + ColDate.ActualWidth + ColAttr.ActualWidth;
+        double others = ColExt.ActualWidth + ColSize.ActualWidth + ColDate.ActualWidth + ColAttr.ActualWidth + ColGit.ActualWidth;
         ColName.Width = Math.Max(140, List.ActualWidth - others - 24);
     }
 }

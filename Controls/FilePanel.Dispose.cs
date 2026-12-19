@@ -8,6 +8,7 @@ public partial class FilePanel
     {
         watcher.Dispose();
         nav.Dispose();
+        git.Dispose();
         GC.SuppressFinalize(this);
     }
 }

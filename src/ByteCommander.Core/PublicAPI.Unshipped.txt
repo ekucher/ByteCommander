@@ -383,3 +383,111 @@ ByteCommander.Core.Vfs.IRemoteHasher.HashAsync(string! path, System.Security.Cry
 ByteCommander.Core.Vfs.SftpProvider.HashAsync(string! path, System.Security.Cryptography.HashAlgorithmName algorithm, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string?>!
 ByteCommander.Core.Common.LaunchPolicy
 static ByteCommander.Core.Common.LaunchPolicy.NeedsConfirmation(string! fileName) -> bool
+ByteCommander.Core.Git.GitCommandResult
+ByteCommander.Core.Git.GitCommandResult.<Clone>$() -> ByteCommander.Core.Git.GitCommandResult!
+ByteCommander.Core.Git.GitCommandResult.Deconstruct(out int ExitCode, out string! Output) -> void
+ByteCommander.Core.Git.GitCommandResult.Equals(ByteCommander.Core.Git.GitCommandResult? other) -> bool
+ByteCommander.Core.Git.GitCommandResult.ExitCode.get -> int
+ByteCommander.Core.Git.GitCommandResult.ExitCode.init -> void
+ByteCommander.Core.Git.GitCommandResult.GitCommandResult(int ExitCode, string! Output) -> void
+ByteCommander.Core.Git.GitCommandResult.Output.get -> string!
+ByteCommander.Core.Git.GitCommandResult.Output.init -> void
+ByteCommander.Core.Git.GitEntry
+ByteCommander.Core.Git.GitEntry.<Clone>$() -> ByteCommander.Core.Git.GitEntry!
+ByteCommander.Core.Git.GitEntry.Deconstruct(out string! Path, out ByteCommander.Core.Git.GitFileState State) -> void
+ByteCommander.Core.Git.GitEntry.Equals(ByteCommander.Core.Git.GitEntry? other) -> bool
+ByteCommander.Core.Git.GitEntry.GitEntry(string! Path, ByteCommander.Core.Git.GitFileState State) -> void
+ByteCommander.Core.Git.GitEntry.Path.get -> string!
+ByteCommander.Core.Git.GitEntry.Path.init -> void
+ByteCommander.Core.Git.GitEntry.State.get -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitEntry.State.init -> void
+ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.Added = 2 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.Conflict = 6 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.ContainsChanges = 7 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.Deleted = 3 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.Modified = 1 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.None = 0 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.Renamed = 4 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitFileState.Untracked = 5 -> ByteCommander.Core.Git.GitFileState
+ByteCommander.Core.Git.GitRepoStatus
+ByteCommander.Core.Git.GitRepoStatus.<Clone>$() -> ByteCommander.Core.Git.GitRepoStatus!
+ByteCommander.Core.Git.GitRepoStatus.Equals(ByteCommander.Core.Git.GitRepoStatus? other) -> bool
+ByteCommander.Core.Git.GitRepoStatus.Prefix.get -> string!
+ByteCommander.Core.Git.GitRepoStatus.Prefix.init -> void
+ByteCommander.Core.Git.GitRepoStatus.Status.get -> ByteCommander.Core.Git.GitStatus!
+ByteCommander.Core.Git.GitRepoStatus.Status.init -> void
+ByteCommander.Core.Git.GitSetting
+ByteCommander.Core.Git.GitSetting.<Clone>$() -> ByteCommander.Core.Git.GitSetting!
+ByteCommander.Core.Git.GitSetting.Deconstruct(out string! Key, out string! Value) -> void
+ByteCommander.Core.Git.GitSetting.Equals(ByteCommander.Core.Git.GitSetting? other) -> bool
+ByteCommander.Core.Git.GitSetting.GitSetting(string! Key, string! Value) -> void
+ByteCommander.Core.Git.GitSetting.Key.get -> string!
+ByteCommander.Core.Git.GitSetting.Key.init -> void
+ByteCommander.Core.Git.GitSetting.Value.get -> string!
+ByteCommander.Core.Git.GitSetting.Value.init -> void
+ByteCommander.Core.Git.GitStatus
+ByteCommander.Core.Git.GitStatus.<Clone>$() -> ByteCommander.Core.Git.GitStatus!
+ByteCommander.Core.Git.GitStatus.Ahead.get -> int
+ByteCommander.Core.Git.GitStatus.Ahead.init -> void
+ByteCommander.Core.Git.GitStatus.Behind.get -> int
+ByteCommander.Core.Git.GitStatus.Behind.init -> void
+ByteCommander.Core.Git.GitStatus.BranchText.get -> string!
+ByteCommander.Core.Git.GitStatus.Deconstruct(out string! Head, out string? Oid, out string? Upstream, out int Ahead, out int Behind, out System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Git.GitEntry!>! Entries) -> void
+ByteCommander.Core.Git.GitStatus.Entries.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Git.GitEntry!>!
+ByteCommander.Core.Git.GitStatus.Entries.init -> void
+ByteCommander.Core.Git.GitStatus.Equals(ByteCommander.Core.Git.GitStatus? other) -> bool
+ByteCommander.Core.Git.GitStatus.GitStatus(string! Head, string? Oid, string? Upstream, int Ahead, int Behind, System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Git.GitEntry!>! Entries) -> void
+ByteCommander.Core.Git.GitStatus.Head.get -> string!
+ByteCommander.Core.Git.GitStatus.Head.init -> void
+ByteCommander.Core.Git.GitStatus.IsDetached.get -> bool
+ByteCommander.Core.Git.GitStatus.Oid.get -> string?
+ByteCommander.Core.Git.GitStatus.Oid.init -> void
+ByteCommander.Core.Git.GitStatus.Upstream.get -> string?
+ByteCommander.Core.Git.GitStatus.Upstream.init -> void
+ByteCommander.Core.Git.GitStatusExtensions
+ByteCommander.Core.Git.GitStatusParser
+ByteCommander.Core.Git.GitStatusService
+ByteCommander.Core.Git.GitStatusService.GitStatusService(ByteCommander.Core.Git.IGitCommandRunner! runner) -> void
+ByteCommander.Core.Git.GitStatusService.QueryAsync(string! directory, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Git.GitRepoStatus?>!
+ByteCommander.Core.Git.GitUnavailableException
+ByteCommander.Core.Git.GitUnavailableException.GitUnavailableException(string! message, System.Exception? inner = null) -> void
+ByteCommander.Core.Git.IGitCommandRunner
+ByteCommander.Core.Git.IGitCommandRunner.RunAsync(string! workingDirectory, System.Collections.Generic.IReadOnlyList<string!>! arguments, System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Git.GitSetting!>! settings, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Git.GitCommandResult!>!
+override ByteCommander.Core.Git.GitCommandResult.Equals(object? obj) -> bool
+override ByteCommander.Core.Git.GitCommandResult.GetHashCode() -> int
+override ByteCommander.Core.Git.GitCommandResult.ToString() -> string!
+override ByteCommander.Core.Git.GitEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Git.GitEntry.GetHashCode() -> int
+override ByteCommander.Core.Git.GitEntry.ToString() -> string!
+override ByteCommander.Core.Git.GitRepoStatus.Equals(object? obj) -> bool
+override ByteCommander.Core.Git.GitRepoStatus.GetHashCode() -> int
+override ByteCommander.Core.Git.GitRepoStatus.ToString() -> string!
+override ByteCommander.Core.Git.GitSetting.Equals(object? obj) -> bool
+override ByteCommander.Core.Git.GitSetting.GetHashCode() -> int
+override ByteCommander.Core.Git.GitSetting.ToString() -> string!
+override ByteCommander.Core.Git.GitStatus.Equals(object? obj) -> bool
+override ByteCommander.Core.Git.GitStatus.GetHashCode() -> int
+override ByteCommander.Core.Git.GitStatus.ToString() -> string!
+static ByteCommander.Core.Git.GitCommandResult.operator !=(ByteCommander.Core.Git.GitCommandResult? left, ByteCommander.Core.Git.GitCommandResult? right) -> bool
+static ByteCommander.Core.Git.GitCommandResult.operator ==(ByteCommander.Core.Git.GitCommandResult? left, ByteCommander.Core.Git.GitCommandResult? right) -> bool
+static ByteCommander.Core.Git.GitEntry.operator !=(ByteCommander.Core.Git.GitEntry? left, ByteCommander.Core.Git.GitEntry? right) -> bool
+static ByteCommander.Core.Git.GitEntry.operator ==(ByteCommander.Core.Git.GitEntry? left, ByteCommander.Core.Git.GitEntry? right) -> bool
+static ByteCommander.Core.Git.GitRepoStatus.operator !=(ByteCommander.Core.Git.GitRepoStatus? left, ByteCommander.Core.Git.GitRepoStatus? right) -> bool
+static ByteCommander.Core.Git.GitRepoStatus.operator ==(ByteCommander.Core.Git.GitRepoStatus? left, ByteCommander.Core.Git.GitRepoStatus? right) -> bool
+static ByteCommander.Core.Git.GitSetting.operator !=(ByteCommander.Core.Git.GitSetting? left, ByteCommander.Core.Git.GitSetting? right) -> bool
+static ByteCommander.Core.Git.GitSetting.operator ==(ByteCommander.Core.Git.GitSetting? left, ByteCommander.Core.Git.GitSetting? right) -> bool
+static ByteCommander.Core.Git.GitStatus.operator !=(ByteCommander.Core.Git.GitStatus? left, ByteCommander.Core.Git.GitStatus? right) -> bool
+static ByteCommander.Core.Git.GitStatus.operator ==(ByteCommander.Core.Git.GitStatus? left, ByteCommander.Core.Git.GitStatus? right) -> bool
+static ByteCommander.Core.Git.GitStatusExtensions.ForDirectory(this ByteCommander.Core.Git.GitStatus! status, string! prefix) -> System.Collections.Generic.Dictionary<string!, ByteCommander.Core.Git.GitFileState>!
+static ByteCommander.Core.Git.GitStatusExtensions.IsInsideUntracked(this ByteCommander.Core.Git.GitStatus! status, string! prefix) -> bool
+static ByteCommander.Core.Git.GitStatusParser.Parse(string! output) -> ByteCommander.Core.Git.GitStatus!
+ByteCommander.Core.Git.GitRepoStatus.CommonDirectory.get -> string!
+ByteCommander.Core.Git.GitRepoStatus.CommonDirectory.init -> void
+ByteCommander.Core.Git.GitRepoStatus.Deconstruct(out string! Prefix, out ByteCommander.Core.Git.GitStatus! Status, out string! GitDirectory, out string! CommonDirectory) -> void
+ByteCommander.Core.Git.GitRepoStatus.GitDirectory.get -> string!
+ByteCommander.Core.Git.GitRepoStatus.GitDirectory.init -> void
+ByteCommander.Core.Git.GitRepoStatus.GitRepoStatus(string! Prefix, ByteCommander.Core.Git.GitStatus! Status, string! GitDirectory, string! CommonDirectory) -> void
+ByteCommander.Core.Git.GitRepoStatus.Ignored.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Git.GitRepoStatus.Ignored.init -> void
+static ByteCommander.Core.Git.GitStatusExtensions.ForListing(this ByteCommander.Core.Git.GitRepoStatus! repo, System.Collections.Generic.IEnumerable<string!>! names) -> System.Collections.Generic.IReadOnlyDictionary<string!, ByteCommander.Core.Git.GitFileState>!
