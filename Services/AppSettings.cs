@@ -47,8 +47,29 @@ public sealed class AppSettings
     /// <summary>Порядок кнопок між панелями після перетягування; порожній — типовий.</summary>
     public List<string> ToolbarOrder { get; set; } = new();
     public FeatureFlags Features { get; set; } = new();
-    /// <summary>Збережені підключення FTP/SFTP — без паролів (ADR-0005).</summary>
-    public List<Core.Vfs.ConnectionProfile> Connections { get; set; } = new();
+    /// <summary>Збережені підключення FTP/SFTP/WebDAV — без паролів (ADR-0005).</summary>
+    [JsonIgnore]
+    public List<Core.Vfs.ConnectionProfile> Connections { get; } = new();
+
+    /// <summary>
+    /// WebDAV пишеться окремим списком (ADR-0025): старіша версія не знає цих протоколів і, побачивши їх у
+    /// «Connections», не прочитала б увесь файл налаштувань.
+    /// </summary>
+    [JsonPropertyName("Connections")]
+    public List<Core.Vfs.ConnectionProfile> StoredConnections
+    {
+        get => Connections.Where(p => !IsWebDav(p)).ToList();
+        set => Connections.AddRange(value ?? []);
+    }
+
+    public List<Core.Vfs.ConnectionProfile> WebDavConnections
+    {
+        get => Connections.Where(IsWebDav).ToList();
+        set => Connections.AddRange(value ?? []);
+    }
+
+    static bool IsWebDav(Core.Vfs.ConnectionProfile profile) =>
+        profile.Protocol is Core.Vfs.RemoteProtocol.WebDavs or Core.Vfs.RemoteProtocol.WebDav;
     /// <summary>Збережені SMB-шари (ADR-0024); паролі — в диспетчері облікових даних Windows.</summary>
     public List<Core.Vfs.ShareProfile> Shares { get; set; } = new();
 

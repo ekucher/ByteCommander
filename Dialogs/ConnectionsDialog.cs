@@ -13,7 +13,7 @@ public static class ConnectionsDialog
     sealed record Row(ConnectionProfile? Profile, ShareProfile? Share = null)
     {
         public string Name => Profile?.Name ?? Share!.Name;
-        public string Protocol => Profile?.Protocol.ToString().ToUpperInvariant() ?? "SMB";
+        public string Protocol => Profile is { } s ? VfsPath.Label(s.Protocol) : "SMB";
         public string Server => Profile is { } p ? $"{p.Host}:{p.Port}" : Share!.Path;
         public string User => Profile?.User ?? Share!.User;
         public string Auth => Profile?.Auth switch

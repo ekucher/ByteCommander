@@ -524,3 +524,19 @@ override ByteCommander.Core.Vfs.ShareCredential.ToString() -> string!
 static ByteCommander.Core.Vfs.ShareCatalog.Normalize(string! path) -> string!
 static ByteCommander.Core.Vfs.ShareCredential.operator !=(ByteCommander.Core.Vfs.ShareCredential? left, ByteCommander.Core.Vfs.ShareCredential? right) -> bool
 static ByteCommander.Core.Vfs.ShareCredential.operator ==(ByteCommander.Core.Vfs.ShareCredential? left, ByteCommander.Core.Vfs.ShareCredential? right) -> bool
+ByteCommander.Core.Vfs.RemoteProtocol.WebDav = 4 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.RemoteProtocol.WebDavs = 3 -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.WebDavProvider
+ByteCommander.Core.Vfs.WebDavProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.DeleteFileAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.Dispose() -> void
+ByteCommander.Core.Vfs.WebDavProvider.DownloadAsync(string! path, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.IsConnected.get -> bool
+ByteCommander.Core.Vfs.WebDavProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.WebDavProvider.RenameAsync(string! from, string! to, bool overwrite, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.SetModifiedAsync(string! path, System.DateTime utc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+ByteCommander.Core.Vfs.WebDavProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+static ByteCommander.Core.Vfs.VfsPath.Label(ByteCommander.Core.Vfs.RemoteProtocol protocol) -> string!
+static ByteCommander.Core.Vfs.WebDavProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.WebDavProvider!>!

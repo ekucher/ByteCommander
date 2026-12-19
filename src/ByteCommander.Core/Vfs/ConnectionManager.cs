@@ -36,6 +36,8 @@ public sealed class ConnectionManager(
         var noShell = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         return async (profile, secret, ct) =>
         {
+            if (profile.Protocol is RemoteProtocol.WebDavs or RemoteProtocol.WebDav)
+                return await WebDavProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
             if (profile.Protocol != RemoteProtocol.Sftp)
                 return await FtpProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
             var provider = await SftpProvider.ConnectAsync(profile, secret, hosts, ct).ConfigureAwait(false);
@@ -108,6 +110,8 @@ public sealed class ConnectionManager(
             Port = path.Port,
             User = path.User,
             Auth = path.Protocol == RemoteProtocol.Sftp ? RemoteAuth.Agent : RemoteAuth.Password,
+            // WebDAV буває лише за вкладеним шляхом, тож перевіряється саме запитаний.
+            Directory = path.Path,
         };
     }
 

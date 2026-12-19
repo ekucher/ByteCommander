@@ -18,6 +18,12 @@ public sealed class VfsRequiresAttribute(string variable, params string[] keys) 
         if (method.Method.GetCustomAttributes(typeof(VfsExactNamesAttribute).AssemblyQualifiedName).Any()
             && method.TestClass.Class.GetCustomAttributes(typeof(VfsInexactNamesAttribute).AssemblyQualifiedName).Any())
             return "Формат LIST не передає такі імена однозначно.";
+        if (method.Method.GetCustomAttributes(typeof(VfsNeedsLinksAttribute).AssemblyQualifiedName).Any()
+            && method.TestClass.Class.GetCustomAttributes(typeof(VfsNoLinksAttribute).AssemblyQualifiedName).Any())
+            return "Протокол не показує символьних посилань.";
+        if (method.Method.GetCustomAttributes(typeof(VfsNeedsTimeAttribute).AssemblyQualifiedName).Any()
+            && method.TestClass.Class.GetCustomAttributes(typeof(VfsNoTimeAttribute).AssemblyQualifiedName).Any())
+            return "Протокол не дає встановити час зміни.";
         foreach (var attribute in method.TestClass.Class.GetCustomAttributes(typeof(VfsRequiresAttribute).AssemblyQualifiedName))
         {
             var arguments = attribute.GetConstructorArguments().ToArray();
@@ -39,6 +45,18 @@ public sealed class VfsExactNamesAttribute : Attribute;
 /// <summary>Сервер стенда віддає лише LIST: тести <see cref="VfsExactNamesAttribute"/> пропускаються.</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class VfsInexactNamesAttribute : Attribute;
+
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class VfsNeedsLinksAttribute : Attribute;
+
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class VfsNoLinksAttribute : Attribute;
+
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class VfsNeedsTimeAttribute : Attribute;
+
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class VfsNoTimeAttribute : Attribute;
 
 [XunitTestCaseDiscoverer("ByteCommander.Core.Tests.VfsFactDiscoverer", "ByteCommander.Core.Tests")]
 public sealed class VfsFactAttribute : FactAttribute;
