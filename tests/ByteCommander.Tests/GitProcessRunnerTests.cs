@@ -1,0 +1,113 @@
+using System.Diagnostics;
+using ByteCommander.Core.Git;
+using ByteCommander.Platform.Windows;
+
+namespace ByteCommander.Tests;
+
+/// <summary>Інтеграційні перевірки з реальним git (на CI-раннері Windows він є).</summary>
+public sealed class GitProcessRunnerTests : IDisposable
+{
+    readonly TestWorkspace ws = new();
+    readonly string dir;
+    readonly GitStatusService service = new(new GitProcessRunner());
+
+    public GitProcessRunnerTests()
+    {
+        dir = Path.Combine(ws.Root, "repo");
+        Directory.CreateDirectory(dir);
+    }
+
+    public void Dispose()
+    {
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            File.SetAttributes(f, FileAttributes.Normal);
+        ws.Dispose();
+    }
+
+    /// <summary>Підготовка репозиторію звичайним git: сам runner навмисно вимикає все, що тут налаштовується.</summary>
+    void Git(params string[] args)
+    {
+        var psi = new ProcessStartInfo("git") { WorkingDirectory = dir, UseShellExecute = false, RedirectStandardError = true };
+        foreach (var a in new[] { "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false" }.Concat(args))
+            psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        var errors = p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        Assert.True(p.ExitCode == 0, $"git {string.Join(' ', args)}: {errors}");
+    }
+
+    void Write(string name, string text) => File.WriteAllText(Path.Combine(dir, name), text);
+
+    void CommitFile(string name)
+    {
+        Git("init", "-q", "-b", "main");
+        Write(name, "1");
+        Git("add", ".");
+        Git("commit", "-q", "-m", "init");
+    }
+
+    [Fact]
+    public async Task Real_repository_status_is_read_with_unicode_names_and_subdirectory_prefix()
+    {
+        Directory.CreateDirectory(Path.Combine(dir, "sub"));
+        Write("sub/файл.txt", "1");
+        CommitFile("tracked.txt");
+        Write("tracked.txt", "22");
+        Write("sub/файл.txt", "22");
+        Write("new file.txt", "x");
+
+        var root = await service.QueryAsync(dir, CancellationToken.None);
+        Assert.NotNull(root);
+        Assert.Equal("main", root.Status.Head);
+        var states = root.Status.ForDirectory(root.Prefix);
+        Assert.Equal(GitFileState.Modified, states["tracked.txt"]);
+        Assert.Equal(GitFileState.Untracked, states["new file.txt"]);
+        Assert.Equal(GitFileState.ContainsChanges, states["sub"]);
+
+        var sub = await service.QueryAsync(Path.Combine(dir, "sub"), CancellationToken.None);
+        Assert.Equal("sub/", sub!.Prefix);
+        Assert.Equal(GitFileState.Modified, sub.Status.ForDirectory(sub.Prefix)["файл.txt"]);
+    }
+
+    /// <summary>Конфігурація чужого репозиторію не повинна нічого запускати: її команда лишила б файл-мітку.</summary>
+    [Theory]
+    [InlineData("core.fsmonitor")]
+    [InlineData("filter.evil.clean")]
+    [InlineData("filter.evil.process")]
+    public async Task Commands_from_repository_config_are_not_run(string key)
+    {
+        Write(".gitattributes", "*.txt filter=evil");
+        CommitFile("a.txt");
+        var marker = Path.Combine(ws.Root, "ran.txt");
+        Git("config", key, $"echo x > '{marker.Replace('\\', '/')}'; false");
+        if (key.StartsWith("filter.", StringComparison.Ordinal)) Git("config", "filter.evil.required", "true");
+        // Той самий розмір, інший час: щоб дізнатися, чи файл змінено, git мусить прочитати його вміст.
+        Write("a.txt", "2");
+        File.SetLastWriteTimeUtc(Path.Combine(dir, "a.txt"), DateTime.UtcNow.AddMinutes(5));
+
+        var result = await service.QueryAsync(dir, CancellationToken.None);
+
+        Assert.False(File.Exists(marker), $"git виконав команду з {key}");
+        Assert.Equal(GitFileState.Modified, result!.Status.ForDirectory("")["a.txt"]);
+    }
+
+    [Fact]
+    public async Task Directory_outside_repository_and_missing_directory_return_null()
+    {
+        Assert.Null(await service.QueryAsync(dir, CancellationToken.None));
+        Assert.Null(await service.QueryAsync(Path.Combine(dir, "немає"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Canceled_token_throws()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.QueryAsync(dir, cts.Token));
+    }
+
+    [Fact]
+    public void Git_is_taken_only_from_absolute_path_entries() =>
+        Assert.Equal(@"C:\tools\git.exe",
+            GitProcessRunner.FindOnPath(@".;bin;""C:\tools"";C:\other", p => p.EndsWith("git.exe", StringComparison.Ordinal)));
+}
