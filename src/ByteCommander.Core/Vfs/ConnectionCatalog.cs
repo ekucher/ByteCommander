@@ -14,6 +14,9 @@ public sealed class ConnectionCatalog(
     public IReadOnlyList<ConnectionProfile> Items => profiles.ToList();
 
     /// <summary>Збережені SMB-шари: той самий менеджер підключень, окремий список у налаштуваннях.</summary>
+    /// <summary>Файл прийнятих сертифікатів — для входу в Nextcloud із вікна підключення.</summary>
+    public string CertificateTrustFile { get; init; } = "";
+
     public ShareCatalog? Shares { get; init; }
 
     /// <param name="original">Профіль, який змінюють; null — новий.</param>

@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Security;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 
 namespace ByteCommander.Core.Vfs;
 
@@ -9,10 +7,10 @@ namespace ByteCommander.Core.Vfs;
 /// WebDAV поверх <see cref="HttpClient"/> (ADR-0025). Символьних посилань протокол не показує, а час зміни
 /// стандартними засобами не встановлюється.
 /// </summary>
-public sealed class WebDavProvider : IFileProvider
+public sealed partial class WebDavProvider : IFileProvider
 {
     /// <summary>Тайм-аут запиту без передачі файлу й найбільша відповідь PROPFIND.</summary>
-    internal sealed record Limits(TimeSpan Timeout, long MaxListing);
+    internal sealed record Limits(TimeSpan Timeout, long MaxListing, int ChunkSize = 10 * 1024 * 1024);
 
     static readonly Limits Default = new(TimeSpan.FromSeconds(60), 64 * 1024 * 1024);
 
@@ -42,31 +40,12 @@ public sealed class WebDavProvider : IFileProvider
         var scheme = profile.Protocol == RemoteProtocol.WebDavs ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
         var server = new UriBuilder(scheme, profile.Host, profile.Port).Uri;
         Exception? refused = null;
-        var handler = new SocketsHttpHandler
-        {
-            // Переспрямування могло б винести пароль на інший сервер.
-            AllowAutoRedirect = false,
-            ConnectTimeout = TimeSpan.FromSeconds(20),
-            PreAuthenticate = true,
-        };
+        var handler = WebDavHandler.Create(profile.Host, profile.Port, trustFile, ex => refused = ex);
         if (profile.User.Length > 0)
         {
             var credential = new NetworkCredential(profile.User, password ?? "");
             handler.Credentials = new CredentialCache { { server, "Basic", credential }, { server, "Digest", credential } };
         }
-        handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
-        {
-            if (errors == SslPolicyErrors.None) return true;
-            if (certificate == null) return false;
-            var endpoint = $"{profile.Host}:{profile.Port}";
-            var print = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
-            var entry = $"{endpoint} {print}";
-            if (File.Exists(trustFile) && File.ReadLines(trustFile).Contains(entry)) return true;
-            refused = new RemoteTrustException(
-                $"Сертифікат сервера не пройшов перевірку ({errors}):\n{endpoint}\n{certificate.Subject}\nSHA256 {print}",
-                () => KnownHosts.AppendLine(trustFile, entry));
-            return false;
-        };
 
         var provider = new WebDavProvider(new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan }, server, limits);
         try
@@ -85,8 +64,7 @@ public sealed class WebDavProvider : IFileProvider
             // 404 — сервер є, але каталогу немає: про це скаже перелік. У корені сервера WebDAV може й не бути
             // (Nextcloud): там перевіряються лише сертифікат і вхід.
             bool accepted = response.StatusCode is HttpStatusCode.MultiStatus or HttpStatusCode.NotFound
-                            || (path == "/" && response.StatusCode is HttpStatusCode.Found or HttpStatusCode.MovedPermanently
-                                    or HttpStatusCode.Forbidden or HttpStatusCode.MethodNotAllowed);
+                            || IsPlainRoot(path, response.StatusCode);
             if (!accepted) throw Failed(path, response);
             return provider;
         }
@@ -111,6 +89,11 @@ public sealed class WebDavProvider : IFileProvider
     public async Task<VfsEntry?> StatAsync(string path, CancellationToken ct) =>
         (await QueryAsync(path, 0, ct).ConfigureAwait(false))?.Self;
 
+    /// <summary>У корені сервера WebDAV може й не бути (Nextcloud): тоді сервер відповідає одним із цих кодів.</summary>
+    static bool IsPlainRoot(string path, HttpStatusCode status) =>
+        path == "/" && status is HttpStatusCode.Found or HttpStatusCode.MovedPermanently or HttpStatusCode.Forbidden
+            or HttpStatusCode.MethodNotAllowed;
+
     /// <summary>Запис і його вміст; null — такого немає.</summary>
     async Task<(VfsEntry Self, List<VfsEntry> Children)?> QueryAsync(string path, int depth, CancellationToken ct)
     {
@@ -119,6 +102,11 @@ public sealed class WebDavProvider : IFileProvider
         {
             using var response = await PropFindAsync(path, depth, token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotFound) return;
+            if (depth == 0 && IsPlainRoot(path, response.StatusCode))
+            {
+                result = (new VfsEntry("", true, 0, default, false), []);
+                return;
+            }
             if (response.StatusCode != HttpStatusCode.MultiStatus) throw Failed(path, response);
             await using var body = await ReadListingAsync(path, response, token).ConfigureAwait(false);
             result = WebDavXml.Read(body, path);
@@ -198,7 +186,10 @@ public sealed class WebDavProvider : IFileProvider
         }
     }, timed: false);
 
-    public Task UploadAsync(Stream source, string path, CancellationToken ct) => Guard(path, ct, async token =>
+    public Task UploadAsync(Stream source, string path, CancellationToken ct) =>
+        NeedsChunks(source, path) ? UploadChunkedAsync(source, path, ct) : PutAsync(source, path, ct);
+
+    Task PutAsync(Stream source, string path, CancellationToken ct) => Guard(path, ct, async token =>
     {
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
         idle.CancelAfter(limits.Timeout);
@@ -262,9 +253,6 @@ public sealed class WebDavProvider : IFileProvider
             if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.NoContent)) throw Failed(to, response);
         }).ConfigureAwait(false);
     }
-
-    /// <summary>Час зміни у WebDAV — захищена властивість сервера.</summary>
-    public Task SetModifiedAsync(string path, DateTime utc, CancellationToken ct) => Task.CompletedTask;
 
     static IOException Failed(string path, HttpResponseMessage response) => new(path + ": " + response.StatusCode switch
     {

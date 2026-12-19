@@ -540,3 +540,23 @@ ByteCommander.Core.Vfs.WebDavProvider.StatAsync(string! path, System.Threading.C
 ByteCommander.Core.Vfs.WebDavProvider.UploadAsync(System.IO.Stream! source, string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 static ByteCommander.Core.Vfs.VfsPath.Label(ByteCommander.Core.Vfs.RemoteProtocol protocol) -> string!
 static ByteCommander.Core.Vfs.WebDavProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.WebDavProvider!>!
+ByteCommander.Core.Vfs.ConnectionCatalog.CertificateTrustFile.get -> string!
+ByteCommander.Core.Vfs.ConnectionCatalog.CertificateTrustFile.init -> void
+ByteCommander.Core.Vfs.NextcloudAccount
+ByteCommander.Core.Vfs.NextcloudAccount.NextcloudAccount(string! user, string! password, string! userId) -> void
+ByteCommander.Core.Vfs.NextcloudAccount.Password.get -> string!
+ByteCommander.Core.Vfs.NextcloudAccount.User.get -> string!
+ByteCommander.Core.Vfs.NextcloudAccount.UserId.get -> string!
+ByteCommander.Core.Vfs.NextcloudAddress
+ByteCommander.Core.Vfs.NextcloudAddress.BaseUri.get -> System.Uri!
+ByteCommander.Core.Vfs.NextcloudAddress.DirectoryFor(string! userId, string! folder) -> string!
+ByteCommander.Core.Vfs.NextcloudAddress.Host.get -> string!
+ByteCommander.Core.Vfs.NextcloudAddress.Port.get -> int
+ByteCommander.Core.Vfs.NextcloudAddress.Prefix.get -> string!
+ByteCommander.Core.Vfs.NextcloudAddress.Protocol.get -> ByteCommander.Core.Vfs.RemoteProtocol
+ByteCommander.Core.Vfs.NextcloudSignIn
+override ByteCommander.Core.Vfs.NextcloudAddress.ToString() -> string!
+static ByteCommander.Core.Vfs.NextcloudAddress.Parse(string! text) -> ByteCommander.Core.Vfs.NextcloudAddress!
+static ByteCommander.Core.Vfs.NextcloudAddress.TryRead(ByteCommander.Core.Vfs.ConnectionProfile! profile, out ByteCommander.Core.Vfs.NextcloudAddress? address, out string! userId, out string! folder) -> bool
+static ByteCommander.Core.Vfs.NextcloudSignIn.InBrowserAsync(ByteCommander.Core.Vfs.NextcloudAddress! address, System.Action<System.Uri!>! openBrowser, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.NextcloudAccount!>!
+static ByteCommander.Core.Vfs.NextcloudSignIn.UserIdAsync(ByteCommander.Core.Vfs.NextcloudAddress! address, string! user, string! password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string!>!
