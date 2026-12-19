@@ -25,6 +25,8 @@ public partial class PathBar : UserControl
     public event Action? FocusListRequested;
     /// <summary>У меню дисків вибрано «Підключитися до сервера».</summary>
     public event Action? ConnectRequested;
+    /// <summary>Збережені підключення для меню дисків.</summary>
+    public Func<IReadOnlyList<Dialogs.SavedConnection>>? SavedConnections { get; set; }
 
     public PathBar() => InitializeComponent();
 
@@ -156,6 +158,9 @@ public partial class PathBar : UserControl
             menu.Items.Add(mi);
             _ = FillDriveAsync(mi, d);
         }
+        var saved = SavedConnections?.Invoke() ?? [];
+        if (saved.Count > 0) menu.Items.Add(new Separator());
+        foreach (var connection in saved) menu.Items.Add(ConnectionItem(connection));
         menu.Items.Add(UiKit.MakeMenuItem("\uE968", "Менеджер підключень…", null, () => ConnectRequested?.Invoke()));
         menu.Items.Add(new Separator());
         foreach (var (glyph, title, path) in Drives.Places())
@@ -176,6 +181,25 @@ public partial class PathBar : UserControl
         menu.PlacementTarget = DriveButton;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
+    }
+
+    /// <summary>Пункт збереженого підключення; вільне місце не питається, щоб меню не чекало на мережу.</summary>
+    MenuItem ConnectionItem(Dialogs.SavedConnection connection)
+    {
+        var item = new MenuItem
+        {
+            Header = UiKit.EscapeAccess(connection.Name),
+            InputGestureText = connection.Location,
+            Icon = connection.IsShare
+                ? new Image { Source = ShellIcons.GetNetworkDrive(), Width = 16, Height = 16 }
+                : UiKit.Glyph("\uE968"),
+        };
+        item.Click += (_, _) =>
+        {
+            NavigateRequested?.Invoke(connection.Location, null);
+            FocusListRequested?.Invoke();
+        };
+        return item;
     }
 
     IntPtr OwnerHandle => Window.GetWindow(this) is { } w ? new WindowInteropHelper(w).Handle : IntPtr.Zero;

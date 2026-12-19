@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     FilePanel Other => active == LeftPanel ? RightPanel : LeftPanel;
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
+    readonly Core.Vfs.ConnectionCatalog catalog;
+
     public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history,
         Core.Archives.ArchiveSession archives, RemoteBrowser remote,
         Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore)
@@ -40,6 +42,7 @@ public partial class MainWindow : Window
         this.features = features;
         this.bookmarks = bookmarks;
         this.history = history;
+        this.catalog = catalog;
         active = LeftPanel;
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
@@ -52,6 +55,7 @@ public partial class MainWindow : Window
             p.PathChanged += (s, _) => { if (s == active) UpdatePrompt(); };
             p.BackgroundMenuRequested += ShowBackgroundMenu;
             p.ConnectRequested += panel => { SetActive(panel); fileCmd.Connect(() => panel); };
+            p.PathBar.SavedConnections = () => SavedConnection.From(catalog);
             p.RenameRequested += panel => { SetActive(panel); fileCmd.Rename(); };
             p.FilesDropped += (_, files, dir, move) => { var _t = fileCmd.Transfer(files, ExactPath.AsDirTarget(dir), move); };
         }
@@ -422,7 +426,7 @@ public partial class MainWindow : Window
     void ShowPalette()
     {
         var entries = commands.All.Select(c => new PaletteEntry(c.Title, c.Gesture(), c.Glyph, c.Run)).ToList();
-        entries.AddRange(PaletteEntries.Navigation(bookmarks.Items, Drives.Roots(), GoTo));
+        entries.AddRange(PaletteEntries.Navigation(bookmarks.Items, Drives.Roots(), GoTo, SavedConnection.From(catalog)));
         new PaletteWindow(this, entries).Show();
     }
 

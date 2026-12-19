@@ -33,7 +33,8 @@ sealed partial class FileCommands
     NetworkBrowser? network;
 
     /// <summary>Спільний для обох панелей; вікно входу належить головному вікну.</summary>
-    NetworkBrowser Network => network ??= new(new NetworkLogon(() => new WindowInteropHelper(owner).Handle));
+    NetworkBrowser Network => network ??= new(new NetworkLogon(() => new WindowInteropHelper(owner).Handle,
+        saved: path => catalog.Shares?.CredentialFor(path)));
 
     public PanelSources PanelSources => new(archives,
         item => _ = item.IsRemote ? OpenFromServer(item, RemoteOpen.Run) : OpenFromArchive(item, view: false), remote, item => TryVerify(item) || TryPreview(item),

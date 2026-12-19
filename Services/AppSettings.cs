@@ -49,6 +49,8 @@ public sealed class AppSettings
     public FeatureFlags Features { get; set; } = new();
     /// <summary>Збережені підключення FTP/SFTP — без паролів (ADR-0005).</summary>
     public List<Core.Vfs.ConnectionProfile> Connections { get; set; } = new();
+    /// <summary>Збережені SMB-шари (ADR-0024); паролі — в диспетчері облікових даних Windows.</summary>
+    public List<Core.Vfs.ShareProfile> Shares { get; set; } = new();
 
     static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");

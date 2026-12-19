@@ -55,10 +55,9 @@ sealed partial class FileCommands
     public void Connect(Func<Controls.FilePanel> panel)
     {
         if (ConnectionsDialog.Show(owner, catalog) is not { } request) return;
-        var path = request.Profile.ToPath();
         // Без введеного пароля профіль і збережений секрет знайдуться за шляхом, а вже введений у сесії не забудеться.
-        if (request.Password != null) Connections.Use(request.Profile, request.Password, request.SavePassword);
-        panel().NewTab(path.ToString());
+        if (request.Profile is { } profile && request.Password != null) Connections.Use(profile, request.Password, request.SavePassword);
+        panel().NewTab(request.Share?.Path ?? request.Profile!.ToPath().ToString());
         panel().FocusList();
     }
 
