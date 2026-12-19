@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using ByteCommander.Core.Git;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Models;
@@ -10,14 +11,15 @@ using ByteCommander.Services;
 namespace ByteCommander.Controls;
 
 /// <summary>
-/// Git у панелі: гілка в рядку шляху й колонка стану файлів. Стежить за списком панелі сам; запит іде у фоні
-/// й скасовується при кожній його зміні. Помилка чи відсутність git панелі не заважають.
+/// Git у панелі: гілка в рядку шляху й колонка стану файлів. Стежить за списком панелі сам і за змінами в репозиторії
+/// (коміт чи push деінде); запит іде у фоні й скасовується новим. Помилка чи відсутність git панелі не заважають.
 /// </summary>
 sealed class GitColumn : IDisposable
 {
     const double ColumnWidth = 34;
     /// <summary>Пауза перед запуском: під час копіювання список оновлюється часто.</summary>
     static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(250);
+    static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(2);
 
     readonly ListView list;
     readonly GridViewColumn column;
@@ -28,7 +30,9 @@ sealed class GitColumn : IDisposable
     readonly DependencyPropertyDescriptor itemsSource =
         DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty, typeof(ListView));
 
+    readonly DispatcherTimer poll = new() { Interval = PollEvery };
     CancellationTokenSource? pending;
+    long stamp;
     GitRepoStatus? shown;
     string shownPath = "";
     bool unavailable;
@@ -39,18 +43,40 @@ sealed class GitColumn : IDisposable
         (this.list, this.column, this.branch, this.currentPath, this.widthChanged) = (list, column, branch, currentPath, widthChanged);
         this.service = service ?? new GitStatusService(new GitProcessRunner());
         itemsSource.AddValueChanged(list, OnItemsReplaced);
+        poll.Tick += OnPoll;
     }
 
     public void Dispose()
     {
         itemsSource.RemoveValueChanged(list, OnItemsReplaced);
+        poll.Stop();
         pending?.Cancel();
         pending?.Dispose();
         pending = null;
     }
 
-    async void OnItemsReplaced(object? sender, EventArgs e)
+    void OnItemsReplaced(object? sender, EventArgs e) => Refresh();
+
+    async void OnPoll(object? sender, EventArgs e)
     {
+        if (shown is not { } repo) return;
+        poll.Stop();
+        try
+        {
+            var now = await Task.Run(() => GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
+            if (!ReferenceEquals(repo, shown)) return; // уже показано інший стан — його запит сам запустить таймер
+            if (now != stamp) Refresh();
+            else poll.Start();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            poll.Start(); // git саме переписує файли — перевіримо наступного разу
+        }
+    }
+
+    async void Refresh()
+    {
+        poll.Stop();
         pending?.Cancel();
         pending?.Dispose();
         pending = null;
@@ -67,9 +93,12 @@ sealed class GitColumn : IDisposable
         try
         {
             await Task.Delay(Settle, token);
-            var repo = await Task.Run(() => LocalPaths.InArchive(path) ? Task.FromResult<GitRepoStatus?>(null)
-                : service.QueryAsync(path, token), token);
-            if (!token.IsCancellationRequested && path == currentPath()) Show(path, repo);
+            var known = shown;
+            var (repo, seen) = await Task.Run(() => Query(path, known, token), token);
+            if (token.IsCancellationRequested || path != currentPath()) return;
+            stamp = seen;
+            Show(path, repo);
+            if (repo != null) poll.Start();
         }
         catch (OperationCanceledException)
         {
@@ -83,6 +112,20 @@ sealed class GitColumn : IDisposable
         {
             // стан git — довідковий: панель працює без нього
         }
+    }
+
+    /// <summary>
+    /// Відбиток службових файлів береться до запиту (для вже відомого репозиторію), щоб коміт під час нього
+    /// не загубився.
+    /// </summary>
+    async Task<(GitRepoStatus? Repo, long Stamp)> Query(string path, GitRepoStatus? known, CancellationToken ct)
+    {
+        if (LocalPaths.InArchive(path)) return (null, 0);
+        long before = known == null ? 0 : GitMetadata.Stamp(known.GitDirectory, known.CommonDirectory);
+        var repo = await service.QueryAsync(path, ct);
+        if (repo == null) return (null, 0);
+        bool same = known != null && repo.GitDirectory == known.GitDirectory;
+        return (repo, same ? before : GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
     }
 
     void Show(string path, GitRepoStatus? repo)

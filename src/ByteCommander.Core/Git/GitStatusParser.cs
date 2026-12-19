@@ -30,7 +30,13 @@ public static class GitStatusParser
                     break;
                 case '2': // 2 XY sub mH mI mW hH hI Xscore path, далі окремий запис — початкова назва
                     var f2 = r.Split(' ', 10);
-                    if (f2.Length == 10) entries.Add(new GitEntry(f2[9], GitFileState.Renamed));
+                    if (f2.Length == 10)
+                    {
+                        entries.Add(new GitEntry(f2[9], GitFileState.Renamed));
+                        // Переміщений (не скопійований) файл зник зі старого місця — та тека теж змінена.
+                        if (f2[8].StartsWith('R') && i + 1 < records.Length)
+                            entries.Add(new GitEntry(records[i + 1], GitFileState.Deleted));
+                    }
                     i++;
                     break;
                 case 'u': // u XY sub m1 m2 m3 mW h1 h2 h3 path

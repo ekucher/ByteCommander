@@ -55,10 +55,23 @@ public sealed class GitStatusParserTests
                 new GitEntry("new.txt", GitFileState.Added),
                 new GitEntry("gone.txt", GitFileState.Deleted),
                 new GitEntry("renamed to.txt", GitFileState.Renamed),
+                new GitEntry("old name.txt", GitFileState.Deleted),
                 new GitEntry("conflict.txt", GitFileState.Conflict),
                 new GitEntry("untracked dir/", GitFileState.Untracked),
             ],
             s.Entries);
+    }
+
+    [Theory]
+    [InlineData("R100", GitFileState.ContainsChanges)]
+    [InlineData("C75", GitFileState.None)] // копія: джерело не змінилося
+    public void Moving_a_file_marks_the_folder_it_left(string score, GitFileState source)
+    {
+        var s = GitStatusParser.Parse(Records(
+            $"2 R. N... 100644 100644 100644 aaaa bbbb {score} destination/moved.txt", "source/moved.txt"));
+        var states = s.ForDirectory("");
+        Assert.Equal(GitFileState.ContainsChanges, states["destination"]);
+        Assert.Equal(source, states.GetValueOrDefault("source"));
     }
 
     [Fact]
@@ -150,7 +163,7 @@ public sealed class GitStatusServiceTests
     static Func<IReadOnlyList<string>, GitCommandResult> Repository(GitCommandResult filters, GitCommandResult status) =>
         a => a[0] switch
         {
-            "rev-parse" => new(0, "src/app/\n"),
+            "rev-parse" => new(0, "src/app/\nC:/r/.git\nC:/r/.git\n"),
             "config" => filters,
             _ => status,
         };
@@ -162,7 +175,7 @@ public sealed class GitStatusServiceTests
     {
         var r = new FakeRunner(_ => new GitCommandResult(128, ""));
         Assert.Null(await new GitStatusService(r).QueryAsync("x", CancellationToken.None));
-        Assert.Equal(["rev-parse --show-prefix"], r.Calls);
+        Assert.StartsWith("rev-parse --show-prefix", Assert.Single(r.Calls));
     }
 
     [Fact]

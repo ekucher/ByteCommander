@@ -412,9 +412,7 @@ ByteCommander.Core.Git.GitFileState.Renamed = 4 -> ByteCommander.Core.Git.GitFil
 ByteCommander.Core.Git.GitFileState.Untracked = 5 -> ByteCommander.Core.Git.GitFileState
 ByteCommander.Core.Git.GitRepoStatus
 ByteCommander.Core.Git.GitRepoStatus.<Clone>$() -> ByteCommander.Core.Git.GitRepoStatus!
-ByteCommander.Core.Git.GitRepoStatus.Deconstruct(out string! Prefix, out ByteCommander.Core.Git.GitStatus! Status) -> void
 ByteCommander.Core.Git.GitRepoStatus.Equals(ByteCommander.Core.Git.GitRepoStatus? other) -> bool
-ByteCommander.Core.Git.GitRepoStatus.GitRepoStatus(string! Prefix, ByteCommander.Core.Git.GitStatus! Status) -> void
 ByteCommander.Core.Git.GitRepoStatus.Prefix.get -> string!
 ByteCommander.Core.Git.GitRepoStatus.Prefix.init -> void
 ByteCommander.Core.Git.GitRepoStatus.Status.get -> ByteCommander.Core.Git.GitStatus!
@@ -484,3 +482,9 @@ static ByteCommander.Core.Git.GitStatus.operator ==(ByteCommander.Core.Git.GitSt
 static ByteCommander.Core.Git.GitStatusExtensions.ForDirectory(this ByteCommander.Core.Git.GitStatus! status, string! prefix) -> System.Collections.Generic.Dictionary<string!, ByteCommander.Core.Git.GitFileState>!
 static ByteCommander.Core.Git.GitStatusExtensions.IsInsideUntracked(this ByteCommander.Core.Git.GitStatus! status, string! prefix) -> bool
 static ByteCommander.Core.Git.GitStatusParser.Parse(string! output) -> ByteCommander.Core.Git.GitStatus!
+ByteCommander.Core.Git.GitRepoStatus.CommonDirectory.get -> string!
+ByteCommander.Core.Git.GitRepoStatus.CommonDirectory.init -> void
+ByteCommander.Core.Git.GitRepoStatus.Deconstruct(out string! Prefix, out ByteCommander.Core.Git.GitStatus! Status, out string! GitDirectory, out string! CommonDirectory) -> void
+ByteCommander.Core.Git.GitRepoStatus.GitDirectory.get -> string!
+ByteCommander.Core.Git.GitRepoStatus.GitDirectory.init -> void
+ByteCommander.Core.Git.GitRepoStatus.GitRepoStatus(string! Prefix, ByteCommander.Core.Git.GitStatus! Status, string! GitDirectory, string! CommonDirectory) -> void

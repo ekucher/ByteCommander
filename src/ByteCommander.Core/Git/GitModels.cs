@@ -43,8 +43,11 @@ public sealed record GitStatus(
     }
 }
 
-/// <summary>Статус репозиторію разом зі шляхом перегляданого каталогу відносно кореня («» або «src/app/»).</summary>
-public sealed record GitRepoStatus(string Prefix, GitStatus Status);
+/// <summary>
+/// Статус репозиторію разом зі шляхом перегляданого каталогу відносно кореня («» або «src/app/») і каталогами git:
+/// власним для робочого дерева (index, HEAD) та спільним (refs; у worktree вони різні).
+/// </summary>
+public sealed record GitRepoStatus(string Prefix, GitStatus Status, string GitDirectory, string CommonDirectory);
 
 public sealed record GitCommandResult(int ExitCode, string Output);
 

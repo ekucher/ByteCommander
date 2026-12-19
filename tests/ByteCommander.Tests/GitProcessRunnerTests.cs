@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ByteCommander.Core.Git;
 using ByteCommander.Platform.Windows;
+using ByteCommander.Services;
 
 namespace ByteCommander.Tests;
 
@@ -8,7 +9,7 @@ namespace ByteCommander.Tests;
 public sealed class GitProcessRunnerTests : IDisposable
 {
     readonly TestWorkspace ws = new();
-    readonly string dir;
+    string dir;
     readonly GitStatusService service = new(new GitProcessRunner());
 
     public GitProcessRunnerTests()
@@ -19,7 +20,7 @@ public sealed class GitProcessRunnerTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        foreach (var f in Directory.EnumerateFiles(ws.Root, "*", SearchOption.AllDirectories))
             File.SetAttributes(f, FileAttributes.Normal);
         ws.Dispose();
     }
@@ -89,6 +90,44 @@ public sealed class GitProcessRunnerTests : IDisposable
 
         Assert.False(File.Exists(marker), $"git виконав команду з {key}");
         Assert.Equal(GitFileState.Modified, result!.Status.ForDirectory("")["a.txt"]);
+    }
+
+    [Fact]
+    public async Task Leading_spaces_in_the_folder_name_are_kept()
+    {
+        Directory.CreateDirectory(Path.Combine(dir, " leading"));
+        Write(" leading/file.txt", "1");
+        CommitFile("root.txt");
+        Write(" leading/file.txt", "22");
+
+        var result = await service.QueryAsync(ExactPath.Exact(Path.Combine(dir, " leading")), CancellationToken.None);
+
+        Assert.Equal(" leading/", result!.Prefix);
+        Assert.Equal(GitFileState.Modified, result.Status.ForDirectory(result.Prefix)["file.txt"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Commit_made_elsewhere_changes_the_metadata_stamp(bool worktree)
+    {
+        CommitFile("a.txt");
+        if (worktree)
+        {
+            var other = Path.Combine(ws.Root, "tree");
+            Git("worktree", "add", "-q", "-b", "side", other);
+            dir = other;
+        }
+        Write("a.txt", "22");
+        Git("add", ".");
+        var repo = await service.QueryAsync(dir, CancellationToken.None);
+        long before = GitMetadata.Stamp(repo!.GitDirectory, repo.CommonDirectory);
+
+        await service.QueryAsync(dir, CancellationToken.None);
+        Assert.Equal(before, GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory)); // власний запит нічого не міняє
+
+        Git("commit", "-q", "-m", "second");
+        Assert.NotEqual(before, GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
     }
 
     [Fact]

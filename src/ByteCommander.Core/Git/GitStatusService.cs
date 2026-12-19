@@ -7,7 +7,8 @@ namespace ByteCommander.Core.Git;
 /// </summary>
 public sealed class GitStatusService(IGitCommandRunner runner)
 {
-    static readonly string[] PrefixArgs = ["rev-parse", "--show-prefix"];
+    static readonly string[] LocationArgs =
+        ["rev-parse", "--show-prefix", "--path-format=absolute", "--git-dir", "--git-common-dir"];
     static readonly string[] FilterArgs =
         ["config", "--show-scope", "--name-only", "-z", "--get-regexp", @"^(core\.fsmonitor|filter\..*\.(clean|smudge|process|required))$"];
     // Підмодулі порівнюються лише за комітом: перевірка їхніх файлів запустила б git із власною конфігурацією кожного.
@@ -27,8 +28,10 @@ public sealed class GitStatusService(IGitCommandRunner runner)
     /// <exception cref="GitUnavailableException">git не встановлено.</exception>
     public async Task<GitRepoStatus?> QueryAsync(string directory, CancellationToken ct)
     {
-        var prefix = await runner.RunAsync(directory, PrefixArgs, Safe, ct).ConfigureAwait(false);
-        if (prefix.ExitCode != 0) return null;
+        var location = await runner.RunAsync(directory, LocationArgs, Safe, ct).ConfigureAwait(false);
+        // Три рядки: префікс (у корені порожній), каталог git цього дерева, спільний каталог git.
+        var lines = location.Output.Split('\n');
+        if (location.ExitCode != 0 || lines.Length < 3) return null;
 
         // Якщо список не прочитано або git не бачить наших параметрів (старший за 2.31 ігнорує їх мовчки),
         // невідомо, що запустив би status, тому не запускаємо.
@@ -38,7 +41,9 @@ public sealed class GitStatusService(IGitCommandRunner runner)
         var status = await runner.RunAsync(directory, StatusArgs, [.. Safe, .. DisableRepositoryFilters(filters.Output)], ct)
             .ConfigureAwait(false);
         if (status.ExitCode != 0) return null;
-        return new GitRepoStatus(prefix.Output.Trim(), GitStatusParser.Parse(status.Output));
+        // Прибирається лише кінець рядка: пробіли можуть бути частиною імені теки.
+        return new GitRepoStatus(lines[0].TrimEnd('\r'), GitStatusParser.Parse(status.Output),
+            lines[1].TrimEnd('\r'), lines[2].TrimEnd('\r'));
     }
 
     /// <summary>Чи є серед прочитаного параметр, переданий саме нами (область «command»).</summary>
