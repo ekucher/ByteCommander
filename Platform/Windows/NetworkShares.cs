@@ -1,11 +1,12 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace ByteCommander.Platform.Windows;
 
 /// <summary>
 /// SMB-шари через мережевий клієнт Windows (ADR-0024): список шар сервера, вхід з обліковими даними
-/// і стандартні діалоги підключення мережевого диска. Облікові дані зберігає сама Windows (Credential Manager).
+/// і стандартні діалоги підключення мережевого диска. Запам'ятовані облікові дані зберігає Windows (Credential Manager).
 /// </summary>
 public static class NetworkShares
 {
@@ -63,14 +64,22 @@ public static class NetworkShares
     }
 
     /// <summary>
-    /// Підключення до <paramref name="remoteName"/> (\\сервер\шара або \\сервер\IPC$) без літери диска.
-    /// Windows сама показує вікно входу з галочкою «Запам'ятати». Повертає код Win32: 0 — успіх,
+    /// Підключення до <paramref name="remoteName"/> (\\сервер\шара або \\сервер\IPC$) без літери диска з вікном
+    /// входу: поля порожні, «Запам'ятати» зберігає дані у Windows. Повертає код Win32: 0 — успіх,
     /// <see cref="ErrorCancelled"/> — користувач скасував.
     /// </summary>
     public static int Connect(string remoteName, IntPtr owner)
     {
-        var res = new NETRESOURCE { dwType = ResourceTypeDisk, lpRemoteName = remoteName };
-        return WNetAddConnection3(owner, res, null, null, ConnectInteractive | ConnectPrompt);
+        var server = remoteName.TrimStart('\\').Split('\\')[0];
+        return CredentialPrompt.LogOn(
+            error => CredentialPrompt.Ask(owner, server, error),
+            c => Connect(remoteName, c.User, c.Password),
+            c =>
+            {
+                // Вхід уже вдався: якщо сховище не прийняло пароль, Windows просто запитає його наступного разу.
+                try { CredentialPrompt.Remember(server, c); }
+                catch (Win32Exception ex) { Trace.TraceWarning("Пароль для {0} не збережено: {1}", server, ex.Message); }
+            });
     }
 
     /// <summary>
@@ -98,7 +107,7 @@ public static class NetworkShares
     public static int ShowDisconnectDialog(IntPtr owner) => WNetDisconnectDialog(owner, ResourceTypeDisk);
 
     const int NerrSuccess = 0, ErrorMoreData = 234, MaxPreferredLength = -1;
-    const int ResourceTypeDisk = 1, ConnectInteractive = 0x8, ConnectPrompt = 0x10;
+    const int ResourceTypeDisk = 1;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct SHARE_INFO_1
