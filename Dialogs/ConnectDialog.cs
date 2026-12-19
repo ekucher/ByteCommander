@@ -37,7 +37,8 @@ public static class ConnectDialog
 
         var name = new TextBox();
         const string Smb = "SMB (мережева шара, NAS)";
-        string[] servers = ["SFTP (SSH)", "FTPS (FTP з TLS)", "FTP (без шифрування)"];
+        // Порядок — як у RemoteProtocol.
+        string[] servers = ["SFTP (SSH)", "FTPS (FTP з TLS)", "FTP (без шифрування)", "WebDAV (HTTPS)", "WebDAV (HTTP, без шифрування)"];
         // SMB стоїть після серверів, тож номери серверних протоколів збігаються з RemoteProtocol.
         var protocol = new ComboBox
         {
@@ -52,8 +53,8 @@ public static class ConnectDialog
         var key = new TextBox();
         var password = new PasswordBox();
         var save = new CheckBox { Content = "Запам’ятати пароль", ToolTip = "Зберігається в диспетчері облікових даних Windows" };
-        var directory = new TextBox { Text = "/" };
-        var warning = new TextBlock { Text = "FTP передає пароль і файли відкритим текстом.", TextWrapping = TextWrapping.Wrap };
+        var directory = new TextBox { Text = "/", ToolTip = "Для Nextcloud: /remote.php/dav/files/користувач" };
+        var warning = new TextBlock { Text = "Без шифрування: пароль і файли передаються відкрито.", TextWrapping = TextWrapping.Wrap };
         warning.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.DangerBrush);
 
         var form = new Grid { Width = 420 };
@@ -104,13 +105,14 @@ public static class ConnectDialog
             Show(method != RemoteAuth.Agent, passwordLabel, password);
             Show(method == RemoteAuth.Password, save);
             passwordLabel.Text = method == RemoteAuth.KeyFile ? "Парольна фраза" : "Пароль";
-            warning.Visibility = !smb && protocol.SelectedIndex == 2 ? Visibility.Visible : Visibility.Hidden;
+            warning.Visibility = !smb && (RemoteProtocol)protocol.SelectedIndex is RemoteProtocol.Ftp or RemoteProtocol.WebDav
+                ? Visibility.Visible : Visibility.Hidden;
         }
         protocol.SelectionChanged += (_, _) =>
         {
             if (!filling && !IsShare())
             {
-                port.Text = protocol.SelectedIndex == 0 ? "22" : "21";
+                port.Text = VfsPath.DefaultPort((RemoteProtocol)protocol.SelectedIndex).ToString(CultureInfo.InvariantCulture);
                 if (protocol.SelectedIndex != 0) auth.SelectedIndex = 1;
             }
             UpdateState();

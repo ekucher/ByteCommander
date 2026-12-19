@@ -36,6 +36,8 @@ public sealed class ConnectionManager(
         var noShell = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         return async (profile, secret, ct) =>
         {
+            if (profile.Protocol is RemoteProtocol.WebDavs or RemoteProtocol.WebDav)
+                return await WebDavProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
             if (profile.Protocol != RemoteProtocol.Sftp)
                 return await FtpProvider.ConnectAsync(profile, secret, certificateTrustFile, ct).ConfigureAwait(false);
             var provider = await SftpProvider.ConnectAsync(profile, secret, hosts, ct).ConfigureAwait(false);

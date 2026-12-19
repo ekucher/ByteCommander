@@ -36,7 +36,7 @@ static class CompositionRoot
         {
             var saved = sp.GetRequiredService<AppSettings>();
             var secrets = sp.GetRequiredService<IRemoteSecretStore>();
-            return new ConnectionCatalog(saved.Connections ??= new(), secrets, sp.GetRequiredService<ConnectionManager>(), saved.Save)
+            return new ConnectionCatalog(saved.Connections, secrets, sp.GetRequiredService<ConnectionManager>(), saved.Save)
             {
                 Shares = new ShareCatalog(saved.Shares ??= new(), secrets, saved.Save),
             };
@@ -53,6 +53,6 @@ static class CompositionRoot
         // ~/.ssh/known_hosts лише читається: нові ключі пишуться у власний файл застосунку.
         var hosts = new KnownHosts(Path.Combine(data, "known_hosts"), ssh);
         return new ConnectionManager(ConnectionManager.DefaultFactory(hosts, Path.Combine(data, "trusted_certificates")),
-            secrets, new RemotePrompts(), settings.Connections ??= new());
+            secrets, new RemotePrompts(), settings.Connections);
     }
 }

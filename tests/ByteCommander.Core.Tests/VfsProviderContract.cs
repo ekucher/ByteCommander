@@ -214,6 +214,7 @@ public abstract class VfsProviderContract
     private protected virtual TimeSpan TimePrecision => TimeSpan.FromSeconds(1);
 
     [VfsFact]
+    [VfsNeedsTime]
     public async Task Sets_modification_time()
     {
         await using var box = await OpenAsync();
@@ -234,6 +235,7 @@ public abstract class VfsProviderContract
     }
 
     [VfsFact]
+    [VfsNeedsLinks]
     public async Task Link_to_file_is_shown_as_link_and_deleting_it_keeps_target()
     {
         await using var box = await OpenAsync();
@@ -252,6 +254,7 @@ public abstract class VfsProviderContract
     }
 
     [VfsFact]
+    [VfsNeedsLinks]
     public async Task Link_to_directory_is_a_directory_and_deleting_it_keeps_content()
     {
         await using var box = await OpenAsync();
@@ -271,6 +274,7 @@ public abstract class VfsProviderContract
     }
 
     [VfsFact]
+    [VfsNeedsLinks]
     public async Task Removing_directory_through_link_never_touches_target()
     {
         await using var box = await OpenAsync();
@@ -281,6 +285,7 @@ public abstract class VfsProviderContract
     }
 
     [VfsFact]
+    [VfsNeedsLinks]
     public async Task Broken_link_is_listed_and_can_be_deleted()
     {
         await using var box = await OpenAsync();
@@ -293,6 +298,7 @@ public abstract class VfsProviderContract
     }
 
     [VfsFact]
+    [VfsNeedsLinks]
     public async Task Renaming_link_moves_the_link_not_the_target()
     {
         await using var box = await OpenAsync();
@@ -305,6 +311,7 @@ public abstract class VfsProviderContract
     }
 
     [VfsFact]
+    [VfsNeedsLinks]
     public async Task Overwriting_link_replaces_the_link_not_the_target()
     {
         await using var box = await OpenAsync();

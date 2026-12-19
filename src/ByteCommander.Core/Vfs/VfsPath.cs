@@ -4,7 +4,16 @@ namespace ByteCommander.Core.Vfs;
 
 /// <summary>Протокол віддаленого джерела.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RemoteProtocol>))]
-public enum RemoteProtocol { Sftp, Ftps, Ftp }
+public enum RemoteProtocol
+{
+    Sftp,
+    Ftps,
+    Ftp,
+    /// <summary>WebDAV поверх HTTPS.</summary>
+    WebDavs,
+    /// <summary>WebDAV поверх HTTP, без шифрування.</summary>
+    WebDav,
+}
 
 /// <summary>
 /// Віддалений шлях «sftp://користувач@сервер:порт/каталог». Власний розбір замість <see cref="Uri"/>:
@@ -29,12 +38,30 @@ public sealed record VfsPath
     /// <summary>Абсолютний шлях на сервері з «/»; корінь — «/».</summary>
     public string Path { get; private init; }
 
-    public static int DefaultPort(RemoteProtocol protocol) => protocol == RemoteProtocol.Sftp ? 22 : 21;
+    public static int DefaultPort(RemoteProtocol protocol) => protocol switch
+    {
+        RemoteProtocol.Sftp => 22,
+        RemoteProtocol.WebDavs => 443,
+        RemoteProtocol.WebDav => 80,
+        _ => 21,
+    };
+
+    /// <summary>Назва протоколу для інтерфейсу.</summary>
+    public static string Label(RemoteProtocol protocol) => protocol switch
+    {
+        RemoteProtocol.Sftp => "SFTP",
+        RemoteProtocol.Ftps => "FTPS",
+        RemoteProtocol.Ftp => "FTP",
+        RemoteProtocol.WebDavs => "WebDAV",
+        _ => "WebDAV (HTTP)",
+    };
 
     static string Scheme(RemoteProtocol protocol) => protocol switch
     {
         RemoteProtocol.Sftp => "sftp",
         RemoteProtocol.Ftps => "ftps",
+        RemoteProtocol.WebDavs => "davs",
+        RemoteProtocol.WebDav => "dav",
         _ => "ftp",
     };
 
@@ -42,14 +69,17 @@ public sealed record VfsPath
     public static bool IsRemote(string? path) =>
         path != null && (path.StartsWith("sftp://", StringComparison.OrdinalIgnoreCase)
                          || path.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase)
-                         || path.StartsWith("ftps://", StringComparison.OrdinalIgnoreCase));
+                         || path.StartsWith("ftps://", StringComparison.OrdinalIgnoreCase)
+                         || path.StartsWith("davs://", StringComparison.OrdinalIgnoreCase)
+                         || path.StartsWith("dav://", StringComparison.OrdinalIgnoreCase));
 
     /// <exception cref="FormatException">Шлях некоректний.</exception>
     public static VfsPath Parse(string text)
     {
-        if (!IsRemote(text)) throw new FormatException("Очікується шлях sftp://, ftp:// або ftps://.");
+        if (!IsRemote(text)) throw new FormatException("Очікується шлях sftp://, ftp://, ftps://, davs:// або dav://.");
         int sep = text.IndexOf("://", StringComparison.Ordinal);
-        var protocol = Enum.Parse<RemoteProtocol>(text[..sep], ignoreCase: true);
+        var scheme = text[..sep].ToLowerInvariant();
+        var protocol = Enum.GetValues<RemoteProtocol>().First(p => Scheme(p) == scheme);
         var rest = text[(sep + 3)..];
         int slash = rest.IndexOf('/');
         var authority = slash < 0 ? rest : rest[..slash];

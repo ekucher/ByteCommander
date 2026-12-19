@@ -36,7 +36,7 @@ public partial class PathBar : UserControl
         var path = CurrentPath();
         if (Core.Vfs.VfsPath.IsRemote(path))
         {
-            DriveText.Text = Core.Vfs.VfsPath.Parse(path).Protocol.ToString().ToUpperInvariant();
+            DriveText.Text = Core.Vfs.VfsPath.Label(Core.Vfs.VfsPath.Parse(path).Protocol);
             DriveIcon.Source = null;
         }
         else
