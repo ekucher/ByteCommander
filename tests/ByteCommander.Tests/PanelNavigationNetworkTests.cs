@@ -108,6 +108,60 @@ public sealed class PanelNavigationNetworkTests
         Assert.Equal(1, prompts);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NavigateTyped_FilePath_OpensItsFolderOnTheFile(bool useModel)
+    {
+        var run = new Run(useModel, _ => Folder("a.txt"), isFile: p => p.EndsWith("a.txt", StringComparison.Ordinal));
+
+        run.Do(n => n.NavigateTyped(@"\\nas\video\a.txt"));
+        await run.SettleAsync(() => run.Panel.Shown > 0);
+
+        Assert.Equal(@"\\nas\video", run.Panel.Directory);
+        Assert.Equal("a.txt", run.Panel.Selected);
+    }
+
+    [Fact]
+    public async Task NavigateTyped_AbandonedCheck_ChangesNothing()
+    {
+        using var answer = new ManualResetEventSlim();
+        using var checkedOnServer = new ManualResetEventSlim();
+        var run = new Run(false, _ => Folder("a.txt"), isFile: p =>
+        {
+            if (!p.Contains("slow", StringComparison.Ordinal)) return false;
+            answer.Wait(TimeSpan.FromSeconds(10));
+            checkedOnServer.Set();
+            return true;
+        });
+
+        run.Do(n => n.NavigateTyped(@"\\slow\video\a.txt"));
+        run.Do(n => n.NavigateTyped(@"\\nas\video"));
+        await run.SettleAsync(() => run.Panel.Shown > 0);
+        answer.Set();
+        Assert.True(checkedOnServer.Wait(TimeSpan.FromSeconds(10)));
+        await Task.Delay(100);
+        run.Do(_ => { });
+
+        Assert.Equal(1, run.Panel.Shown);
+        Assert.Equal(@"\\nas\video", run.Panel.Directory);
+        Assert.Empty(run.Panel.Errors);
+    }
+
+    [Fact]
+    public async Task Logon_CancelledBeforeThePrompt_DoesNotShowIt()
+    {
+        using var cancel = new CancellationTokenSource();
+        int prompts = 0;
+        var logon = new NetworkLogon(() => IntPtr.Zero, (_, _) => { prompts++; return 0; },
+            canList: _ => { cancel.Cancel(); return false; });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => logon.TryAsync(@"\\nas\video\2024", new UnauthorizedAccessException(), cancel.Token));
+
+        Assert.Equal(0, prompts);
+    }
+
     [Fact]
     public void ReadPages_CollectsEveryPage()
     {
@@ -132,11 +186,12 @@ public sealed class PanelNavigationNetworkTests
         readonly Queue context = new();
         readonly PanelNavigation nav;
 
-        public Run(bool useModel, Func<string, IReadOnlyList<NetworkEntry>> read, Func<string, int>? connect = null)
+        public Run(bool useModel, Func<string, IReadOnlyList<NetworkEntry>> read, Func<string, int>? connect = null,
+            Func<string, bool>? isFile = null)
         {
             var logon = new NetworkLogon(() => IntPtr.Zero, (target, _) => connect!(target), canList: _ => false);
             var session = new ArchiveSession(System.Text.Encoding.UTF8, new NoStore(), (_, _) => null);
-            var sources = new PanelSources(session, _ => { }, Network: new NetworkBrowser(logon, read));
+            var sources = new PanelSources(session, _ => { }, Network: new NetworkBrowser(logon, read, isFile ?? (_ => false)));
             nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources);
         }
 
@@ -190,6 +245,7 @@ public sealed class PanelNavigationNetworkTests
     sealed class Panel : IPanelNavigationHost
     {
         public int Shown;
+        public string Directory = "";
         public string Status = "";
         public string? Selected;
         public List<string> Names { get; private set; } = new();
@@ -202,6 +258,8 @@ public sealed class PanelNavigationNetworkTests
         public void ShowDirectory(string full, List<FileItem> list, string? selectName, bool focus, bool changed)
         {
             Names = list.Select(i => i.Name).ToList();
+            Directory = full;
+            Selected = selectName;
             Shown++;
         }
 

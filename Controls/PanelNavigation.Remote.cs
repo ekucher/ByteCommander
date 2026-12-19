@@ -55,6 +55,49 @@ sealed partial class PanelNavigation
         panel.ShowStatus("", clear: false);
     }
 
+    /// <summary>
+    /// Уведений вручну шлях: файл — це перехід у його теку з курсором на ньому. Для мережевого шляху це
+    /// з’ясовується в межах того самого скасовного переходу, тож запізніла відповідь нічого не змінює.
+    /// </summary>
+    public void NavigateTyped(string path)
+    {
+        CancelPending();
+        if (!IsNetwork(path))
+        {
+            if (LocalPaths.FileExists(path)) Navigate(Path.GetDirectoryName(path)!, Path.GetFileName(path));
+            else Navigate(path);
+            return;
+        }
+
+        var tab = panel.ActiveTab;
+        var folder = path;
+        string? select = null;
+        Fetch(path, navigation: true,
+            async ct =>
+            {
+                folder = ExactPath.NormalizeDir(path);
+                var network = sources!.Network!;
+                if (!await network.IsFileAsync(folder, ct))
+                {
+                    try
+                    {
+                        await FetchListing(folder, interactive: true, ct);
+                        return;
+                    }
+                    // До входу на шару файл не відрізнити від теки, тому перевіряємо ще раз.
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        if (!await network.IsFileAsync(folder, ct)) throw;
+                    }
+                }
+                select = Path.GetFileName(folder);
+                folder = ExactPath.ParentOf(folder) ?? UncPath.ServerRootOf(folder)!;
+                await FetchListing(folder, interactive: true, ct);
+            },
+            () => { if (tab == panel.ActiveTab) NavigateNow(folder, select, addHistory: true); },
+            ex => ShowError(path, ex.Message));
+    }
+
     bool NavigateDeferred(string path, string? selectName, bool addHistory)
     {
         string full;
@@ -68,7 +111,7 @@ sealed partial class PanelNavigation
             return false;
         }
         var tab = panel.ActiveTab;
-        Fetch(full, navigation: true,
+        Fetch(full, navigation: true, ct => FetchListing(full, interactive: true, ct),
             () => { if (tab == panel.ActiveTab) NavigateNow(full, selectName, addHistory); },
             ex => ShowError(full, ex.Message));
         return true;
@@ -80,7 +123,7 @@ sealed partial class PanelNavigation
         displayedPath = "";
         bool remote = IsServer(tab.Location);
         panel.ShowStatus(remote ? $"Підключення до {tab.Location}…" : $"Відкриття {tab.Location}…", clear: true);
-        Fetch(tab.Location, navigation: true,
+        Fetch(tab.Location, navigation: true, ct => FetchListing(tab.Location, interactive: true, ct),
             () => { if (tab == panel.ActiveTab) OpenLoadedTab(tab); },
             ex =>
             {
@@ -104,7 +147,7 @@ sealed partial class PanelNavigation
         }
         if (!IsDeferred(displayedPath)) return false;
         var shown = displayedPath;
-        Fetch(shown, navigation: false,
+        Fetch(shown, navigation: false, ct => FetchListing(shown, interactive: false, ct),
             () =>
             {
                 if (shown != displayedPath) return;
@@ -129,7 +172,7 @@ sealed partial class PanelNavigation
         if (IsServer(displayedPath)) RefreshDeferred();
     }
 
-    async void Fetch(string path, bool navigation, Action done, Action<Exception> failed)
+    async void Fetch(string path, bool navigation, Func<CancellationToken, Task> fetch, Action done, Action<Exception> failed)
     {
         pending?.Cancel();
         var request = pending = new CancellationTokenSource();
@@ -138,7 +181,7 @@ sealed partial class PanelNavigation
         Exception? error = null;
         try
         {
-            await FetchListing(path, navigation, request.Token);
+            await fetch(request.Token);
         }
         catch (Exception ex)
         {

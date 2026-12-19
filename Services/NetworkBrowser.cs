@@ -13,8 +13,11 @@ public sealed record NetworkEntry(string Name, string FullPath, bool IsDirectory
 /// читається асинхронно (<see cref="FetchAsync"/>), а панель показує його з пам’яті (<see cref="Load"/>).
 /// </summary>
 /// <param name="read">Читання переліку з мережі; виконується в пулі потоків.</param>
-public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyList<NetworkEntry>>? read = null)
+/// <param name="isFile">Чи шлях веде до файлу; теж у пулі потоків.</param>
+public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyList<NetworkEntry>>? read = null,
+    Func<string, bool>? isFile = null)
 {
+    readonly Func<string, bool> isFile = isFile ?? LocalPaths.FileExists;
     readonly Func<string, IReadOnlyList<NetworkEntry>> read = read ?? Read;
     readonly ConcurrentDictionary<string, IReadOnlyList<NetworkEntry>> listings = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
@@ -29,10 +32,12 @@ public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyLis
         }
         catch (Exception ex) when (interactive && ex is not OperationCanceledException)
         {
-            if (!await logon.TryAsync(path, ex).WaitAsync(ct)) throw;
+            if (!await logon.TryAsync(path, ex, ct)) throw;
             listings[path] = await Run(path, ct);
         }
     }
+
+    public Task<bool> IsFileAsync(string path, CancellationToken ct) => Task.Run(() => isFile(path), ct).WaitAsync(ct);
 
     Task<IReadOnlyList<NetworkEntry>> Run(string path, CancellationToken ct) => Task.Run(() => read(path), ct).WaitAsync(ct);
 

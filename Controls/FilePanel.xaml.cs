@@ -57,6 +57,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         Filter.FocusListRequested += FocusList;
         PathBar.CurrentPath = () => CurrentPath;
         PathBar.NavigateRequested += (path, selectName) => Navigate(path, selectName);
+        PathBar.PathTyped += path => nav.NavigateTyped(path);
         PathBar.FocusListRequested += FocusList;
         PathBar.ConnectRequested += () => ConnectRequested?.Invoke(this);
         sortColumns = new()

@@ -20,24 +20,31 @@ public sealed class NetworkLogon(Func<IntPtr> owner, Func<string, IntPtr, int>? 
 
     /// <returns>true — увійшли, читання варто повторити; false — вхід не допоможе або його скасовано.</returns>
     /// <exception cref="Win32Exception">Увійти не вдалося.</exception>
-    public async Task<bool> TryAsync(string path, Exception error)
+    /// <param name="ct">Скасування відпускає того, хто чекає; уже відкрите вікно лишається користувачеві.</param>
+    public async Task<bool> TryAsync(string path, Exception error, CancellationToken ct = default)
     {
         var window = owner();
         int code = UncPath.Win32ErrorOf(error);
-        if (await Task.Run(() => UncPath.LogonTarget(path, code, canList)) is not { } target) return false;
-        var attempt = pending.GetOrAdd(target, t => new(() => OnDialogThread(() => connect(t, window))));
-        int rc;
-        try
-        {
-            rc = await attempt.Value;
-        }
-        finally
-        {
-            pending.TryRemove(new KeyValuePair<string, Lazy<Task<int>>>(target, attempt));
-        }
+        if (await Task.Run(() => UncPath.LogonTarget(path, code, canList), ct).WaitAsync(ct) is not { } target) return false;
+        // Користувач уже пішов в інше місце — вікно входу не показуємо.
+        ct.ThrowIfCancellationRequested();
+        var attempt = pending.GetOrAdd(target, t => new(() => Prompt(t, window)));
+        int rc = await attempt.Value.WaitAsync(ct);
         if (rc == NetworkShares.ErrorCancelled) return false;
         if (rc != 0) throw new Win32Exception(rc);
         return true;
+    }
+
+    async Task<int> Prompt(string target, IntPtr window)
+    {
+        try
+        {
+            return await OnDialogThread(() => connect(target, window));
+        }
+        finally
+        {
+            pending.TryRemove(target, out _);
+        }
     }
 
     /// <summary>Діалоги Windows потребують STA-потоку, якого в пулі немає.</summary>

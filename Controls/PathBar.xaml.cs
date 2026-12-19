@@ -19,6 +19,8 @@ public partial class PathBar : UserControl
     public Func<string> CurrentPath { get; set; } = () => "";
     /// <summary>(шлях, ім’я для виділення після переходу).</summary>
     public event Action<string, string?>? NavigateRequested;
+    /// <summary>Шлях, уведений вручну: чи це тека, чи файл, з’ясовує навігація.</summary>
+    public event Action<string>? PathTyped;
     /// <summary>Після переходу, скасування чи порожнього введення фокус вертається в список.</summary>
     public event Action? FocusListRequested;
     /// <summary>У меню дисків вибрано «Підключитися до сервера».</summary>
@@ -104,7 +106,7 @@ public partial class PathBar : UserControl
         e.Handled = true;
     }
 
-    async void PathBox_KeyDown(object sender, KeyEventArgs e)
+    void PathBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
@@ -115,10 +117,7 @@ public partial class PathBar : UserControl
             string full;
             try { full = LocalPaths.Combine(CurrentPath(), t); }
             catch { full = t; }
-            // Перевірка «це файл?» для мережевого шляху чекає на сервер, тому не в UI-потоці.
-            bool isFile = UncPath.IsUnc(full) ? await Task.Run(() => LocalPaths.FileExists(full)) : LocalPaths.FileExists(full);
-            if (isFile) NavigateRequested?.Invoke(Path.GetDirectoryName(full)!, Path.GetFileName(full));
-            else NavigateRequested?.Invoke(full, null);
+            PathTyped?.Invoke(full);
             FocusListRequested?.Invoke();
         }
         else if (e.Key == Key.Escape)
