@@ -11,16 +11,21 @@ namespace ByteCommander.Core.Vfs;
 /// </summary>
 public sealed class WebDavProvider : IFileProvider
 {
-    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    /// <summary>Тайм-аут запиту без передачі файлу й найбільша відповідь PROPFIND.</summary>
+    internal sealed record Limits(TimeSpan Timeout, long MaxListing);
+
+    static readonly Limits Default = new(TimeSpan.FromSeconds(60), 64 * 1024 * 1024);
 
     readonly HttpClient client;
     readonly Uri server;
+    readonly Limits limits;
     bool disposed;
 
-    WebDavProvider(HttpClient client, Uri server)
+    WebDavProvider(HttpClient client, Uri server, Limits limits)
     {
         this.client = client;
         this.server = server;
+        this.limits = limits;
     }
 
     public bool IsConnected => !disposed;
@@ -28,7 +33,11 @@ public sealed class WebDavProvider : IFileProvider
     /// <param name="trustFile">Файл із відбитками сертифікатів, яким користувач довірився.</param>
     /// <exception cref="RemoteTrustException">Сертифікат не пройшов перевірку Windows і ще не прийнятий.</exception>
     /// <exception cref="RemoteAuthException">Вхід відхилено.</exception>
-    public static async Task<WebDavProvider> ConnectAsync(ConnectionProfile profile, string? password, string trustFile, CancellationToken ct)
+    public static Task<WebDavProvider> ConnectAsync(ConnectionProfile profile, string? password, string trustFile, CancellationToken ct) =>
+        ConnectAsync(profile, password, trustFile, Default, ct);
+
+    internal static async Task<WebDavProvider> ConnectAsync(ConnectionProfile profile, string? password, string trustFile, Limits limits,
+        CancellationToken ct)
     {
         var scheme = profile.Protocol == RemoteProtocol.WebDavs ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
         var server = new UriBuilder(scheme, profile.Host, profile.Port).Uri;
@@ -59,11 +68,14 @@ public sealed class WebDavProvider : IFileProvider
             return false;
         };
 
-        var provider = new WebDavProvider(new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan }, server);
+        var provider = new WebDavProvider(new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan }, server, limits);
         try
         {
             var path = VfsPath.Create(profile.Protocol, "", profile.Host, profile.Port, profile.Directory).Path;
-            using var response = await provider.PropFindAsync(path, 0, ct).ConfigureAwait(false);
+            // Сервер, що прийняв з'єднання й мовчить, не повинен тримати підключення вічно.
+            using var probe = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probe.CancelAfter(limits.Timeout);
+            using var response = await provider.PropFindAsync(path, 0, probe.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 if (profile.User.Length == 0)
@@ -105,21 +117,37 @@ public sealed class WebDavProvider : IFileProvider
             using var response = await PropFindAsync(path, depth, token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotFound) return;
             if (response.StatusCode != HttpStatusCode.MultiStatus) throw Failed(path, response);
-            var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await using var buffer = new MemoryStream();
-            await body.CopyToAsync(buffer, token).ConfigureAwait(false);
-            buffer.Position = 0;
-            result = WebDavXml.Read(buffer, path);
+            await using var body = await ReadListingAsync(path, response, token).ConfigureAwait(false);
+            result = WebDavXml.Read(body, path);
         }).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Читає відповідь із межею під час читання: завелика відхиляється, а не займає всю пам'ять.</summary>
+    async Task<MemoryStream> ReadListingAsync(string path, HttpResponseMessage response, CancellationToken ct)
+    {
+        var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        var result = new MemoryStream();
+        var buffer = new byte[64 * 1024];
+        int read;
+        while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            if (result.Length + read > limits.MaxListing) throw new IOException($"{path}: відповідь сервера завелика.");
+            result.Write(buffer, 0, read);
+        }
+        result.Position = 0;
         return result;
     }
 
     Task<HttpResponseMessage> PropFindAsync(string path, int depth, CancellationToken ct) => SendAsync(path, false, url =>
     {
-        var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), url) { Content = new StringContent(WebDavXml.PropFind) };
+        var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), url)
+        {
+            Content = new StringContent(WebDavXml.PropFind, System.Text.Encoding.UTF8, "application/xml"),
+        };
         request.Headers.Add("Depth", depth.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return request;
-    }, ct);
+    }, ct, HttpCompletionOption.ResponseHeadersRead);
 
     /// <summary>Надсилає запит; на переспрямування «той самий шлях зі слешем» (каталоги в Apache) повторює його.</summary>
     async Task<HttpResponseMessage> SendAsync(string path, bool directory, Func<Uri, HttpRequestMessage> create, CancellationToken ct,
@@ -156,7 +184,7 @@ public sealed class WebDavProvider : IFileProvider
         while (true)
         {
             using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            idle.CancelAfter(Timeout);
+            idle.CancelAfter(limits.Timeout);
             int read = await source.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
             if (read == 0) return;
             await destination.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
@@ -243,10 +271,10 @@ public sealed class WebDavProvider : IFileProvider
     });
 
     /// <param name="timed">Обмежити всю операцію 60 секундами (для передачі файлів — ні).</param>
-    static async Task Guard(string path, CancellationToken ct, Func<CancellationToken, Task> action, bool timed = true)
+    async Task Guard(string path, CancellationToken ct, Func<CancellationToken, Task> action, bool timed = true)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        if (timed) linked.CancelAfter(Timeout);
+        if (timed) linked.CancelAfter(limits.Timeout);
         try
         {
             ct.ThrowIfCancellationRequested();
