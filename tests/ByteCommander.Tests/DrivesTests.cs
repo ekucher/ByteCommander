@@ -34,7 +34,7 @@ public sealed class DrivesTests
 
         var entry = Assert.Single(Drives.List(), d => string.Equals(d.Root, systemRoot, StringComparison.OrdinalIgnoreCase));
 
-        Assert.False(string.IsNullOrEmpty(entry.Label));
+        Assert.False(string.IsNullOrEmpty(Drives.Describe(entry).Label));
     }
 
     [Fact]

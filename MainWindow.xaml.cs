@@ -80,7 +80,7 @@ public partial class MainWindow : Window
         buttonBars.ReportLoadProblem();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-        var args = Environment.GetCommandLineArgs().Skip(1).Where(LocalPaths.DirectoryExists).ToList();
+        var args = Environment.GetCommandLineArgs().Skip(1).Where(a => Platform.Windows.UncPath.IsUnc(a) || LocalPaths.DirectoryExists(a)).ToList();
 
         LeftPanel.Init(settings.Left, home, panelOptions, features, fileCmd.PanelSources);
         RightPanel.Init(settings.Right, sys, panelOptions, features, fileCmd.PanelSources);

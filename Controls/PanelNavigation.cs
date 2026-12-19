@@ -129,7 +129,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         try
         {
             full = ExactPath.NormalizeDir(path);
-            list = Load(full);
+            list = LoadWithLogon(full);
         }
         catch (Exception ex)
         {
@@ -178,7 +178,10 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     // Точки входу — async void: як і в синхронному коді, непередбачений виняток показу йде в
     // Application.DispatcherUnhandledException, а не губиться в непоміченій задачі.
 
-    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(Load));
+    /// <summary>Триває оновлення, а не перехід: вікно входу без дії користувача не показується.</summary>
+    bool quietLoad;
+
+    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(path => quietLoad ? Load(path) : LoadWithLogon(path)));
 
     bool NavigateModel(PanelTab tab, string path, string? selectName, HistoryMode mode, bool fallbackToProfile = false)
     {
@@ -217,7 +220,18 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         var s = ModelOf(tab);
         // Незавершений перехід і так принесе свіжий вміст і сам його покаже.
         if (s.Model.IsLoading) return;
-        var r = await s.Model.RefreshAsync();
+        // Завантажувач викликається синхронно всередині RefreshAsync, тож прапорець діє саме на нього.
+        Task<NavigationResult> refresh;
+        quietLoad = true;
+        try
+        {
+            refresh = s.Model.RefreshAsync();
+        }
+        finally
+        {
+            quietLoad = false;
+        }
+        var r = await refresh;
 
         if (r.Status == NavigationStatus.Loaded && tab == panel.ActiveTab)
         {
@@ -339,6 +353,9 @@ interface IPanelNavigationHost
     void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks);
 
     void ShowError(string message);
+
+    /// <summary>Після помилки входу на мережеву шару: true — увійшли, завантаження треба повторити.</summary>
+    bool TryLogon(string path, Exception error) => false;
 
     /// <summary>Стан з’єднання із сервером; <paramref name="clear"/> — прибрати вміст попереднього каталогу.</summary>
     void ShowStatus(string message, bool clear) { }

@@ -119,7 +119,7 @@ sealed partial class FileCommands(
         {
             var full = LocalPaths.Combine(baseDir ?? active().CurrentPath, text);
             full = text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
-            return RefuseArchiveDestination(full) ? null : full;
+            return RefuseArchiveDestination(full) || RefuseShareListDestination(full) ? null : full;
         }
         catch (Exception ex)
         {
@@ -130,7 +130,7 @@ sealed partial class FileCommands(
 
     public Task<bool> Transfer(string[] sources, string dest, bool move)
     {
-        if (RefuseArchiveDestination(dest)) return Task.FromResult(false);
+        if (RefuseArchiveDestination(dest) || RefuseShareListDestination(dest)) return Task.FromResult(false);
         bool server = IsRemote(dest) || sources.Any(IsRemote);
         return RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) =>
         {

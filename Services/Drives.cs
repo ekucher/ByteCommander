@@ -1,9 +1,13 @@
 using ByteCommander.Core.Common;
+using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
 
-/// <summary>Запис про диск для меню дисків: корінь, підпис і (для готового диска) «вільно з усього».</summary>
-public readonly record struct DriveEntry(string Root, string Label, string Extra);
+/// <summary>Запис про диск для меню дисків: корінь і тип. Отримання не звертається до самого диска.</summary>
+public readonly record struct DriveEntry(string Root, DriveType Type);
+
+/// <summary>Підпис диска в меню і (для готового диска) «вільно з усього».</summary>
+public readonly record struct DriveDetails(string Label, string Extra);
 
 /// <summary>
 /// Відомості про диски й типові місця для UI. Виклики синхронні (асинхронність — G4);
@@ -28,29 +32,29 @@ public static class Drives
     /// <summary>Корені всіх дисків системи («C:\»…), без опитування стану тому.</summary>
     public static IReadOnlyList<string> Roots() => DriveInfo.GetDrives().Select(d => d.Name).ToList();
 
-    /// <summary>Усі диски системи; для неготового чи недоступного диска підпис містить лише тип (і «не готовий»).</summary>
-    public static IReadOnlyList<DriveEntry> List()
+    /// <summary>Усі диски системи: лише літери й типи, без звернення до носія чи мережі.</summary>
+    public static IReadOnlyList<DriveEntry> List() => DriveInfo.GetDrives().Select(d => new DriveEntry(d.Name, d.DriveType)).ToList();
+
+    /// <summary>
+    /// Мітка, вільне місце й (для мережевого диска) UNC-шлях. Може чекати носій або мережу десятки секунд,
+    /// тому викликається лише у фоні. Для неготового чи недоступного диска підпис містить тип (і «не готовий»).
+    /// </summary>
+    public static DriveDetails Describe(DriveEntry entry)
     {
-        var result = new List<DriveEntry>();
-        foreach (var d in DriveInfo.GetDrives())
+        var type = TypeName(entry.Type);
+        var suffix = "";
+        try
         {
-            string label, extra = "";
-            try
-            {
-                if (d.IsReady)
-                {
-                    label = string.IsNullOrEmpty(d.VolumeLabel) ? TypeName(d.DriveType) : d.VolumeLabel;
-                    extra = $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}";
-                }
-                else label = TypeName(d.DriveType) + " — не готовий";
-            }
-            catch
-            {
-                label = TypeName(d.DriveType);
-            }
-            result.Add(new DriveEntry(d.Name, label, extra));
+            if (entry.Type == DriveType.Network && NetworkShares.GetMappedRemote(entry.Root) is { } remote) suffix = $"  ({remote})";
+            var d = new DriveInfo(entry.Root);
+            if (!d.IsReady) return new(type + " — не готовий" + suffix, "");
+            var label = string.IsNullOrEmpty(d.VolumeLabel) ? type : d.VolumeLabel;
+            return new(label + suffix, $"{SizeFormat.FormatSize(d.AvailableFreeSpace)} з {SizeFormat.FormatSize(d.TotalSize)}");
         }
-        return result;
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new(type + suffix, "");
+        }
     }
 
     /// <summary>Типові місця (домашній каталог, стіл, документи…), що існують на диску, у фіксованому порядку.</summary>

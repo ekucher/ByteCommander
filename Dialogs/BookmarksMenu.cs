@@ -21,7 +21,7 @@ public static class BookmarksMenu
             {
                 Header = (n <= 9 ? $"_{n}   " : "     ") + UiKit.EscapeAccess(path),
                 Icon = UiKit.Glyph("\uE734"),
-                IsEnabled = LocalPaths.DirectoryExists(path),
+                IsEnabled = Platform.Windows.UncPath.IsUnc(path) || LocalPaths.DirectoryExists(path),
             };
             mi.Click += (_, _) => navigate(path);
             m.Items.Add(mi);

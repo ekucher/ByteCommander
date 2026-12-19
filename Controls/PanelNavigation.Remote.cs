@@ -31,6 +31,20 @@ sealed partial class PanelNavigation
 
     List<FileItem> Load(string path) => DirectoryListing.Load(path, options.ShowHidden, sources?.Session, sources?.Remote);
 
+    /// <summary>Перехід користувача: якщо шара просить облікові дані — вхід і одна повторна спроба.</summary>
+    List<FileItem> LoadWithLogon(string path)
+    {
+        try
+        {
+            return Load(path);
+        }
+        catch (Exception ex)
+        {
+            if (!panel.TryLogon(path, ex)) throw;
+            return Load(path);
+        }
+    }
+
     void CancelPending()
     {
         if (pending == null) return;

@@ -52,7 +52,7 @@ sealed partial class FileCommands
             if (active().CurrentItem is not { IsArchiveEntry: true } item) view();
             else if (!item.IsDirectory) _ = OpenFromArchive(item, view: true);
         };
-        return GuardRemote(actions);
+        return GuardShareList(GuardRemote(actions));
     }
 
     /// <summary>Файл з архіву — у тимчасовий каталог, далі перегляд або програма за типом.</summary>
