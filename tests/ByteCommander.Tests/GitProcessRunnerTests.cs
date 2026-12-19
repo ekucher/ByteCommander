@@ -108,6 +108,24 @@ public sealed class GitProcessRunnerTests : IDisposable
         Assert.Empty(ignored!.ForListing(["e.txt"]));
     }
 
+    [Theory]
+    [InlineData(".git/info/exclude")]
+    [InlineData(".gitignore")]
+    [InlineData("sub/.gitignore")]
+    public async Task Ignore_rules_above_the_viewed_folder_change_the_stamp(string rules)
+    {
+        CommitFile("root.txt");
+        var viewed = Directory.CreateDirectory(Path.Combine(dir, "sub", "deeper")).FullName;
+        Write("sub/deeper/a.log", "1");
+        var repo = await service.QueryAsync(viewed, CancellationToken.None);
+        long before = GitMetadata.Stamp(repo!, viewed);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(dir, rules))!);
+        File.AppendAllText(Path.Combine(dir, rules), "\n*.log\n");
+
+        Assert.NotEqual(before, GitMetadata.Stamp(repo!, viewed));
+    }
+
     [Fact]
     public async Task Leading_spaces_in_the_folder_name_are_kept()
     {
@@ -137,13 +155,13 @@ public sealed class GitProcessRunnerTests : IDisposable
         Write("a.txt", "22");
         Git("add", ".");
         var repo = await service.QueryAsync(dir, CancellationToken.None);
-        long before = GitMetadata.Stamp(repo!.GitDirectory, repo.CommonDirectory);
+        long before = GitMetadata.Stamp(repo!, dir);
 
         await service.QueryAsync(dir, CancellationToken.None);
-        Assert.Equal(before, GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory)); // власний запит нічого не міняє
+        Assert.Equal(before, GitMetadata.Stamp(repo, dir)); // власний запит нічого не міняє
 
         Git("commit", "-q", "-m", "second");
-        Assert.NotEqual(before, GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
+        Assert.NotEqual(before, GitMetadata.Stamp(repo, dir));
     }
 
     [Fact]

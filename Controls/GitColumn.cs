@@ -69,7 +69,7 @@ sealed class GitColumn : IDisposable
         poll.Stop();
         try
         {
-            var now = await Task.Run(() => GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
+            var now = await Task.Run(() => GitMetadata.Stamp(repo, shownPath));
             if (!ReferenceEquals(repo, shown)) return; // уже показано інший стан — його запит сам запустить таймер
             if (dirty || now != stamp) Refresh();
             else poll.Start();
@@ -143,11 +143,11 @@ sealed class GitColumn : IDisposable
     async Task<(GitRepoStatus? Repo, long Stamp)> Query(string path, GitRepoStatus? known, CancellationToken ct)
     {
         if (LocalPaths.InArchive(path)) return (null, 0);
-        long before = known == null ? 0 : GitMetadata.Stamp(known.GitDirectory, known.CommonDirectory);
+        long before = known == null ? 0 : GitMetadata.Stamp(known, path);
         var repo = await service.QueryAsync(path, ct);
         if (repo == null) return (null, 0);
         bool same = known != null && repo.GitDirectory == known.GitDirectory;
-        return (repo, same ? before : GitMetadata.Stamp(repo.GitDirectory, repo.CommonDirectory));
+        return (repo, same ? before : GitMetadata.Stamp(repo, path));
     }
 
     void Show(string path, GitRepoStatus? repo)
