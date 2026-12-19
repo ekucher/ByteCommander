@@ -35,8 +35,11 @@ static class CompositionRoot
         services.AddSingleton(sp =>
         {
             var saved = sp.GetRequiredService<AppSettings>();
-            return new ConnectionCatalog(saved.Connections ??= new(), sp.GetRequiredService<IRemoteSecretStore>(),
-                sp.GetRequiredService<ConnectionManager>(), saved.Save);
+            var secrets = sp.GetRequiredService<IRemoteSecretStore>();
+            return new ConnectionCatalog(saved.Connections ??= new(), secrets, sp.GetRequiredService<ConnectionManager>(), saved.Save)
+            {
+                Shares = new ShareCatalog(saved.Shares ??= new(), secrets, saved.Save),
+            };
         });
         services.AddSingleton(sp => new RemoteBrowser(sp.GetRequiredService<ConnectionManager>()));
 

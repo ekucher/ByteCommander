@@ -9,14 +9,19 @@ namespace ByteCommander.Dialogs;
 /// Вибране підключення; <see cref="Password"/> — null, якщо поле порожнє (запитається чи візьметься збережений).
 /// <see cref="Connect"/> = false — лише зберегти.
 /// </summary>
-public sealed record ConnectRequest(ConnectionProfile Profile, string? Password, bool SavePassword, bool Connect = true);
+public sealed record ConnectRequest(ConnectionProfile? Profile, string? Password, bool SavePassword, bool Connect = true,
+    ShareProfile? Share = null);
 
 /// <summary>Форма одного підключення: створення й зміна.</summary>
 public static class ConnectDialog
 {
     /// <param name="source">Чим заповнити форму; null — порожня.</param>
     /// <param name="check">Чому профіль не можна зберегти; null — можна.</param>
-    public static ConnectRequest? Show(Window owner, string title, ConnectionProfile? source, Func<ConnectionProfile, string?> check)
+    /// <param name="share">Чим заповнити форму SMB-шари.</param>
+    /// <param name="checkShare">Те саме, що <paramref name="check"/>, для шари.</param>
+    /// <param name="onlyShare">true — лише SMB, false — лише сервери, null — можна вибрати будь-що.</param>
+    public static ConnectRequest? Show(Window owner, string title, ConnectionProfile? source, Func<ConnectionProfile, string?> check,
+        ShareProfile? share, Func<ShareProfile, string?> checkShare, bool? onlyShare)
     {
         var w = new Window
         {
@@ -31,7 +36,15 @@ public static class ConnectDialog
         UiKit.ApplyWindowTheme(w);
 
         var name = new TextBox();
-        var protocol = new ComboBox { ItemsSource = new[] { "SFTP (SSH)", "FTPS (FTP з TLS)", "FTP (без шифрування)" }, SelectedIndex = 0 };
+        const string Smb = "SMB (мережева шара, NAS)";
+        string[] servers = ["SFTP (SSH)", "FTPS (FTP з TLS)", "FTP (без шифрування)"];
+        // SMB стоїть після серверів, тож номери серверних протоколів збігаються з RemoteProtocol.
+        var protocol = new ComboBox
+        {
+            ItemsSource = onlyShare switch { true => [Smb], false => servers, _ => [.. servers, Smb] },
+            SelectedIndex = 0,
+        };
+        var path = new TextBox { ToolTip = @"Наприклад \\nas\media або \\192.0.2.10" };
         var host = new TextBox();
         var port = new TextBox { Text = "22" };
         var user = new TextBox();
@@ -61,14 +74,15 @@ public static class ConnectDialog
         }
         Row("Назва", name);
         Row("Протокол", protocol);
-        Row("Сервер", host);
-        Row("Порт", port);
+        var pathLabel = Row("Шлях", path);
+        var hostLabel = Row("Сервер", host);
+        var portLabel = Row("Порт", port);
         Row("Користувач", user);
         var authLabel = Row("Вхід", auth);
         var keyLabel = Row("Файл ключа", key);
         var passwordLabel = Row("Пароль", password);
         Row("", save);
-        Row("Каталог", directory);
+        var directoryLabel = Row("Каталог", directory);
         Row("", warning);
 
         static void Show(bool visible, params FrameworkElement[] elements)
@@ -77,9 +91,12 @@ public static class ConnectDialog
         }
 
         bool filling = false;
+        bool IsShare() => (string)protocol.SelectedItem == Smb;
         void UpdateState()
         {
-            bool sftp = protocol.SelectedIndex == 0;
+            bool smb = IsShare(), sftp = !smb && protocol.SelectedIndex == 0;
+            Show(smb, pathLabel, path);
+            Show(!smb, hostLabel, host, portLabel, port, directoryLabel, directory);
             // Видно лише поля вибраного способу входу.
             var method = sftp ? (RemoteAuth)auth.SelectedIndex : RemoteAuth.Password;
             Show(sftp, authLabel, auth);
@@ -87,11 +104,11 @@ public static class ConnectDialog
             Show(method != RemoteAuth.Agent, passwordLabel, password);
             Show(method == RemoteAuth.Password, save);
             passwordLabel.Text = method == RemoteAuth.KeyFile ? "Парольна фраза" : "Пароль";
-            warning.Visibility = protocol.SelectedIndex == 2 ? Visibility.Visible : Visibility.Hidden;
+            warning.Visibility = !smb && protocol.SelectedIndex == 2 ? Visibility.Visible : Visibility.Hidden;
         }
         protocol.SelectionChanged += (_, _) =>
         {
-            if (!filling)
+            if (!filling && !IsShare())
             {
                 port.Text = protocol.SelectedIndex == 0 ? "22" : "21";
                 if (protocol.SelectedIndex != 0) auth.SelectedIndex = 1;
@@ -112,6 +129,16 @@ public static class ConnectDialog
             Directory = directory.Text.Trim().Length == 0 ? "/" : directory.Text.Trim(),
         };
 
+        if (share != null)
+        {
+            filling = true;
+            name.Text = share.Name;
+            protocol.SelectedItem = Smb;
+            path.Text = share.Path;
+            user.Text = share.User;
+            filling = false;
+        }
+
         if (source != null)
         {
             filling = true;
@@ -129,14 +156,16 @@ public static class ConnectDialog
         ConnectRequest? result = null;
         void Accept(bool connectNow)
         {
-            var profile = Read();
-            if (check(profile) is { } error)
+            var smb = IsShare() ? new ShareProfile { Name = name.Text.Trim(), Path = path.Text.Trim(), User = user.Text.Trim() } : null;
+            var profile = smb == null ? Read() : null;
+            if ((smb != null ? checkShare(smb) : check(profile!)) is { } error)
             {
                 Prompts.Error(w, error);
                 return;
             }
             bool remember = save.IsChecked == true && save.Visibility == Visibility.Visible;
-            result = new ConnectRequest(profile, password.Visibility == Visibility.Visible && password.Password.Length > 0 ? password.Password : null, remember, connectNow);
+            result = new ConnectRequest(profile, password.Visibility == Visibility.Visible && password.Password.Length > 0 ? password.Password : null,
+                remember, connectNow, smb);
             w.Close();
         }
         var connect = new Button { Content = "Зберегти й підключитися", MinWidth = 180, IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
@@ -153,7 +182,7 @@ public static class ConnectDialog
 
         w.Content = root;
         UpdateState();
-        w.Loaded += (_, _) => (source == null ? name : host).Focus();
+        w.Loaded += (_, _) => (source != null ? host : share != null ? path : name).Focus();
         w.ShowDialog();
         return result;
     }

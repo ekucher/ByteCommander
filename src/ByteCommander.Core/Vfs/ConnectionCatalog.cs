@@ -13,6 +13,9 @@ public sealed class ConnectionCatalog(
 {
     public IReadOnlyList<ConnectionProfile> Items => profiles.ToList();
 
+    /// <summary>Збережені SMB-шари: той самий менеджер підключень, окремий список у налаштуваннях.</summary>
+    public ShareCatalog? Shares { get; init; }
+
     /// <param name="original">Профіль, який змінюють; null — новий.</param>
     /// <returns>Чому <paramref name="profile"/> не можна зберегти; null — можна.</returns>
     public string? Check(ConnectionProfile? original, ConnectionProfile profile)

@@ -9,16 +9,18 @@ namespace ByteCommander.Dialogs;
 /// <summary>Менеджер підключень: список збережених серверів, створення, зміна, копія, видалення.</summary>
 public static class ConnectionsDialog
 {
-    sealed record Row(ConnectionProfile Profile)
+    /// <summary>Рядок списку: сервер (SFTP/FTP) або SMB-шара — рівно одне з двох.</summary>
+    sealed record Row(ConnectionProfile? Profile, ShareProfile? Share = null)
     {
-        public string Name => Profile.Name;
-        public string Protocol => Profile.Protocol.ToString().ToUpperInvariant();
-        public string Server => $"{Profile.Host}:{Profile.Port}";
-        public string User => Profile.User;
-        public string Auth => Profile.Auth switch
+        public string Name => Profile?.Name ?? Share!.Name;
+        public string Protocol => Profile?.Protocol.ToString().ToUpperInvariant() ?? "SMB";
+        public string Server => Profile is { } p ? $"{p.Host}:{p.Port}" : Share!.Path;
+        public string User => Profile?.User ?? Share!.User;
+        public string Auth => Profile?.Auth switch
         {
             RemoteAuth.Agent => "SSH-агент",
             RemoteAuth.KeyFile => "файл ключа",
+            null when Share!.User.Length == 0 => "Windows",
             _ => "пароль",
         };
     }
@@ -69,7 +71,7 @@ public static class ConnectionsDialog
         empty.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextDimBrush);
 
         ConnectRequest? chosen = null;
-        ConnectionProfile? Selected() => (list.SelectedItem as Row)?.Profile;
+        Row? Selected() => list.SelectedItem as Row;
 
         var connect = new Button { Content = "Підключитися", IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
         var add = new Button { Content = "Нове…" };
@@ -82,7 +84,9 @@ public static class ConnectionsDialog
 
         void Refill(string? select = null)
         {
-            var rows = catalog.Items.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p => new Row(p)).ToList();
+            var rows = catalog.Items.Select(p => new Row(p))
+                .Concat(catalog.Shares?.Items.Select(s => new Row(null, s)) ?? [])
+                .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             list.ItemsSource = rows;
             list.SelectedItem = rows.FirstOrDefault(r => r.Name == select) ?? rows.FirstOrDefault();
             empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -102,38 +106,55 @@ public static class ConnectionsDialog
             }
         }
 
-        void Edit(string title, ConnectionProfile? source, ConnectionProfile? original)
+        void Edit(string title, Row? source, Row? original)
         {
-            if (ConnectDialog.Show(w, title, source, p => catalog.Check(original, p)) is not { } request) return;
-            // «Зберегти й підключитися» запам’ятовує пароль лише після вдалого входу.
-            Guard(() => catalog.Save(original, request.Profile, request.SavePassword && !request.Connect ? request.Password : null));
+            var request = ConnectDialog.Show(w, title, source?.Profile, p => catalog.Check(original?.Profile, p),
+                source?.Share, s => catalog.Shares!.Check(original?.Share, s),
+                // Зміна наявного запису не перетворює сервер на шару й навпаки.
+                original == null ? null : original.Share != null);
+            if (request == null) return;
+            var password = request.SavePassword ? request.Password : null;
+            Guard(() =>
+            {
+                if (request.Share is { } share)
+                {
+                    catalog.Shares!.Save(original?.Share, share, password);
+                    if (password == null && request.Password != null) catalog.Shares.UseOnce(share, request.Password);
+                }
+                // «Зберегти й підключитися» запам’ятовує пароль сервера лише після вдалого входу.
+                else catalog.Save(original?.Profile, request.Profile!, request.Connect ? null : password);
+            });
             if (request.Connect)
             {
                 chosen = request;
                 w.Close();
             }
-            else Refill(request.Profile.Name);
+            else Refill(request.Share?.Name ?? request.Profile!.Name);
         }
 
         void ConnectSelected()
         {
-            if (Selected() is not { } profile) return;
-            chosen = new ConnectRequest(profile, null, false);
+            if (Selected() is not { } row) return;
+            chosen = new ConnectRequest(row.Profile, null, false, Share: row.Share);
             w.Close();
         }
 
         void RemoveSelected()
         {
-            if (Selected() is not { } profile) return;
-            if (!Prompts.Confirm(w, "Видалити підключення", $"Видалити «{profile.Name}» разом зі збереженим паролем?", "Видалити")) return;
-            Guard(() => catalog.Remove(profile));
+            if (Selected() is not { } row) return;
+            if (!Prompts.Confirm(w, "Видалити підключення", $"Видалити «{row.Name}» разом зі збереженим паролем?", "Видалити")) return;
+            Guard(() =>
+            {
+                if (row.Share is { } share) catalog.Shares!.Remove(share);
+                else catalog.Remove(row.Profile!);
+            });
             Refill();
         }
 
         connect.Click += (_, _) => ConnectSelected();
         add.Click += (_, _) => Edit("Нове підключення", null, null);
-        change.Click += (_, _) => { if (Selected() is { } p) Edit("Змінити підключення", p, p); };
-        copy.Click += (_, _) => { if (Selected() is { } p) Edit("Копія підключення", CopyOf(p), null); };
+        change.Click += (_, _) => { if (Selected() is { } row) Edit("Змінити підключення", row, row); };
+        copy.Click += (_, _) => { if (Selected() is { } row) Edit("Копія підключення", CopyOf(row), null); };
         remove.Click += (_, _) => RemoveSelected();
         list.SelectionChanged += (_, _) => UpdateState();
         // Вільну ширину ділять назва, сервер і користувач.
@@ -180,6 +201,10 @@ public static class ConnectionsDialog
         w.ShowDialog();
         return chosen;
     }
+
+    static Row CopyOf(Row row) => row.Share is { } s
+        ? new Row(null, new ShareProfile { Name = s.Name + " (копія)", Path = s.Path, User = s.User })
+        : new Row(CopyOf(row.Profile!));
 
     static ConnectionProfile CopyOf(ConnectionProfile p) => new()
     {

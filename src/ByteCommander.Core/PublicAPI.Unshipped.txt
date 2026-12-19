@@ -491,3 +491,36 @@ ByteCommander.Core.Git.GitRepoStatus.GitRepoStatus(string! Prefix, ByteCommander
 ByteCommander.Core.Git.GitRepoStatus.Ignored.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ByteCommander.Core.Git.GitRepoStatus.Ignored.init -> void
 static ByteCommander.Core.Git.GitStatusExtensions.ForListing(this ByteCommander.Core.Git.GitRepoStatus! repo, System.Collections.Generic.IEnumerable<string!>! names) -> System.Collections.Generic.IReadOnlyDictionary<string!, ByteCommander.Core.Git.GitFileState>!
+ByteCommander.Core.Vfs.ConnectionCatalog.Shares.get -> ByteCommander.Core.Vfs.ShareCatalog?
+ByteCommander.Core.Vfs.ConnectionCatalog.Shares.init -> void
+ByteCommander.Core.Vfs.ShareCatalog
+ByteCommander.Core.Vfs.ShareCatalog.Check(ByteCommander.Core.Vfs.ShareProfile? original, ByteCommander.Core.Vfs.ShareProfile! profile) -> string?
+ByteCommander.Core.Vfs.ShareCatalog.CredentialFor(string! path) -> ByteCommander.Core.Vfs.ShareCredential?
+ByteCommander.Core.Vfs.ShareCatalog.Items.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.ShareProfile!>!
+ByteCommander.Core.Vfs.ShareCatalog.Remove(ByteCommander.Core.Vfs.ShareProfile! profile) -> void
+ByteCommander.Core.Vfs.ShareCatalog.Save(ByteCommander.Core.Vfs.ShareProfile? original, ByteCommander.Core.Vfs.ShareProfile! profile, string? password) -> void
+ByteCommander.Core.Vfs.ShareCatalog.ShareCatalog(System.Collections.Generic.IList<ByteCommander.Core.Vfs.ShareProfile!>! profiles, ByteCommander.Core.Vfs.IRemoteSecretStore! secrets, System.Action! changed) -> void
+ByteCommander.Core.Vfs.ShareCatalog.UseOnce(ByteCommander.Core.Vfs.ShareProfile! profile, string! password) -> void
+ByteCommander.Core.Vfs.ShareCredential
+ByteCommander.Core.Vfs.ShareCredential.<Clone>$() -> ByteCommander.Core.Vfs.ShareCredential!
+ByteCommander.Core.Vfs.ShareCredential.Deconstruct(out string! User, out string! Password) -> void
+ByteCommander.Core.Vfs.ShareCredential.Equals(ByteCommander.Core.Vfs.ShareCredential? other) -> bool
+ByteCommander.Core.Vfs.ShareCredential.Password.get -> string!
+ByteCommander.Core.Vfs.ShareCredential.Password.init -> void
+ByteCommander.Core.Vfs.ShareCredential.ShareCredential(string! User, string! Password) -> void
+ByteCommander.Core.Vfs.ShareCredential.User.get -> string!
+ByteCommander.Core.Vfs.ShareCredential.User.init -> void
+ByteCommander.Core.Vfs.ShareProfile
+ByteCommander.Core.Vfs.ShareProfile.Name.get -> string!
+ByteCommander.Core.Vfs.ShareProfile.Name.set -> void
+ByteCommander.Core.Vfs.ShareProfile.Path.get -> string!
+ByteCommander.Core.Vfs.ShareProfile.Path.set -> void
+ByteCommander.Core.Vfs.ShareProfile.ShareProfile() -> void
+ByteCommander.Core.Vfs.ShareProfile.User.get -> string!
+ByteCommander.Core.Vfs.ShareProfile.User.set -> void
+override ByteCommander.Core.Vfs.ShareCredential.Equals(object? obj) -> bool
+override ByteCommander.Core.Vfs.ShareCredential.GetHashCode() -> int
+override ByteCommander.Core.Vfs.ShareCredential.ToString() -> string!
+static ByteCommander.Core.Vfs.ShareCatalog.Normalize(string! path) -> string!
+static ByteCommander.Core.Vfs.ShareCredential.operator !=(ByteCommander.Core.Vfs.ShareCredential? left, ByteCommander.Core.Vfs.ShareCredential? right) -> bool
+static ByteCommander.Core.Vfs.ShareCredential.operator ==(ByteCommander.Core.Vfs.ShareCredential? left, ByteCommander.Core.Vfs.ShareCredential? right) -> bool

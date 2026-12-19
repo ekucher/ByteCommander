@@ -10,6 +10,8 @@ namespace ByteCommander.Platform.Windows;
 public static class NetworkShares
 {
     public const int ErrorCancelled = 1223;
+    /// <summary>З цим сервером уже є сесія під іншим користувачем.</summary>
+    public const int ErrorSessionConflict = 1219;
 
     /// <summary>Шари сервера (ім'я й тип SHARE_INFO_1). Блокує потік, доки сервер не відповість.</summary>
     /// <param name="preferredLength">Бажаний розмір порції в байтах; -1 — без обмеження.</param>
@@ -69,6 +71,16 @@ public static class NetworkShares
     {
         var res = new NETRESOURCE { dwType = ResourceTypeDisk, lpRemoteName = remoteName };
         return WNetAddConnection3(owner, res, null, null, ConnectInteractive | ConnectPrompt);
+    }
+
+    /// <summary>
+    /// Вхід із заданими обліковими даними без вікна Windows і без збереження їх системою. Порожній користувач —
+    /// поточний обліковий запис із цим паролем.
+    /// </summary>
+    public static int Connect(string remoteName, string user, string password)
+    {
+        var res = new NETRESOURCE { dwType = ResourceTypeDisk, lpRemoteName = remoteName };
+        return WNetAddConnection3(IntPtr.Zero, res, password, user.Length > 0 ? user : null, 0);
     }
 
     /// <summary>UNC-шлях, на який відображено мережевий диск («Z:\» → «\\nas\video»), або null.</summary>
