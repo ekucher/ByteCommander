@@ -26,6 +26,7 @@ public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyLis
     /// <param name="interactive">Перехід користувача: після помилки входу показати вікно входу.</param>
     public async Task FetchAsync(string path, bool interactive, CancellationToken ct)
     {
+        path = Key(path);
         try
         {
             listings[path] = await Run(path, ct);
@@ -37,6 +38,9 @@ public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyLis
         }
     }
 
+    /// <summary>Шлях із налаштувань може мати кінцевий «\»: читання й показ мають знаходити той самий запис.</summary>
+    static string Key(string path) => ExactPath.NormalizeDir(path);
+
     public Task<bool> IsFileAsync(string path, CancellationToken ct) => Task.Run(() => isFile(path), ct).WaitAsync(ct);
 
     Task<IReadOnlyList<NetworkEntry>> Run(string path, CancellationToken ct) => Task.Run(() => read(path), ct).WaitAsync(ct);
@@ -45,6 +49,7 @@ public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyLis
     /// <exception cref="IOException">Каталог ще не завантажено.</exception>
     public List<FileItem> Load(string path, bool showHidden)
     {
+        path = Key(path);
         if (!listings.TryGetValue(path, out var entries)) throw new IOException("Каталог ще не завантажено.");
 
         var result = new List<FileItem>();

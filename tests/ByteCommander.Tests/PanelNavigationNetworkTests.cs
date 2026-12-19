@@ -162,6 +162,40 @@ public sealed class PanelNavigationNetworkTests
         Assert.Equal(0, prompts);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_DeletedFolderTree_ClimbsToTheNearestExistingOne(bool useModel)
+    {
+        bool deleted = false;
+        var run = new Run(useModel, p => deleted && p.StartsWith(@"\\nas\video\a", StringComparison.Ordinal)
+            ? throw new DirectoryNotFoundException()
+            : Folder("x.txt"));
+        run.Do(n => n.Navigate(@"\\nas\video\a\b"));
+        await run.SettleAsync(() => run.Panel.Shown > 0);
+
+        deleted = true;
+        run.Do(n => n.Refresh());
+        await run.SettleAsync(() => run.Panel.Directory == @"\\nas\video");
+
+        Assert.Empty(run.Panel.Errors);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpenTab_PathWithTrailingSeparator_ShowsIt(bool useModel)
+    {
+        var run = new Run(useModel, _ => Folder("a.txt"));
+        run.Panel.ActiveTab.Location = @"\\nas\video\folder\";
+
+        run.Do(n => n.OpenTab(run.Panel.ActiveTab));
+        await run.SettleAsync(() => run.Panel.Shown > 0);
+
+        Assert.Equal(@"\\nas\video\folder", run.Panel.Directory);
+        Assert.Empty(run.Panel.Errors);
+    }
+
     [Fact]
     public void ReadPages_CollectsEveryPage()
     {

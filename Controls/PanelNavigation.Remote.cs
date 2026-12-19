@@ -159,10 +159,40 @@ sealed partial class PanelNavigation
             {
                 // Мережевий каталог зник — піднімаємось, як і з локального.
                 if (ex is DirectoryNotFoundException && IsNetwork(shown) && shown == displayedPath)
-                    Navigate(ExactPath.ParentOf(shown) ?? UncPath.ServerRootOf(shown) ?? Profile, null, false);
+                    FallBackToNetworkAncestor(shown);
                 else panel.ShowStatus("Не вдалося оновити: " + ex.Message, clear: false);
             });
         return true;
+    }
+
+    /// <summary>
+    /// Найближчий предок зниклого мережевого каталогу, що ще відкривається; немає жодного — профіль.
+    /// Увесь підйом — один скасовний перехід.
+    /// </summary>
+    void FallBackToNetworkAncestor(string gone)
+    {
+        var tab = panel.ActiveTab;
+        var folder = gone;
+        Fetch(gone, navigation: true,
+            async ct =>
+            {
+                while ((ExactPath.ParentOf(folder) ?? UncPath.ServerRootOf(folder)) is { } parent)
+                {
+                    folder = parent;
+                    try
+                    {
+                        await FetchListing(folder, interactive: false, ct);
+                        return;
+                    }
+                    catch (DirectoryNotFoundException)
+                    {
+                        // Цього рівня теж немає — пробуємо вищий.
+                    }
+                }
+                folder = Profile;
+            },
+            () => { if (tab == panel.ActiveTab) NavigateNow(folder, null, addHistory: false); },
+            ex => panel.ShowStatus("Не вдалося оновити: " + ex.Message, clear: false));
     }
 
     /// <summary>Назад / вперед: каталог сервера показується з пам’яті й одразу перечитується.</summary>
