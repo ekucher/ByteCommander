@@ -95,6 +95,19 @@ public sealed class ShareCatalogTests
     }
 
     [Fact]
+    public void Saving_a_password_replaces_the_one_entered_once()
+    {
+        var catalog = Catalog();
+        var profile = Share(@"\\nas\media");
+        catalog.Save(null, profile, null);
+        catalog.UseOnce(profile, "once");
+
+        catalog.Save(profile, Share(@"\\nas\media"), "stored");
+
+        Assert.Equal("stored", catalog.CredentialFor(@"\\nas\media")!.Password);
+    }
+
+    [Fact]
     public void Password_entered_once_is_not_stored()
     {
         var catalog = Catalog();

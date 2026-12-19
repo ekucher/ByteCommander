@@ -21,9 +21,12 @@ public sealed class NetworkLogon(Func<IntPtr> owner, Func<string, IntPtr, int>? 
         connectSaved ?? ((target, c) => NetworkShares.Connect(target, c.User, c.Password));
     /// <summary>
     /// Дані, які сервер уже відхилив: удруге їх не надсилаємо, поки профіль не змінять, — інакше NAS може
-    /// заблокувати комп’ютер за кілька невдалих спроб.
+    /// заблокувати комп’ютер за кілька невдалих спроб. Неправильний пароль відхиляє весь сервер (Scope — його ім’я),
+    /// відмова в доступі може бути правами на одну шару (Scope — вона).
     /// </summary>
-    readonly ConcurrentDictionary<(string Target, ShareCredential Credential), bool> refused = new();
+    readonly ConcurrentDictionary<(string Scope, ShareCredential Credential), bool> refused = new();
+    /// <summary>Спроби до одного сервера йдуть по черзі: дві панелі не надішлють той самий хибний пароль двічі.</summary>
+    readonly ConcurrentDictionary<string, object> servers = new(StringComparer.Ordinal);
     readonly Func<string, IntPtr, int> connect = connect ?? NetworkShares.Connect;
     readonly Func<string, bool> canList = canList ?? LocalPaths.CanList;
     /// <summary>Відкриті вікна входу за ресурсом: дві панелі на одному сервері чекають одне вікно.</summary>
@@ -65,13 +68,23 @@ public sealed class NetworkLogon(Func<IntPtr> owner, Func<string, IntPtr, int>? 
     /// <returns>Код Win32, якщо збережені дані вирішили справу; null — потрібне вікно входу.</returns>
     int? TrySaved(string target, string path)
     {
-        if (saved?.Invoke(path) is not { } credential || refused.ContainsKey((target, credential))) return null;
-        int rc = connectSaved(target, credential);
-        if (rc is 0 or NetworkShares.ErrorSessionConflict) return rc;
-        // Відмова саме в цих даних; помилки мережі дані не компрометують.
-        if (UncPath.NeedsCredentials(rc)) refused[(target, credential)] = true;
-        return null;
+        if (saved?.Invoke(path) is not { } credential) return null;
+        var share = target.ToLowerInvariant();
+        var server = share.TrimStart('\\').Split('\\')[0];
+        lock (servers.GetOrAdd(server, _ => new object()))
+        {
+            if (refused.ContainsKey((server, credential)) || refused.ContainsKey((share, credential))) return null;
+            int rc = connectSaved(target, credential);
+            if (rc is 0 or NetworkShares.ErrorSessionConflict) return rc;
+            // Помилки мережі дані не компрометують.
+            if (UncPath.NeedsCredentials(rc)) refused[(IsWrongPassword(rc) ? server : share, credential)] = true;
+            return null;
+        }
     }
+
+    static bool IsWrongPassword(int win32Error) => win32Error is
+        86      // ERROR_INVALID_PASSWORD
+        or 1326; // ERROR_LOGON_FAILURE
 
     /// <summary>Діалоги Windows потребують STA-потоку, якого в пулі немає.</summary>
     static Task<int> OnDialogThread(Func<int> work)

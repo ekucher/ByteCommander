@@ -38,6 +38,36 @@ public sealed class NetworkLogonSavedTests
         Assert.Equal(2, silent);
     }
 
+    [Theory]
+    [InlineData(86, 1)]
+    [InlineData(1326, 1)]
+    [InlineData(5, 2)] // права на одну шару іншим не заважають
+    public async Task Wrong_password_is_not_sent_to_another_share_of_the_server(int code, int expected)
+    {
+        var logon = Logon(() => new("u", "p"), code);
+
+        await Open(logon);
+        await logon.TryAsync(@"\\NAS\backup", new UnauthorizedAccessException());
+
+        Assert.Equal(expected, silent);
+    }
+
+    [Fact]
+    public async Task Concurrent_shares_of_one_server_send_a_wrong_password_once()
+    {
+        var logon = new NetworkLogon(() => IntPtr.Zero, (_, _) => NetworkShares.ErrorCancelled, _ => false,
+            _ => new("u", "p"), (_, _) =>
+            {
+                Interlocked.Increment(ref silent);
+                Thread.Sleep(200);
+                return 1326;
+            });
+
+        await Task.WhenAll(Open(logon), logon.TryAsync(@"\\nas\backup", new UnauthorizedAccessException()));
+
+        Assert.Equal(1, silent);
+    }
+
     [Fact]
     public async Task Network_error_does_not_mark_the_password_as_wrong()
     {

@@ -69,6 +69,8 @@ public sealed class ShareCatalog(IList<ShareProfile> profiles, IRemoteSecretStor
             if (index < 0) profiles.Add(profile);
             else profiles[index] = profile;
             if (moved) session.Remove(SecretKey(original!.Path));
+            // Новий збережений пароль замінює введений раніше лише на цей запуск.
+            if (password != null) session.Remove(SecretKey(profile.Path));
         }
         changed();
         if (moved) secrets.Delete(SecretKey(original!.Path));
