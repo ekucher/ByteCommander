@@ -1,5 +1,6 @@
 using ByteCommander.Core.Vfs;
 using ByteCommander.Models;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
 namespace ByteCommander.Controls;
@@ -14,6 +15,12 @@ sealed partial class PanelNavigation
 
     bool IsRemote(string path) => sources?.Remote != null && VfsPath.IsRemote(path);
 
+    /// <summary>Мережевий каталог (UNC): системні виклики чекають на сервер, тож теж поза UI-потоком.</summary>
+    bool IsNetwork(string path) => sources?.Network != null && UncPath.IsUnc(ExactPath.Plain(path));
+
+    /// <summary>Каталог за мережею: SFTP/FTP або UNC.</summary>
+    bool IsServer(string path) => IsRemote(path) || IsNetwork(path);
+
     /// <summary>Шлях у файлі архіву (або сам архів): його вміст читається поза UI-потоком, як і каталог сервера.</summary>
     bool IsArchive(string path, out string archive)
     {
@@ -22,28 +29,23 @@ sealed partial class PanelNavigation
     }
 
     /// <summary>Каталог, вміст якого спершу завантажується асинхронно (сервер або архів).</summary>
-    bool IsDeferred(string path) => IsRemote(path) || IsArchive(path, out _);
+    bool IsDeferred(string path) => IsServer(path) || IsArchive(path, out _);
 
-    Task FetchListing(string path, CancellationToken ct) =>
-        IsRemote(path) ? sources!.Remote!.FetchAsync(path, ct)
-        : IsArchive(path, out var archive) ? sources!.Session.OpenAsync(archive, ct)
-        : Task.CompletedTask;
-
-    List<FileItem> Load(string path) => DirectoryListing.Load(path, options.ShowHidden, sources?.Session, sources?.Remote);
-
-    /// <summary>Перехід користувача: якщо шара просить облікові дані — вхід і одна повторна спроба.</summary>
-    List<FileItem> LoadWithLogon(string path)
+    async Task FetchListing(string path, bool interactive, CancellationToken ct)
     {
-        try
+        if (IsRemote(path)) await sources!.Remote!.FetchAsync(path, ct);
+        else if (IsNetwork(path))
         {
-            return Load(path);
+            // Чи це архів на шарі, з’ясовується теж у фоні: перевірка звертається до сервера.
+            var (isArchive, file) = await Task.Run(() => (IsArchive(path, out var found), found), ct).WaitAsync(ct);
+            if (isArchive) await sources!.Session.OpenAsync(file, ct);
+            else await sources!.Network!.FetchAsync(path, interactive, ct);
         }
-        catch (Exception ex)
-        {
-            if (!panel.TryLogon(path, ex)) throw;
-            return Load(path);
-        }
+        else if (IsArchive(path, out var archive)) await sources!.Session.OpenAsync(archive, ct);
     }
+
+    List<FileItem> Load(string path) =>
+        DirectoryListing.Load(path, options.ShowHidden, sources?.Session, sources?.Remote, sources?.Network);
 
     void CancelPending()
     {
@@ -76,7 +78,7 @@ sealed partial class PanelNavigation
     {
         // Вміст попередньої вкладки не повинен лишатися під шляхом сервера.
         displayedPath = "";
-        bool remote = IsRemote(tab.Location);
+        bool remote = IsServer(tab.Location);
         panel.ShowStatus(remote ? $"Підключення до {tab.Location}…" : $"Відкриття {tab.Location}…", clear: true);
         Fetch(tab.Location, navigation: true,
             () => { if (tab == panel.ActiveTab) OpenLoadedTab(tab); },
@@ -91,7 +93,7 @@ sealed partial class PanelNavigation
     }
 
     /// <returns>true — оновлення панелі сервера вже виконується (або зараз неможливе).</returns>
-    bool RefreshDeferred()
+    bool RefreshDeferred(string? select = null)
     {
         if (pending != null && pendingNavigation) return true;
         if (displayedPath.Length == 0)
@@ -106,11 +108,17 @@ sealed partial class PanelNavigation
             () =>
             {
                 if (shown != displayedPath) return;
-                if (useModel) RefreshModel(panel.ActiveTab);
-                else RefreshCore();
+                if (useModel) RefreshModel(panel.ActiveTab, select);
+                else RefreshCore(select);
             },
             // Це не дія користувача, тож без діалогу.
-            ex => panel.ShowStatus("Не вдалося оновити: " + ex.Message, clear: false));
+            ex =>
+            {
+                // Мережевий каталог зник — піднімаємось, як і з локального.
+                if (ex is DirectoryNotFoundException && IsNetwork(shown) && shown == displayedPath)
+                    Navigate(ExactPath.ParentOf(shown) ?? UncPath.ServerRootOf(shown) ?? Profile, null, false);
+                else panel.ShowStatus("Не вдалося оновити: " + ex.Message, clear: false);
+            });
         return true;
     }
 
@@ -118,7 +126,7 @@ sealed partial class PanelNavigation
     void Step(Func<Func<string, bool>, string?> step)
     {
         HistoryStep(step);
-        if (IsRemote(displayedPath)) RefreshDeferred();
+        if (IsServer(displayedPath)) RefreshDeferred();
     }
 
     async void Fetch(string path, bool navigation, Action done, Action<Exception> failed)
@@ -130,7 +138,7 @@ sealed partial class PanelNavigation
         Exception? error = null;
         try
         {
-            await FetchListing(path, request.Token);
+            await FetchListing(path, navigation, request.Token);
         }
         catch (Exception ex)
         {

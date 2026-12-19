@@ -12,6 +12,8 @@ sealed partial class FileCommands
         "search.files", "compare.folders", "file.properties", "panel.folder.properties", "terminal.open",
     ];
 
+    static bool IsShareList(Controls.FilePanel panel) => UncPath.ServerOf(panel.CurrentPath) is not null;
+
     /// <summary>Обгортає команди: над списком шар замість дії — пояснення.</summary>
     Dictionary<string, Action> GuardShareList(Dictionary<string, Action> actions)
     {
@@ -20,7 +22,7 @@ sealed partial class FileCommands
             if (!NotOnShareList.Contains(id)) continue;
             actions[id] = () =>
             {
-                if (active().IsShareList || (id == "compare.folders" && other().IsShareList))
+                if (IsShareList(active()) || (id == "compare.folders" && IsShareList(other())))
                     showToast("Список шар сервера лише для переходу: спершу відкрийте шару");
                 else run();
             };

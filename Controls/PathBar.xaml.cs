@@ -39,7 +39,7 @@ public partial class PathBar : UserControl
         {
             var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
             DriveText.Text = root.TrimEnd('\\');
-            DriveIcon.Source = ShellIcons.GetDrive(root);
+            DriveIcon.Source = UncPath.IsUnc(ExactPath.Plain(path)) ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root);
         }
 
         CrumbPanel.Children.Clear();
@@ -104,7 +104,7 @@ public partial class PathBar : UserControl
         e.Handled = true;
     }
 
-    void PathBox_KeyDown(object sender, KeyEventArgs e)
+    async void PathBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
@@ -115,7 +115,9 @@ public partial class PathBar : UserControl
             string full;
             try { full = LocalPaths.Combine(CurrentPath(), t); }
             catch { full = t; }
-            if (LocalPaths.FileExists(full)) NavigateRequested?.Invoke(Path.GetDirectoryName(full)!, Path.GetFileName(full));
+            // Перевірка «це файл?» для мережевого шляху чекає на сервер, тому не в UI-потоці.
+            bool isFile = UncPath.IsUnc(full) ? await Task.Run(() => LocalPaths.FileExists(full)) : LocalPaths.FileExists(full);
+            if (isFile) NavigateRequested?.Invoke(Path.GetDirectoryName(full)!, Path.GetFileName(full));
             else NavigateRequested?.Invoke(full, null);
             FocusListRequested?.Invoke();
         }

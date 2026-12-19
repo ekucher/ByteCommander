@@ -31,7 +31,8 @@ public static class LocalPaths
     public static bool TrySplitArchive(string path, out string archive, out string inner)
     {
         archive = inner = "";
-        return !VfsPath.IsRemote(path) && Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
+        return !VfsPath.IsRemote(path) && path.Split('\\', '/').Any(Core.Archives.ArchivePath.IsArchiveName)
+               && Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
     }
 
     /// <summary>

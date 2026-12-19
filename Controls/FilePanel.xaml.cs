@@ -102,7 +102,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         nav = new PanelNavigation(this, panelOptions, features, this.sources = sources);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && (LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p) || Core.Vfs.VfsPath.IsRemote(p) || Platform.Windows.UncPath.IsUnc(p)))
+            if (!string.IsNullOrWhiteSpace(p) && (Platform.Windows.UncPath.IsUnc(p) || Core.Vfs.VfsPath.IsRemote(p) || LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p)))
                 Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
@@ -158,7 +158,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         Select(idx, focus);
     }
 
-    public void Refresh() => nav.Refresh();
+    public void Refresh(string? select = null) => nav.Refresh(select);
 
     /// <summary>
     /// Показати перечитаний поточний каталог: позначки з показаного списку (якщо їх ще не переніс <c>PanelModel</c>)
@@ -319,7 +319,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     // =====================================================================
 
     /// <summary>Позначені елементи, а якщо їх немає — елемент під курсором.</summary>
-    public List<FileItem> GetTargets() => IsShareList ? [] : view.Targets(CurrentItem).ToList();
+    public List<FileItem> GetTargets() => Platform.Windows.UncPath.ServerOf(CurrentPath) != null ? [] : view.Targets(CurrentItem).ToList();
 
     void ToggleMark(FileItem? it)
     {
@@ -573,7 +573,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     void List_PreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent || dragItem.IsVirtual || IsShareList) return;
+        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent || dragItem.IsVirtual || Platform.Windows.UncPath.ServerOf(CurrentPath) != null) return;
         var p = e.GetPosition(List);
         if (Math.Abs(p.X - dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(p.Y - dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
@@ -599,7 +599,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     {
         e.Handled = true;
         var it = ItemFromEvent(e);
-        if (it == null || it.IsParent || IsShareList)
+        if (it == null || it.IsParent || Platform.Windows.UncPath.ServerOf(CurrentPath) != null)
         {
             ShowBackgroundMenu();
             return;
@@ -641,7 +641,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     string? DropTargetDir(DragEventArgs e)
     {
-        if (IsShareList || LocalPaths.InArchive(CurrentPath)) return null; // архів і список шар — лише для читання
+        if (Platform.Windows.UncPath.ServerOf(CurrentPath) != null || LocalPaths.InArchive(CurrentPath)) return null; // архів і список шар — лише для читання
         var it = ItemFromEvent(e);
         if (it is { IsDirectory: true }) return it.FullPath;
         if (e.Data.GetDataPresent(DragSourceFormat) && e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого

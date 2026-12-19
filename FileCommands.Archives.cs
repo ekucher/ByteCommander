@@ -1,6 +1,8 @@
+using System.Windows.Interop;
 using System.Windows.Threading;
 using ByteCommander.Controls;
 using ByteCommander.Models;
+using ByteCommander.Services;
 
 namespace ByteCommander;
 
@@ -28,9 +30,15 @@ sealed partial class FileCommands
         sweeper.Start();
     }
 
+    NetworkBrowser? network;
+
+    /// <summary>Спільний для обох панелей; вікно входу належить головному вікну.</summary>
+    NetworkBrowser Network => network ??= new(new NetworkLogon(() => new WindowInteropHelper(owner).Handle));
+
     public PanelSources PanelSources => new(archives,
         item => _ = item.IsRemote ? OpenFromServer(item, RemoteOpen.Run) : OpenFromArchive(item, view: false), remote, item => TryVerify(item) || TryPreview(item),
-        downloaded.OriginOf);
+        downloaded.OriginOf,
+        Network);
 
     /// <summary>Обгортає команди: усередині архіву (він лише для читання) замість змін — пояснення.</summary>
     public Dictionary<string, Action> Guard(Dictionary<string, Action> actions)

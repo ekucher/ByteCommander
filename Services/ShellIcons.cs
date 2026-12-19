@@ -15,6 +15,9 @@ public static class ShellIcons
     static readonly HashSet<string> PerFile = new(StringComparer.OrdinalIgnoreCase)
         { ".exe", ".lnk", ".ico", ".url", ".cur", ".ani", ".scr", ".msc", ".appref-ms" };
 
+    /// <summary>Чи залежить іконка цього типу від конкретного файлу (тоді його доводиться читати).</summary>
+    public static bool IsPerFile(string extension) => PerFile.Contains(extension);
+
     public static ImageSource? Get(string path, bool isDirectory)
     {
         if (isDirectory) return Cached("<dir>", () => Load("folder", FILE_DIR, true));

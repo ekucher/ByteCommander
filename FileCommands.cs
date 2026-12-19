@@ -38,8 +38,8 @@ sealed partial class FileCommands(
         try
         {
             var full = FileOperation.CreateEmptyFile(parent, name);
-            panel.Refresh();
-            panel.SelectByName(Path.GetFileName(full));
+            panel.Refresh(Path.GetFileName(full));
+            panel.FocusList();
             openViewer(full, ViewerMode.Edit);
         }
         catch (Exception ex)
@@ -63,8 +63,8 @@ sealed partial class FileCommands(
         try
         {
             FileOperation.CreateDirectory(parent, name);
-            panel.Refresh();
-            panel.SelectByName(name.Split('\\', '/')[0]);
+            panel.Refresh(name.Split('\\', '/')[0]);
+            panel.FocusList();
         }
         catch (Exception ex)
         {
@@ -86,8 +86,8 @@ sealed partial class FileCommands(
         try
         {
             var dst = FileOperation.Rename(it.FullPath, newName);
-            active().Refresh();
-            active().SelectByName(Path.GetFileName(dst));
+            active().Refresh(Path.GetFileName(dst));
+            active().FocusList();
         }
         catch (Exception ex)
         {

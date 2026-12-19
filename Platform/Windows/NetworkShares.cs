@@ -12,22 +12,47 @@ public static class NetworkShares
     public const int ErrorCancelled = 1223;
 
     /// <summary>Шари сервера (ім'я й тип SHARE_INFO_1). Блокує потік, доки сервер не відповість.</summary>
+    /// <param name="preferredLength">Бажаний розмір порції в байтах; -1 — без обмеження.</param>
     /// <exception cref="Win32Exception">Сервер недоступний, доступ заборонено тощо.</exception>
-    public static List<(string Name, uint Type)> Enumerate(string server)
+    public static List<(string Name, uint Type)> Enumerate(string server, int preferredLength = MaxPreferredLength)
     {
         int resume = 0;
-        int rc = NetShareEnum(@"\\" + server, 1, out var buffer, MaxPreferredLength, out int read, out _, ref resume);
+        return ReadPages(() => ReadPage(server, preferredLength, ref resume));
+    }
+
+    /// <summary>
+    /// Збирає порції, доки перелік повертає <c>ERROR_MORE_DATA</c> (продовження — за resume handle).
+    /// Порожня порція з «є ще» означає, що перелік не просувається, — це помилка, а не нескінченний цикл.
+    /// </summary>
+    internal static List<T> ReadPages<T>(Func<(int Code, IReadOnlyList<T> Items)> next)
+    {
+        var result = new List<T>();
+        while (true)
+        {
+            var (code, items) = next();
+            if (code is not (NerrSuccess or ErrorMoreData) || (code == ErrorMoreData && items.Count == 0))
+                throw new Win32Exception(code);
+            result.AddRange(items);
+            if (code == NerrSuccess) return result;
+        }
+    }
+
+    static (int Code, IReadOnlyList<(string Name, uint Type)> Items) ReadPage(string server, int preferredLength, ref int resume)
+    {
+        int rc = NetShareEnum(@"\\" + server, 1, out var buffer, preferredLength, out int read, out _, ref resume);
         try
         {
-            if (rc is not (NerrSuccess or ErrorMoreData)) throw new Win32Exception(rc);
-            var result = new List<(string, uint)>(read);
-            int size = Marshal.SizeOf<SHARE_INFO_1>();
-            for (int i = 0; i < read; i++)
+            var page = new List<(string, uint)>();
+            if (rc is NerrSuccess or ErrorMoreData)
             {
-                var info = Marshal.PtrToStructure<SHARE_INFO_1>(buffer + i * size);
-                if (!string.IsNullOrEmpty(info.shi1_netname)) result.Add((info.shi1_netname, info.shi1_type));
+                int size = Marshal.SizeOf<SHARE_INFO_1>();
+                for (int i = 0; i < read; i++)
+                {
+                    var info = Marshal.PtrToStructure<SHARE_INFO_1>(buffer + i * size);
+                    if (!string.IsNullOrEmpty(info.shi1_netname)) page.Add((info.shi1_netname, info.shi1_type));
+                }
             }
-            return result;
+            return (rc, page);
         }
         finally
         {
