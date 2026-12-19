@@ -10,7 +10,8 @@ namespace ByteCommander.Controls;
 /// </summary>
 public sealed record PanelSources(ArchiveSession Session, Action<FileItem> Open, RemoteBrowser? Remote = null,
     Func<FileItem, bool>? Verify = null,
-    Func<string, string?>? OriginOf = null);
+    Func<string, string?>? OriginOf = null,
+    NetworkBrowser? Network = null);
 
 /// <summary>Яку дію показати під час перетягування над панеллю (правила — у <see cref="DropPolicy"/>).</summary>
 static class DropEffects

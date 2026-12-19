@@ -62,7 +62,8 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
         IsDirectory ? (isSizeCalculating ? "…" : dirSize is long s ? SizeFormat.FormatSize(s) : "<DIR>") :
         SizeFormat.FormatSize(Size);
 
-    public string DateText => IsParent ? "" : Modified.ToString("dd.MM.yyyy HH:mm");
+    /// <summary>Порожньо, коли дати немає (напр. шара в списку сервера).</summary>
+    public string DateText => IsParent || Modified == default ? "" : Modified.ToString("dd.MM.yyyy HH:mm");
 
     public string AttrText
     {

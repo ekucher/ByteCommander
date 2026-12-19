@@ -38,8 +38,8 @@ sealed partial class FileCommands(
         try
         {
             var full = FileOperation.CreateEmptyFile(parent, name);
-            panel.Refresh();
-            panel.SelectByName(Path.GetFileName(full));
+            panel.Refresh(Path.GetFileName(full));
+            panel.FocusList();
             openViewer(full, ViewerMode.Edit);
         }
         catch (Exception ex)
@@ -63,8 +63,8 @@ sealed partial class FileCommands(
         try
         {
             FileOperation.CreateDirectory(parent, name);
-            panel.Refresh();
-            panel.SelectByName(name.Split('\\', '/')[0]);
+            panel.Refresh(name.Split('\\', '/')[0]);
+            panel.FocusList();
         }
         catch (Exception ex)
         {
@@ -86,8 +86,8 @@ sealed partial class FileCommands(
         try
         {
             var dst = FileOperation.Rename(it.FullPath, newName);
-            active().Refresh();
-            active().SelectByName(Path.GetFileName(dst));
+            active().Refresh(Path.GetFileName(dst));
+            active().FocusList();
         }
         catch (Exception ex)
         {
@@ -119,7 +119,7 @@ sealed partial class FileCommands(
         {
             var full = LocalPaths.Combine(baseDir ?? active().CurrentPath, text);
             full = text.EndsWith('\\') || text.EndsWith('/') ? ExactPath.AsDirTarget(full) : full;
-            return RefuseArchiveDestination(full) ? null : full;
+            return RefuseArchiveDestination(full) || RefuseShareListDestination(full) ? null : full;
         }
         catch (Exception ex)
         {
@@ -130,7 +130,7 @@ sealed partial class FileCommands(
 
     public Task<bool> Transfer(string[] sources, string dest, bool move)
     {
-        if (RefuseArchiveDestination(dest)) return Task.FromResult(false);
+        if (RefuseArchiveDestination(dest) || RefuseShareListDestination(dest)) return Task.FromResult(false);
         bool server = IsRemote(dest) || sources.Any(IsRemote);
         return RunOperation(move ? "Переміщення" : "Копіювання", (op, ct) =>
         {

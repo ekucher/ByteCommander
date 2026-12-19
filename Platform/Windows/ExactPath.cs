@@ -56,6 +56,8 @@ public static class ExactPath
             path = Plain(path);
         }
         path = path.Trim().Trim('"');
+        // Корінь сервера — без кінцевого «\», щоб «\\nas» і «\\nas\» були тим самим каталогом.
+        if (UncPath.ServerOf(path) is { } server) return @"\\" + server;
         if (path.Length == 2 && path[1] == ':') path += "\\";
         var full = Path.GetFullPath(path);
         var root = Path.GetPathRoot(full);

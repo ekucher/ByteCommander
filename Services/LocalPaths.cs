@@ -12,11 +12,27 @@ public static class LocalPaths
 
     public static bool FileExists(string? path) => File.Exists(path);
 
+    /// <summary>Чи вдається перелічити каталог (доступ є, носій чи сервер відповідає).</summary>
+    public static bool CanList(string path)
+    {
+        try
+        {
+            using var e = Directory.EnumerateFileSystemEntries(path).GetEnumerator();
+            e.MoveNext();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Чи веде шлях в архів (його корінь або глибше); <paramref name="inner"/> — шлях усередині.</summary>
     public static bool TrySplitArchive(string path, out string archive, out string inner)
     {
         archive = inner = "";
-        return !VfsPath.IsRemote(path) && Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
+        return !VfsPath.IsRemote(path) && path.Split('\\', '/').Any(Core.Archives.ArchivePath.IsArchiveName)
+               && Core.Archives.ArchivePath.TrySplit(path, File.Exists, Directory.Exists, out archive, out inner);
     }
 
     /// <summary>

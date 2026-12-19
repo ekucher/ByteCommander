@@ -55,12 +55,13 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         return NavigateCore(path, selectName, addHistory ? panel.ActiveTab.History.Visit : panel.ActiveTab.History.Replace);
     }
 
-    public void Refresh()
+    /// <param name="select">Ім’я, на яке поставити курсор після оновлення (щойно створений запис).</param>
+    public void Refresh(string? select = null)
     {
-        if (RefreshDeferred()) return;
+        if (RefreshDeferred(select)) return;
         if (displayedPath.Length == 0) return;
-        if (useModel) RefreshModel(panel.ActiveTab);
-        else RefreshCore();
+        if (useModel) RefreshModel(panel.ActiveTab, select);
+        else RefreshCore(select);
     }
 
     public void Back()
@@ -143,7 +144,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         return true;
     }
 
-    void RefreshCore()
+    void RefreshCore(string? select = null)
     {
         var (curName, curIdx, focus) = panel.Cursor;
 
@@ -158,7 +159,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
             FallBackToExistingParent();
             return;
         }
-        panel.ShowRefreshed(list, curName, focus, curIdx, carryMarks: true);
+        panel.ShowRefreshed(list, select ?? curName, focus, curIdx, carryMarks: true);
     }
 
     void HistoryStep(Func<Func<string, bool>, string?> step)
@@ -212,7 +213,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         }
     }
 
-    async void RefreshModel(PanelTab tab)
+    async void RefreshModel(PanelTab tab, string? select = null)
     {
         var s = ModelOf(tab);
         // Незавершений перехід і так принесе свіжий вміст і сам його покаже.
@@ -224,7 +225,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
             UseViewOf(s);
             // Позначки вже переніс PanelModel; курсор, фокус і розміри каталогів — як у синхронному Refresh.
             var (curName, curIdx, focus) = panel.Cursor;
-            panel.ShowRefreshed(s.Applied(), curName, focus, curIdx, carryMarks: false);
+            panel.ShowRefreshed(s.Applied(), select ?? curName, focus, curIdx, carryMarks: false);
         }
         else if (r.Status is NavigationStatus.Failed or NavigationStatus.TimedOut && tab == panel.ActiveTab)
             FallBackToExistingParent();
@@ -241,7 +242,7 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         {
             ShowModel(tab, s, tab == panel.ActiveTab ? CameFrom(panel.ActiveTab.Location, s.Model.CurrentPath!) : null);
             // Каталог сервера з історії показано з пам’яті — перечитуємо.
-            if (tab == panel.ActiveTab && IsRemote(displayedPath)) RefreshDeferred();
+            if (tab == panel.ActiveTab && IsServer(displayedPath)) RefreshDeferred();
         }
         else if (r.Status == NavigationStatus.TimedOut)
             panel.ShowError("Не вдалося перейти історією:\n" + TimeoutMessage);

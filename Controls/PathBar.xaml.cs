@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using ByteCommander.Services;
 
@@ -18,6 +19,8 @@ public partial class PathBar : UserControl
     public Func<string> CurrentPath { get; set; } = () => "";
     /// <summary>(шлях, ім’я для виділення після переходу).</summary>
     public event Action<string, string?>? NavigateRequested;
+    /// <summary>Шлях, уведений вручну: чи це тека, чи файл, з’ясовує навігація.</summary>
+    public event Action<string>? PathTyped;
     /// <summary>Після переходу, скасування чи порожнього введення фокус вертається в список.</summary>
     public event Action? FocusListRequested;
     /// <summary>У меню дисків вибрано «Підключитися до сервера».</summary>
@@ -38,7 +41,7 @@ public partial class PathBar : UserControl
         {
             var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
             DriveText.Text = root.TrimEnd('\\');
-            DriveIcon.Source = ShellIcons.GetDrive(root);
+            DriveIcon.Source = UncPath.IsUnc(ExactPath.Plain(path)) ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root);
         }
 
         CrumbPanel.Children.Clear();
@@ -114,8 +117,7 @@ public partial class PathBar : UserControl
             string full;
             try { full = LocalPaths.Combine(CurrentPath(), t); }
             catch { full = t; }
-            if (LocalPaths.FileExists(full)) NavigateRequested?.Invoke(Path.GetDirectoryName(full)!, Path.GetFileName(full));
-            else NavigateRequested?.Invoke(full, null);
+            PathTyped?.Invoke(full);
             FocusListRequested?.Invoke();
         }
         else if (e.Key == Key.Escape)
@@ -138,9 +140,13 @@ public partial class PathBar : UserControl
             var root = d.Root;
             var mi = new MenuItem
             {
-                Header = $"_{root[0]}:   {UiKit.EscapeAccess(d.Label)}",
-                InputGestureText = d.Extra,
-                Icon = new Image { Source = ShellIcons.GetDrive(root), Width = 16, Height = 16 },
+                Header = DriveHeader(root, Drives.TypeName(d.Type)),
+                Icon = new Image
+                {
+                    Source = d.Type == DriveType.Network ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root),
+                    Width = 16,
+                    Height = 16,
+                },
             };
             mi.Click += (_, _) =>
             {
@@ -148,6 +154,7 @@ public partial class PathBar : UserControl
                 FocusListRequested?.Invoke();
             };
             menu.Items.Add(mi);
+            _ = FillDriveAsync(mi, d);
         }
         menu.Items.Add(UiKit.MakeMenuItem("\uE968", "Менеджер підключень…", null, () => ConnectRequested?.Invoke()));
         menu.Items.Add(new Separator());
@@ -160,8 +167,26 @@ public partial class PathBar : UserControl
             }));
         }
 
+        menu.Items.Add(new Separator());
+        menu.Items.Add(UiKit.MakeMenuItem("\uE8CE", "Підключити мережевий диск…", null,
+            () => NetworkShares.ShowMapDriveDialog(OwnerHandle)));
+        menu.Items.Add(UiKit.MakeMenuItem("\uE8CD", "Відключити мережевий диск…", null,
+            () => NetworkShares.ShowDisconnectDialog(OwnerHandle)));
+
         menu.PlacementTarget = DriveButton;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
+    }
+
+    IntPtr OwnerHandle => Window.GetWindow(this) is { } w ? new WindowInteropHelper(w).Handle : IntPtr.Zero;
+
+    static string DriveHeader(string root, string label) => $"_{root[0]}:   {UiKit.EscapeAccess(label)}";
+
+    /// <summary>Меню вже відкрите; мітка й вільне місце з'являються, коли диск відповість.</summary>
+    static async Task FillDriveAsync(MenuItem item, DriveEntry drive)
+    {
+        var info = await Task.Run(() => Drives.Describe(drive));
+        item.Header = DriveHeader(drive.Root, info.Label);
+        item.InputGestureText = info.Extra;
     }
 }
