@@ -73,6 +73,7 @@ public static class Drives
         Add("", "Завантаження", Path.Combine(home, "Downloads"));
         Add("", "Зображення", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures));
         Add("", "OneDrive", Environment.GetEnvironmentVariable("OneDrive"));
+        foreach (var (title, path) in CloudFolders.Nextcloud()) Add("\uE753", title, path);
         Add("", "Тимчасові файли", Path.GetTempPath());
         return result;
     }
