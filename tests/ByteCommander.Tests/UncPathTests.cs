@@ -109,4 +109,12 @@ public sealed class UncPathTests
         Assert.Equal(["video", "photo"], UncPath.VisibleShares(shares, includeHidden: false));
         Assert.Equal(["video", "photo", "ADMIN$", "backup$"], UncPath.VisibleShares(shares, includeHidden: true));
     }
+
+    [Fact]
+    public void DateText_IsEmptyForAnEntryWithoutDate_SuchAsAShare()
+    {
+        var share = new Models.FileItem { Name = "video", FullPath = @"\\nas\video", IsDirectory = true };
+
+        Assert.Equal("", share.DateText);
+    }
 }
