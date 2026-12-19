@@ -33,6 +33,8 @@ sealed class NextcloudForm : IDisposable
         whenClosed = closed.Token;
         BrowserLogin.Click += async (_, _) => await SignInAsync();
         window.Closed += (_, _) => closed.Cancel();
+        // Пароль, виданий одним сервером, не повинен опинитися у формі з адресою іншого.
+        address.TextChanged += (_, _) => signingIn?.Cancel();
     }
 
     public void Dispose() => closed.Dispose();
@@ -104,6 +106,7 @@ sealed class NextcloudForm : IDisposable
             var server = NextcloudAddress.Parse(address.Text);
             var account = await TrustedAsync(() => NextcloudSignIn.InBrowserAsync(server,
                 url => window.Dispatcher.Invoke(() => ShellLauncher.ShellOpen(url.AbsoluteUri)), trustFile, cancel.Token));
+            cancel.Token.ThrowIfCancellationRequested(); // адресу могли змінити, поки відповідь ішла
             user.Text = account.User;
             password.Password = account.Password;
             save.IsChecked = true;
@@ -112,7 +115,7 @@ sealed class NextcloudForm : IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Скасовано кнопкою, закриттям вікна або відмовою довіряти сертифікату.
+            // Скасовано кнопкою, зміною адреси, закриттям вікна або відмовою довіряти сертифікату.
         }
         catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException
                                        or System.ComponentModel.Win32Exception)
