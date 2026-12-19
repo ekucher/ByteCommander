@@ -82,9 +82,12 @@ public sealed class WebDavProvider : IFileProvider
                     throw new IOException("Сервер вимагає вхід: вкажіть користувача в профілі (davs://користувач@сервер).");
                 throw new RemoteAuthException("Сервер відхилив вхід.");
             }
-            // 404 — сервер є, але каталогу немає: про це скаже перелік.
-            if (response.StatusCode is not (HttpStatusCode.MultiStatus or HttpStatusCode.NotFound))
-                throw Failed(path, response);
+            // 404 — сервер є, але каталогу немає: про це скаже перелік. У корені сервера WebDAV може й не бути
+            // (Nextcloud): там перевіряються лише сертифікат і вхід.
+            bool accepted = response.StatusCode is HttpStatusCode.MultiStatus or HttpStatusCode.NotFound
+                            || (path == "/" && response.StatusCode is HttpStatusCode.Found or HttpStatusCode.MovedPermanently
+                                    or HttpStatusCode.Forbidden or HttpStatusCode.MethodNotAllowed);
+            if (!accepted) throw Failed(path, response);
             return provider;
         }
         catch (Exception ex)
@@ -176,8 +179,12 @@ public sealed class WebDavProvider : IFileProvider
 
     public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => Guard(path, ct, async token =>
     {
-        using var response = await SendAsync(path, false, url => new(HttpMethod.Get, url), token,
+        // Обмежується лише очікування заголовків і бездіяльність, а не тривалість самої передачі.
+        using var headers = CancellationTokenSource.CreateLinkedTokenSource(token);
+        headers.CancelAfter(limits.Timeout);
+        using var response = await SendAsync(path, false, url => new(HttpMethod.Get, url), headers.Token,
             HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+        headers.CancelAfter(System.Threading.Timeout.InfiniteTimeSpan);
         if (response.StatusCode != HttpStatusCode.OK) throw Failed(path, response);
         var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         var buffer = new byte[128 * 1024];
@@ -193,10 +200,14 @@ public sealed class WebDavProvider : IFileProvider
 
     public Task UploadAsync(Stream source, string path, CancellationToken ct) => Guard(path, ct, async token =>
     {
-        using var request = new HttpRequestMessage(HttpMethod.Put, Url(path, false)) { Content = new WebDavUpload(source) };
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+        idle.CancelAfter(limits.Timeout);
+        // Після останньої порції серверу дається довше: він ще дописує й переносить файл.
+        var body = new WebDavUpload(source, sent => idle.CancelAfter(sent ? limits.Timeout * 5 : limits.Timeout));
+        using var request = new HttpRequestMessage(HttpMethod.Put, Url(path, false)) { Content = body };
         // Сервер відповідає на заголовки (вхід, права) ще до того, як піде тіло.
         request.Headers.ExpectContinue = true;
-        using var response = await client.SendAsync(request, token).ConfigureAwait(false);
+        using var response = await client.SendAsync(request, idle.Token).ConfigureAwait(false);
         if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.NoContent))
             throw Failed(path, response);
     }, timed: false);

@@ -110,6 +110,8 @@ public sealed class ConnectionManager(
             Port = path.Port,
             User = path.User,
             Auth = path.Protocol == RemoteProtocol.Sftp ? RemoteAuth.Agent : RemoteAuth.Password,
+            // WebDAV буває лише за вкладеним шляхом, тож перевіряється саме запитаний.
+            Directory = path.Path,
         };
     }
 

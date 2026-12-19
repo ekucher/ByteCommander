@@ -19,7 +19,7 @@ static class WebDavXml
         // DTD заборонено (типове), розмір обмежено: відповідь приходить від сервера, якому не обов'язково довіряти.
         using var reader = XmlReader.Create(xml, new XmlReaderSettings { MaxCharactersInDocument = 64 * 1024 * 1024 });
         var items = XDocument.Load(reader).Descendants(Dav + "response")
-            .Select(Parse).Where(i => i.Segments != null).Select(i => (Segments: i.Segments!, i.Entry)).ToList();
+            .Select(Parse).Where(i => i.Segments != null).Select(i => (Segments: i.Segments!, i.Entry, i.TypeKnown)).ToList();
         var wanted = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         // Зворотний проксі може переписати початок шляху: тоді «сам запис» — найкоротший у відповіді.
         var self = items.FirstOrDefault(i => i.Segments.SequenceEqual(wanted, StringComparer.Ordinal));
@@ -27,14 +27,17 @@ static class WebDavXml
         if (self.Segments == null) throw new IOException($"{path}: порожня відповідь сервера.");
         var children = items.Where(i => i.Segments.Length == self.Segments.Length + 1
                                         && i.Segments.Take(self.Segments.Length).SequenceEqual(self.Segments, StringComparer.Ordinal))
-            .Select(i => i.Entry).ToList();
-        return (self.Entry with { Name = wanted.Length > 0 ? wanted[^1] : "" }, children);
+            .ToList();
+        // Каталог, прийнятий за файл, видалився б рекурсивним DELETE разом із вмістом.
+        foreach (var item in children.Append(self))
+            if (!item.TypeKnown) throw new IOException($"{path}: сервер не повідомив тип «{item.Entry.Name}».");
+        return (self.Entry with { Name = wanted.Length > 0 ? wanted[^1] : "" }, children.Select(i => i.Entry).ToList());
     }
 
-    static (string[]? Segments, VfsEntry Entry) Parse(XElement response)
+    static (string[]? Segments, VfsEntry Entry, bool TypeKnown) Parse(XElement response)
     {
         var href = response.Element(Dav + "href")?.Value;
-        if (string.IsNullOrEmpty(href)) return (null, default!);
+        if (string.IsNullOrEmpty(href)) return (null, default!, false);
         // href буває повною адресою або лише шляхом.
         if (href.IndexOf("://", StringComparison.Ordinal) is var scheme && scheme > 0 && href.IndexOf('/') == scheme + 1)
             href = new Uri(href).AbsolutePath;
@@ -45,11 +48,12 @@ static class WebDavXml
             .SelectMany(p => p.Elements(Dav + "prop")).Elements().ToList();
         XElement? Property(string name) => properties.FirstOrDefault(e => e.Name == Dav + name);
 
-        bool directory = Property("resourcetype")?.Element(Dav + "collection") != null;
+        var type = Property("resourcetype");
+        bool directory = type?.Element(Dav + "collection") != null;
         long size = long.TryParse(Property("getcontentlength")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : 0;
         var modified = DateTimeOffset.TryParse(Property("getlastmodified")?.Value, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal, out var m) ? m.UtcDateTime : default;
-        return (segments, new VfsEntry(segments.Length > 0 ? segments[^1] : "", directory, directory ? 0 : size, modified, false));
+        return (segments, new VfsEntry(segments.Length > 0 ? segments[^1] : "", directory, directory ? 0 : size, modified, false), type != null);
     }
 
     /// <summary>Чи можна показати ім'я: зі слешем чи «..» воно стало б іншим шляхом.</summary>

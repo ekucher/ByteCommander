@@ -126,6 +126,22 @@ public sealed class WebDavResponseTests
         Assert.Equal(["ok"], children.Where(WebDavXml.IsPlainName).Select(c => c.Name));
     }
 
+    [Theory]
+    [InlineData("/d/")]
+    [InlineData("/d/hidden")]
+    public void Unknown_resource_type_is_an_error_and_not_a_file(string forbidden)
+    {
+        string Item403(string href) => $"<D:response><D:href>{href}</D:href><D:propstat><D:prop><D:resourcetype/></D:prop>"
+                                       + "<D:status>HTTP/1.1 403 Forbidden</D:status></D:propstat></D:response>";
+        var responses = forbidden == "/d/"
+            ? new[] { Item403("/d/") }
+            : new[] { Item("/d/", true), Item403("/d/hidden") };
+
+        var error = Assert.Throws<IOException>(() => Read("/d", responses));
+
+        Assert.Contains("тип", error.Message);
+    }
+
     [Fact]
     public void Document_type_definitions_are_refused() =>
         Assert.ThrowsAny<System.Xml.XmlException>(() => WebDavXml.Read(
