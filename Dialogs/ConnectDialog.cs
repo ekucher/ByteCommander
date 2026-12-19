@@ -21,7 +21,7 @@ public static class ConnectDialog
     /// <param name="checkShare">Те саме, що <paramref name="check"/>, для шари.</param>
     /// <param name="onlyShare">true — лише SMB, false — лише сервери, null — можна вибрати будь-що.</param>
     public static ConnectRequest? Show(Window owner, string title, ConnectionProfile? source, Func<ConnectionProfile, string?> check,
-        ShareProfile? share, Func<ShareProfile, string?> checkShare, bool? onlyShare)
+        ShareProfile? share, Func<ShareProfile, string?> checkShare, bool? onlyShare, string trustFile)
     {
         var w = new Window
         {
@@ -37,12 +37,13 @@ public static class ConnectDialog
 
         var name = new TextBox();
         const string Smb = "SMB (мережева шара, NAS)";
+        const string Cloud = "Nextcloud";
         // Порядок — як у RemoteProtocol.
         string[] servers = ["SFTP (SSH)", "FTPS (FTP з TLS)", "FTP (без шифрування)", "WebDAV (HTTPS)", "WebDAV (HTTP, без шифрування)"];
         // SMB стоїть після серверів, тож номери серверних протоколів збігаються з RemoteProtocol.
         var protocol = new ComboBox
         {
-            ItemsSource = onlyShare switch { true => [Smb], false => servers, _ => [.. servers, Smb] },
+            ItemsSource = onlyShare switch { true => new[] { Smb }, false => [.. servers, Cloud], _ => [.. servers, Smb, Cloud] },
             SelectedIndex = 0,
         };
         var path = new TextBox { ToolTip = @"Наприклад \\nas\media або \\192.0.2.10" };
@@ -53,7 +54,8 @@ public static class ConnectDialog
         var key = new TextBox();
         var password = new PasswordBox();
         var save = new CheckBox { Content = "Запам’ятати пароль", ToolTip = "Зберігається в диспетчері облікових даних Windows" };
-        var directory = new TextBox { Text = "/", ToolTip = "Для Nextcloud: /remote.php/dav/files/користувач" };
+        var directory = new TextBox { Text = "/" };
+        using var nextcloud = new NextcloudForm(w, host, user, password, save, trustFile);
         var warning = new TextBlock { Text = "Без шифрування: пароль і файли передаються відкрито.", TextWrapping = TextWrapping.Wrap };
         warning.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.DangerBrush);
 
@@ -84,6 +86,8 @@ public static class ConnectDialog
         var passwordLabel = Row("Пароль", password);
         Row("", save);
         var directoryLabel = Row("Каталог", directory);
+        var folderLabel = Row("Тека", nextcloud.Folder);
+        Row("", nextcloud.BrowserLogin);
         Row("", warning);
 
         static void Show(bool visible, params FrameworkElement[] elements)
@@ -93,11 +97,15 @@ public static class ConnectDialog
 
         bool filling = false;
         bool IsShare() => (string)protocol.SelectedItem == Smb;
+        bool IsCloud() => (string)protocol.SelectedItem == Cloud;
         void UpdateState()
         {
-            bool smb = IsShare(), sftp = !smb && protocol.SelectedIndex == 0;
+            bool smb = IsShare(), cloud = IsCloud(), sftp = !smb && !cloud && protocol.SelectedIndex == 0;
             Show(smb, pathLabel, path);
-            Show(!smb, hostLabel, host, portLabel, port, directoryLabel, directory);
+            Show(!smb, hostLabel, host);
+            Show(!smb && !cloud, portLabel, port, directoryLabel, directory);
+            Show(cloud, folderLabel, nextcloud.Folder, nextcloud.BrowserLogin);
+            host.ToolTip = cloud ? "Адреса, як у браузері: cloud.example.com чи example.com/nextcloud" : null;
             // Видно лише поля вибраного способу входу.
             var method = sftp ? (RemoteAuth)auth.SelectedIndex : RemoteAuth.Password;
             Show(sftp, authLabel, auth);
@@ -105,12 +113,13 @@ public static class ConnectDialog
             Show(method != RemoteAuth.Agent, passwordLabel, password);
             Show(method == RemoteAuth.Password, save);
             passwordLabel.Text = method == RemoteAuth.KeyFile ? "Парольна фраза" : "Пароль";
-            warning.Visibility = !smb && (RemoteProtocol)protocol.SelectedIndex is RemoteProtocol.Ftp or RemoteProtocol.WebDav
-                ? Visibility.Visible : Visibility.Hidden;
+            bool open = cloud ? host.Text.TrimStart().StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                : !smb && (RemoteProtocol)protocol.SelectedIndex is RemoteProtocol.Ftp or RemoteProtocol.WebDav;
+            warning.Visibility = open ? Visibility.Visible : Visibility.Hidden;
         }
         protocol.SelectionChanged += (_, _) =>
         {
-            if (!filling && !IsShare())
+            if (!filling && !IsShare() && !IsCloud())
             {
                 port.Text = VfsPath.DefaultPort((RemoteProtocol)protocol.SelectedIndex).ToString(CultureInfo.InvariantCulture);
                 if (protocol.SelectedIndex != 0) auth.SelectedIndex = 1;
@@ -118,6 +127,7 @@ public static class ConnectDialog
             UpdateState();
         };
         auth.SelectionChanged += (_, _) => UpdateState();
+        host.TextChanged += (_, _) => UpdateState();
 
         ConnectionProfile Read() => new()
         {
@@ -152,14 +162,30 @@ public static class ConnectDialog
             auth.SelectedIndex = (int)source.Auth;
             key.Text = source.KeyPath;
             directory.Text = source.Directory;
+            if (nextcloud.Load(source)) protocol.SelectedItem = Cloud;
             filling = false;
         }
 
         ConnectRequest? result = null;
-        void Accept(bool connectNow)
+        bool accepting = false;
+        async Task AcceptAsync(bool connectNow)
+        {
+            if (accepting) return;
+            accepting = true;
+            try
+            {
+                var built = IsCloud() ? await nextcloud.BuildAsync(name.Text.Trim()) : null;
+                if (!IsCloud() || built != null) Accept(connectNow, built);
+            }
+            finally
+            {
+                accepting = false;
+            }
+        }
+        void Accept(bool connectNow, ConnectionProfile? cloud)
         {
             var smb = IsShare() ? new ShareProfile { Name = name.Text.Trim(), Path = path.Text.Trim(), User = user.Text.Trim() } : null;
-            var profile = smb == null ? Read() : null;
+            var profile = cloud ?? (smb == null ? Read() : null);
             if ((smb != null ? checkShare(smb) : check(profile!)) is { } error)
             {
                 Prompts.Error(w, error);
@@ -171,9 +197,9 @@ public static class ConnectDialog
             w.Close();
         }
         var connect = new Button { Content = "Зберегти й підключитися", MinWidth = 180, IsDefault = true, Style = UiKit.Resource<Style>(StyleKeys.AccentButton) };
-        connect.Click += (_, _) => Accept(true);
+        connect.Click += async (_, _) => await AcceptAsync(true);
         var store = new Button { Content = "Зберегти", MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
-        store.Click += (_, _) => Accept(false);
+        store.Click += async (_, _) => await AcceptAsync(false);
         var cancel = new Button { Content = "Скасувати", MinWidth = 100, Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
