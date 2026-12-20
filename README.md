@@ -98,7 +98,7 @@
 | Файл | Для кого |
 |---|---|
 | `ByteCommander-<версія>-win-x64-selfcontained.zip` | **Рекомендовано.** Розпакуйте й запустіть `ByteCommander.exe`, нічого встановлювати не треба |
-| `ByteCommander-<версія>-win-x64.zip` | Маленький (менше 1 МБ), потрібен [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| `ByteCommander-<версія>-win-x64.zip` | Маленький (близько 5 МБ), потрібен [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
 > **Попередження SmartScreen.** `.exe` не підписаний цифровим сертифікатом, тому при першому запуску Windows може
 > показати «Windows захистив ваш ПК». Натисніть **Докладніше → Виконати однаково**. Цілісність завантаження можна

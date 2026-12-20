@@ -57,7 +57,7 @@ jobs:
           | Файл | Для кого |
           |---|---|
           | ``ByteCommander-$v-win-x64-selfcontained.zip`` | **Рекомендовано.** Розпакуйте й запустіть ``ByteCommander.exe`` — нічого встановлювати не треба |
-          | ``ByteCommander-$v-win-x64.zip`` | Маленький (менше 1 МБ), потрібен [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+          | ``ByteCommander-$v-win-x64.zip`` | Маленький (близько 5 МБ), потрібен [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
           | ``SHA256SUMS.txt`` | Контрольні суми для перевірки завантаження |
 
           Windows 10/11 x64. Файл не підписаний цифровим підписом, тож SmartScreen може показати «Windows захистив ваш ПК» —
