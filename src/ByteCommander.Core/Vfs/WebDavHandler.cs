@@ -1,5 +1,4 @@
 using System.Net.Security;
-using System.Security.Cryptography;
 
 namespace ByteCommander.Core.Vfs;
 
@@ -20,13 +19,8 @@ static class WebDavHandler
         {
             if (errors == SslPolicyErrors.None) return true;
             if (certificate == null) return false;
-            var endpoint = $"{host}:{port}";
-            var print = Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
-            var entry = $"{endpoint} {print}";
-            if (File.Exists(trustFile) && File.ReadLines(trustFile).Contains(entry)) return true;
-            refused(new RemoteTrustException(
-                $"Сертифікат сервера не пройшов перевірку ({errors}):\n{endpoint}\n{certificate.Subject}\nSHA256 {print}",
-                () => KnownHosts.AppendLine(trustFile, entry)));
+            if (CertificateTrust.Check(host, port, certificate, errors, trustFile) is not { } question) return true;
+            refused(question);
             return false;
         };
         return handler;

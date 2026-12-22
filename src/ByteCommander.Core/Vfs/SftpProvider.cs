@@ -48,7 +48,7 @@ public sealed partial class SftpProvider : IFileProvider
             refused = status switch
             {
                 HostKeyStatus.Trusted => null,
-                HostKeyStatus.Unknown => new RemoteTrustException($"Ключ сервера ще невідомий:\n{shown}", () => hosts.Add(profile.Host, profile.Port, key)),
+                HostKeyStatus.Unknown => new RemoteTrustException(hosts.NewKeyQuestion(profile.Host, profile.Port, shown), () => hosts.Add(profile.Host, profile.Port, key)),
                 HostKeyStatus.Revoked => new IOException($"Ключ сервера відкликано (@revoked) — підключення заборонено:\n{shown}"),
                 _ => new IOException($"КЛЮЧ СЕРВЕРА ЗМІНИВСЯ — можливе перехоплення з’єднання. Підключення заборонено.\n{shown}\n\n"
                                      + "Якщо сервер справді переустановлено, приберіть старий запис із known_hosts."),
