@@ -1,3 +1,4 @@
+using ByteCommander.Core.Operations;
 using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
@@ -17,8 +18,10 @@ public sealed partial class FileOperation
     /// Ранній вихід, коли <paramref name="newName"/> збігається з поточним ім’ям (Ordinal), лишається обов’язком викликача:
     /// для такого каталогу сервіс зробить два зайві переміщення через тимчасове ім’я.
     /// </summary>
+    /// <exception cref="ArgumentException">Ім’я недопустиме: шлях, «..», іменований потік, назва пристрою.</exception>
     public static string Rename(string path, string newName)
     {
+        RequireName(newName, NameKind.Segment);
         var name = Path.GetFileName(path.TrimEnd('\\', '/'));
         var dst = Path.Combine(ExactPath.ParentForNewName(path), newName);
         if (Directory.Exists(path))
@@ -36,20 +39,30 @@ public sealed partial class FileOperation
     }
 
     /// <summary>Створює каталог (можна вкладені a\b\c); повертає його повний шлях.</summary>
+    /// <exception cref="ArgumentException">Шлях веде за межі <paramref name="parent"/> або має недопустиме ім’я.</exception>
     public static string CreateDirectory(string parent, string relative)
     {
+        RequireName(relative, NameKind.RelativePath);
         var full = Path.Combine(parent, relative);
         Directory.CreateDirectory(full);
         return full;
     }
 
     /// <summary>Створює порожній файл (разом із проміжними каталогами), наявний не чіпає; повертає його повний шлях.</summary>
+    /// <exception cref="ArgumentException">Шлях веде за межі <paramref name="parent"/> або має недопустиме ім’я.</exception>
     public static string CreateEmptyFile(string parent, string relative)
     {
+        RequireName(relative, NameKind.RelativePath);
         var full = Path.Combine(parent, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         if (!File.Exists(full)) File.WriteAllBytes(full, Array.Empty<byte>());
         return full;
+    }
+
+    /// <summary>Перевірка до звернення до диска: Path.Combine з «..\x» чи «D:\x» переніс би об’єкт в інший каталог (F-06).</summary>
+    static void RequireName(string name, NameKind kind)
+    {
+        if (NameValidator.Validate(name, kind) is { Ok: false, Error: var error }) throw new ArgumentException(error);
     }
 
     /// <summary>

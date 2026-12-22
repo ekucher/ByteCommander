@@ -107,6 +107,45 @@ public sealed class FileOperationItemsTests(TestWorkspace ws)
         Assert.True(Directory.Exists(Path.Combine(d, "a")));
     }
 
+    [Theory]
+    [InlineData(@"..\evil")]
+    [InlineData("../evil")]
+    [InlineData(@"sub\evil")]
+    [InlineData(@"C:\evil")]
+    [InlineData("a:stream")]
+    [InlineData("..")]
+    [InlineData("NUL")]
+    public void Rename_ToPathOrReservedName_Throws_AndMovesNothing(string newName)
+    {
+        var d = ws.Fresh("items-ren-invalid");
+        Directory.CreateDirectory(Path.Combine(d, "in", "sub"));
+        var src = Path.Combine(d, "in", "a.txt");
+        File.WriteAllText(src, "X");
+
+        Assert.Throws<ArgumentException>(() => FileOperation.Rename(src, newName));
+
+        Assert.Equal("X", File.ReadAllText(src));
+        Assert.Equal([src], Directory.GetFiles(d, "*", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData(@"..\evil")]
+    [InlineData(@"a\..\..\evil")]
+    [InlineData(@"\evil")]
+    [InlineData(@"C:\evil")]
+    [InlineData("a:stream")]
+    public void Create_OutsideParent_Throws_AndCreatesNothing(string relative)
+    {
+        var d = ws.Fresh("items-create-invalid");
+        var parent = Path.Combine(d, "in");
+        Directory.CreateDirectory(parent);
+
+        Assert.Throws<ArgumentException>(() => FileOperation.CreateDirectory(parent, relative));
+        Assert.Throws<ArgumentException>(() => FileOperation.CreateEmptyFile(parent, relative));
+
+        Assert.Equal([parent], Directory.GetFileSystemEntries(d, "*", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public void CreateDirectory_Nested_CreatesAllLevels_AndExistingIsFine()
     {
