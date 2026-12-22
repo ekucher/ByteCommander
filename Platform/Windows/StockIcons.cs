@@ -8,6 +8,7 @@ public static class StockIcons
     /// <summary>Мала іконка диска такого типу (HICON, звільняє викликач); нуль — не вдалося.</summary>
     public static IntPtr Drive(DriveType type)
     {
+        SmallIcons.EnsureShellReady();
         const uint Icon = 0x100, SmallIcon = 0x1;
         // SHSTOCKICONID: SIID_DRIVEREMOVE, DRIVENET, DRIVECD, DRIVERAM, DRIVEFIXED.
         uint id = type switch

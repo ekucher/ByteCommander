@@ -46,11 +46,25 @@ public static class SmallIcons
         }
     }
 
+    /// <summary>
+    /// Перше звернення процесу до іконок оболонки — в одному потоці: поки вона створює свій список зображень,
+    /// одночасні запити з інших потоків отримують відмову. Диска не читає, тож чекати його тут ніхто не буде.
+    /// </summary>
+    internal static void EnsureShellReady() => _ = ShellReady.Value;
+
+    static readonly Lazy<bool> ShellReady = new(() => ToImage(Query("folder", FILE_ATTRIBUTE_DIRECTORY, SHGFI_USEFILEATTRIBUTES)) != null);
+
     static ImageSource? Load(string path, uint attributes, uint flags)
+    {
+        EnsureShellReady();
+        return ToImage(Query(path, attributes, flags));
+    }
+
+    static IntPtr Query(string path, uint attributes, uint flags)
     {
         var info = new SHFILEINFO();
         var res = SHGetFileInfo(path, attributes, ref info, (uint)Marshal.SizeOf(info), SHGFI_ICON | SHGFI_SMALLICON | flags);
-        return res == IntPtr.Zero ? null : ToImage(info.hIcon);
+        return res == IntPtr.Zero ? IntPtr.Zero : info.hIcon;
     }
 
     const uint SHGFI_ICON = 0x100, SHGFI_SMALLICON = 0x1, SHGFI_USEFILEATTRIBUTES = 0x10;
