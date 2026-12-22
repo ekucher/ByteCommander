@@ -19,6 +19,8 @@
 
         <!-- Панель кнопок користувача й палітра команд -->
         <DockPanel Grid.Row="0" Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="app.about" Click="Toolbar_Click" Focusable="False" Content="&#xE946;"
+                    Margin="6,0,0,0" ToolTip="Про програму й що нового" AutomationProperties.Name="Про програму й що нового"/>
             <Button DockPanel.Dock="Right" Tag="app.palette" Click="Toolbar_Click" Focusable="False" Padding="12,6" ToolTip="Палітра команд (Ctrl+Shift+P або F1)">
                 <DockPanel Width="300" LastChildFill="False">
                     <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>

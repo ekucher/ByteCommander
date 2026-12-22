@@ -80,6 +80,7 @@ public sealed class AppCommandTableTests
         ("net.connect", "Ctrl+N", "Менеджер підключень…", "\uE968"),
         ("net.disconnect", "", "Відключитися від сервера", "\uE8CD"),
         ("app.palette", "F1 / Ctrl+Shift+P / Ctrl+P", "Палітра команд", "\uE721"),
+        ("app.about", "", "Про програму й що нового", "\uE946"),
         ("app.exit", "Alt+X", "Вихід", "\uE7E8"),
     };
 

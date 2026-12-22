@@ -213,6 +213,7 @@ public partial class MainWindow : Window
             ["net.connect"] = () => fileCmd.Connect(() => active),
             ["net.disconnect"] = fileCmd.Disconnect,
             ["app.palette"] = ShowPalette,
+            ["app.about"] = () => new AboutWindow(this).ShowDialog(),
             ["app.exit"] = Close,
         };
         foreach (var t in new[] { AppTheme.System, AppTheme.Dark, AppTheme.Light })
