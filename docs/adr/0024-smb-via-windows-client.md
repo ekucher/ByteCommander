@@ -1,8 +1,8 @@
 # ADR-0024. Мережеві шари (SMB/NAS) через клієнт Windows
 
-- Статус: Proposed
+- Статус: Accepted
 - Дата: 2026-12-05
-- Автор: ekucher   Погодив: —
+- Автор: ekucher   Погодив: власник проєкту (22.12.2026)
 - Зачіпає модулі: Platform.Windows, Services, Panels (`FilePanel`, `PanelNavigation`, `PathBar`), файлові команди   Змінює ADR: —
 
 ## Контекст
