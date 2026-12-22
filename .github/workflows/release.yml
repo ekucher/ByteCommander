@@ -6,28 +6,63 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  # Ті самі перевірки, що й у CI, але на коміті тегу: тег можна поставити й на коміт, якого CI не бачив.
+  verify:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - name: Tag points to main
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Коміт тегу $env:TAG не входить до main — реліз не створюється" }
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/ByteCommander.Tests -c Release
+
+      - name: Test Core
+        run: dotnet test tests/ByteCommander.Core.Tests -c Release
+
+      - name: Architecture tests
+        run: dotnet test tests/ByteCommander.ArchitectureTests -c Release
+
+  release:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Version from tag
         id: ver
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $v = '${{ github.ref_name }}'.TrimStart('v')
+          $v = $env:TAG.TrimStart('v')
           "version=$v" >> $env:GITHUB_OUTPUT
-
-      - name: Test
-        run: dotnet test tests/ByteCommander.Tests -c Release
 
       - name: Publish
         shell: pwsh
