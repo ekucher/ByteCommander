@@ -1,14 +1,17 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using ByteCommander.Services;
 
 namespace ByteCommander.Dialogs;
 
-/// <summary>«Про програму»: версія та що нового в ній і в попередніх.</summary>
+/// <summary>«Про програму»: автор, сторінка проєкту, версія та що нового в ній і в попередніх.</summary>
 public sealed class AboutWindow : Window
 {
-    const string ReleasesUrl = "https://github.com/ekucher/ByteCommander/releases";
+    const string AuthorUrl = "https://github.com/ekucher";
+    const string ProjectUrl = AuthorUrl + "/ByteCommander";
+    const string ReleasesUrl = ProjectUrl + "/releases";
 
     /// <summary>Версія програми, як у назві випуску: 0.5.1.</summary>
     public static string AppVersion => typeof(AboutWindow).Assembly.GetName().Version!.ToString(3);
@@ -29,13 +32,15 @@ public sealed class AboutWindow : Window
         var root = new DockPanel { Margin = new Thickness(22, 18, 22, 18) };
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
         header.Children.Add(new TextBlock { Text = "Byte Commander " + AppVersion, FontSize = 22, FontWeight = FontWeights.SemiBold });
-        header.Children.Add(Dim("Двопанельний файловий менеджер для Windows. © 2026 ekucher, ліцензія MIT.", new Thickness(0, 4, 0, 0)));
+        header.Children.Add(Dim("Двопанельний файловий менеджер для Windows. Ліцензія MIT, © 2026 ekucher.", new Thickness(0, 4, 0, 0)));
+        header.Children.Add(LinkLine("Автор: ", "ekucher", AuthorUrl));
+        header.Children.Add(LinkLine("GitHub: ", "github.com/ekucher/ByteCommander", ProjectUrl));
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
 
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         var site = new Button { Content = "Усі версії на GitHub", MinWidth = 100, ToolTip = ReleasesUrl };
-        site.Click += (_, _) => OpenReleases();
+        site.Click += (_, _) => Open(ReleasesUrl);
         var close = new Button
         {
             Content = "Закрити",
@@ -107,15 +112,24 @@ public sealed class AboutWindow : Window
         return block;
     }
 
-    void OpenReleases()
+    /// <summary>Підпис і посилання, доступне також із клавіатури (Tab, Enter).</summary>
+    TextBlock LinkLine(string label, string text, string url)
+    {
+        var link = new Hyperlink(new Run(text)) { ToolTip = url };
+        link.SetResourceReference(TextElement.ForegroundProperty, ThemeKeys.AccentBrush);
+        link.Click += (_, _) => Open(url);
+        return new TextBlock { Margin = new Thickness(0, 4, 0, 0), Inlines = { new Run(label), link } };
+    }
+
+    void Open(string url)
     {
         try
         {
-            ShellLauncher.ShellOpen(ReleasesUrl, workDir: "");
+            ShellLauncher.ShellOpen(url, workDir: "");
         }
         catch (Exception ex)
         {
-            Prompts.Error(this, $"Не вдалося відкрити браузер: {ex.Message}\n\n{ReleasesUrl}");
+            Prompts.Error(this, $"Не вдалося відкрити браузер: {ex.Message}\n\n{url}");
         }
     }
 }
