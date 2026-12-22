@@ -149,6 +149,7 @@ public sealed partial class FileOperation
             try { archive = ZipFile.Open(z, ZipArchiveMode.Read, ZipNameEncoding); }
             catch { continue; }
 
+            var mark = ZoneMark.Read(z);
             using (archive)
             {
                 foreach (var e in archive.Entries)
@@ -188,6 +189,7 @@ public sealed partial class FileOperation
                                 if (output.Length != e.Length || crc.Value != e.Crc32)
                                     throw new InvalidDataException("дані в архіві пошкоджені (не збігається контрольна сума)");
                             }
+                            ZoneMark.Apply(mark, tmp);   // до часу: запис потоку змінює дату файлу
                             File.SetLastWriteTime(tmp, e.LastWriteTime.DateTime);
                         });
                     }
