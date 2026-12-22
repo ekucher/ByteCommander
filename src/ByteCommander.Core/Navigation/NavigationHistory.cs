@@ -5,9 +5,8 @@ namespace ByteCommander.Core.Navigation;
 /// Відтворює логіку FilePanel (Navigate з addHistory, HistoryStep, фолбеки без історії) без WPF.
 /// Шляхи порівнюються без урахування регістру, як у наявному коді.
 /// Нормалізація шляху (ExactPath.NormalizeDir) лежить на викликачі.
-/// Користуються PanelModel і навігація панелі застосунку (PanelNavigation), коли модель вимкнено.
-/// Делегат переходу синхронний (стан до G4-4); PanelModel викликає Back/Forward з делегатом «завжди вдало»
-/// лише після успішного асинхронного завантаження цілі, знайденої через PeekBack/PeekForward.
+/// Користується навігація панелі застосунку (PanelNavigation): вона спершу читає ціль, знайдену через PeekBack/PeekForward,
+/// і лише після успіху робить крок.
 /// </summary>
 public sealed class NavigationHistory
 {
@@ -71,21 +70,6 @@ public sealed class NavigationHistory
 
     /// <summary>Симетрично до <see cref="PeekBack"/> для «вперед».</summary>
     public string? PeekForward(int steps) => Peek(forward, steps);
-
-    /// <summary>
-    /// Безповоротно відкидає запис на відстані <paramref name="offset"/> (від'ємне — «назад», додатне — «вперед»),
-    /// як <see cref="Back"/> відкидає запис, перехід до якого не вдався. Current не змінюється.
-    /// </summary>
-    internal void Discard(int offset)
-    {
-        var stack = offset < 0 ? back : forward;
-        int steps = Math.Abs(offset);
-        if (steps < 1 || steps > stack.Count) return;
-        var above = new Stack<string>();
-        for (int i = 1; i < steps; i++) above.Push(stack.Pop());
-        stack.Pop();
-        while (above.Count > 0) stack.Push(above.Pop());
-    }
 
     static string? Peek(Stack<string> stack, int steps) =>
         steps >= 1 && steps <= stack.Count ? stack.ElementAt(steps - 1) : null;

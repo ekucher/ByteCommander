@@ -6,11 +6,8 @@ using ByteCommander.Services;
 namespace ByteCommander.Tests;
 
 /// <summary>
-/// Навігація панелі (G4-5) на реальній ФС з обома значеннями прапорця <see cref="FeatureFlags.AsyncNavigation"/>.
-/// Підроблена панель відтворює показ FilePanel (фільтр, курсор, перенесення позначок і розмірів) і пише журнал;
-/// кожен сценарій проганяється двічі в однакових каталогах, і журнали мають збігтися: шлях через PanelModel
-/// дає той самий результат, що й попередній синхронний код. Продовження моделі виконуються через чергу
-/// (як диспетчер UI) і вичерпуються після кожної дії.
+/// Навігація панелі на реальній ФС. Підроблена панель відтворює показ FilePanel (фільтр, курсор, перенесення позначок
+/// і розмірів) і пише журнал. Продовження виконуються через чергу (як диспетчер UI) і вичерпуються після кожної дії.
 /// </summary>
 [Collection(WorkspaceCollection.Name)]
 public sealed class PanelNavigationTests(TestWorkspace ws)
@@ -42,7 +39,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         public PanelTab ActiveTab { get; set; } = new();
         public bool HasFocus => true;
         public string? Selected { get; set; }
-        public PanelView<FileItem> View { get; set; } = new(new NaturalNameComparer());
+        public PanelView<FileItem> View { get; } = new(new NaturalNameComparer());
         public (string? Name, int Index, bool Focus) Cursor =>
             (Selected, Math.Max(items.FindIndex(i => i.Name == Selected), 0), true);
 
@@ -57,9 +54,9 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
             Log.Add($"show {Rel(full)} changed={changed} {State()}");
         }
 
-        public void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks)
+        public void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx)
         {
-            FileItem.CarryOver(carryMarks ? items : Enumerable.Empty<FileItem>(), allItems, list);
+            FileItem.CarryOver(items, allItems, list);
             allItems = list;
             View.SetItems(list);
             Apply(curName, curIdx);
@@ -105,11 +102,11 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         /// <param name="patience">
         /// Типово — з великим запасом: сценарії перевіряють показ у тому самому виклику, а не швидкість диска на CI.
         /// </param>
-        public Run(string root, bool useModel, PanelSources? sources = null, TimeSpan? patience = null)
+        public Run(string root, PanelSources? sources = null, TimeSpan? patience = null)
         {
             Root = root;
             Panel = new FakePanel(root);
-            Nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources,
+            Nav = new PanelNavigation(Panel, new PanelOptions(), sources,
                 patience ?? TimeSpan.FromSeconds(30));
         }
 
@@ -149,20 +146,12 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         }
     }
 
-    /// <summary>Сценарій двічі (без прапорця й з ним) у свіжих однакових каталогах; повертає обидва журнали.</summary>
-    (List<string> Legacy, List<string> Model) Both(string name, Action<Run> scenario)
+    /// <summary>Виконує сценарій у свіжому каталозі; повертає журнал панелі.</summary>
+    List<string> LogOf(string name, Action<Run> scenario)
     {
-        List<string> RunOnce(bool useModel)
-        {
-            var run = new Run(ws.Fresh($"{name}-{(useModel ? "model" : "legacy")}"), useModel);
-            scenario(run);
-            return run.Panel.Log;
-        }
-        var legacy = RunOnce(false);
-        var model = RunOnce(true);
-        // Рядком, а не колекцією: при розбіжності xUnit показує обидва журнали повністю.
-        Assert.Equal(string.Join("\n", legacy), string.Join("\n", model));
-        return (legacy, model);
+        var run = new Run(ws.Fresh(name));
+        scenario(run);
+        return run.Panel.Log;
     }
 
     static void Dirs(Run r, params string[] rel)
@@ -175,7 +164,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void BackForwardAndUp_SameHistoryAndCursor()
     {
-        var (log, _) = Both("nav-history", r =>
+        var log = LogOf("nav-history", r =>
         {
             Dirs(r, @"a\b\c");
             r.Open("a");
@@ -199,7 +188,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void Back_WithDeadEntry_ShowsErrorPerEntryAndSkipsIt()
     {
-        var (log, _) = Both("nav-dead", r =>
+        var log = LogOf("nav-dead", r =>
         {
             Dirs(r, "a", "b", "c");
             r.Open("a");
@@ -220,7 +209,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void Refresh_KeepsMarksCursorAndDirSizes_FallsBackWhenDirectoryGone()
     {
-        var (log, _) = Both("nav-refresh", r =>
+        var log = LogOf("nav-refresh", r =>
         {
             Dirs(r, @"a\d", @"a\sub");
             File.WriteAllText(r.P(@"a\x.txt"), "x");
@@ -254,7 +243,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void FailedNavigation_ShowsErrorAndKeepsDirectory_FilterResetOnlyOnChange()
     {
-        var (log, _) = Both("nav-filter", r =>
+        var log = LogOf("nav-filter", r =>
         {
             Dirs(r, "a", "b");
             File.WriteAllText(r.P(@"a\xa.txt"), "");
@@ -278,7 +267,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void Tabs_KeepOwnHistoryAndCursor_SortBelongsToPanel()
     {
-        var (log, _) = Both("nav-tabs", r =>
+        var log = LogOf("nav-tabs", r =>
         {
             Dirs(r, @"a\b", @"c\d");
             File.WriteAllText(r.P(@"a\b\f1.txt"), "1");
@@ -310,7 +299,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void TabSwitch_ToSameDirectory_KeepsPanelFilter_OtherDirectoryResetsIt()
     {
-        var (log, _) = Both("nav-tabfilter", r =>
+        var log = LogOf("nav-tabfilter", r =>
         {
             Dirs(r, "a", "b");
             File.WriteAllText(r.P(@"a\xa.txt"), "");
@@ -333,7 +322,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     [Fact]
     public void OpenTab_WithMissingDirectory_ShowsErrorAndFallsBackToProfile()
     {
-        var (log, _) = Both("nav-profile", r => r.Open("gone"));
+        var log = LogOf("nav-profile", r => r.Open("gone"));
 
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Assert.Equal(2, log.Count);
@@ -347,12 +336,10 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         public void Add(string password) { }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Navigate_into_archive_does_not_read_it_on_the_caller_thread(bool useModel)
+    [Fact]
+    public async Task Navigate_into_archive_does_not_read_it_on_the_caller_thread()
     {
-        var root = ws.Fresh($"nav-archive-{useModel}");
+        var root = ws.Fresh("nav-archive");
         var archive = Path.Combine(root, "enchdr.mdz");
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "enchdr.mdz"), archive);
         using var gate = new ManualResetEventSlim();
@@ -361,7 +348,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
             gate.Wait(TimeSpan.FromSeconds(10));
             return new Core.Archives.ArchivePasswordAnswer("secret", false);
         });
-        var run = new Run(root, useModel, new PanelSources(session, _ => { }), patience: BriefWait.Limit);
+        var run = new Run(root, new PanelSources(session, _ => { }), patience: BriefWait.Limit);
 
         // Імена в архіві зашифровано: читання індексу стоїть на запиті пароля. Перехід не чекає на нього.
         run.Do((n, _) => n.Navigate(archive));
@@ -382,7 +369,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
         var archive = Path.Combine(root, "bad.mdz");
         File.WriteAllText(archive, "це не архів");
         var session = new Core.Archives.ArchiveSession(System.Text.Encoding.UTF8, new NoPasswords(), (_, _) => null);
-        var run = new Run(root, useModel: false, new PanelSources(session, _ => { }));
+        var run = new Run(root, new PanelSources(session, _ => { }));
 
         run.Do((n, p) => p.Activate(n, new PanelTab(archive)));
         await run.SettleAsync(() => run.Panel.Log.Count >= 2);

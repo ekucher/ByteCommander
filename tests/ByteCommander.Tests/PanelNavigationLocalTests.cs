@@ -10,19 +10,17 @@ namespace ByteCommander.Tests;
 /// перехід зі скасуванням, якщо ні. Диск підроблено; «завислий» стоїть на сигналі, а не на затримці.
 /// </summary>
 [Collection(nameof(NetworkTestsRunAlone))]
-public sealed class PanelNavigationLocalTests
+public sealed partial class PanelNavigationLocalTests
 {
     /// <summary>Швидкий диск: межа з великим запасом, щоб завантажений CI не робив його повільним.</summary>
     static readonly TimeSpan Patient = TimeSpan.FromSeconds(30);
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HungDisk_NavigateReturnsAtOnce_AndShowsTheFolderLater(bool useModel)
+    [Fact]
+    public async Task HungDisk_NavigateReturnsAtOnce_AndShowsTheFolderLater()
     {
         using var disk = new Disk();
         disk.Hang("slow");
-        var run = new Run(useModel, disk);
+        var run = new Run(disk);
 
         run.Do(n => Assert.True(n.Navigate(@"Q:\slow")));
 
@@ -40,7 +38,7 @@ public sealed class PanelNavigationLocalTests
     public void FastDisk_ShowsTheFolderInTheSameCall_WithoutLoadingStatus()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk, Patient);
+        var run = new Run(disk, Patient);
 
         run.Do(n =>
         {
@@ -59,13 +57,11 @@ public sealed class PanelNavigationLocalTests
         Assert.All(run.Panel.Statuses, s => Assert.Equal("", s));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Disk_IsNeverReadOnTheCallerThread(bool useModel)
+    [Fact]
+    public void Disk_IsNeverReadOnTheCallerThread()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk, Patient);
+        var run = new Run(disk, Patient);
 
         run.Do(n => n.Navigate(@"Q:\one"));
         run.Do(n => n.NavigateTyped(@"Q:\two\a.txt"));
@@ -80,7 +76,7 @@ public sealed class PanelNavigationLocalTests
     public void FastFailure_ShowsTheErrorInTheSameCall_AndKeepsTheFolder()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk, Patient);
+        var run = new Run(disk, Patient);
         run.Do(n => n.Navigate(@"Q:\one"));
         disk.Remove("gone");
 
@@ -94,13 +90,11 @@ public sealed class PanelNavigationLocalTests
         Assert.False(run.IsNavigating);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Esc_DuringASlowNavigation_KeepsTheOldFolder(bool useModel)
+    [Fact]
+    public async Task Esc_DuringASlowNavigation_KeepsTheOldFolder()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk);
+        var run = new Run(disk);
         run.Do(n => n.Navigate(@"Q:\one"));
         await run.SettleAsync(() => run.Panel.Shown.Count == 1);
         disk.Hang("slow");
@@ -118,13 +112,11 @@ public sealed class PanelNavigationLocalTests
         Assert.Equal("", run.Panel.Status);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Esc_DuringASlowBack_KeepsTheFolderAndTheHistory(bool useModel)
+    [Fact]
+    public async Task Esc_DuringASlowBack_KeepsTheFolderAndTheHistory()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk);
+        var run = new Run(disk);
         run.Do(n => n.Navigate(@"Q:\one"));
         await run.SettleAsync(() => run.Panel.Shown.Count == 1);
         run.Do(n => n.Navigate(@"Q:\two"));
@@ -145,14 +137,12 @@ public sealed class PanelNavigationLocalTests
         Assert.Equal(@"Q:\one", run.Panel.Shown[^1]);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AbandonedNavigation_ChangesNothing(bool useModel)
+    [Fact]
+    public async Task AbandonedNavigation_ChangesNothing()
     {
         using var disk = new Disk();
         disk.Hang("slow");
-        var run = new Run(useModel, disk);
+        var run = new Run(disk);
 
         run.Do(n => n.Navigate(@"Q:\slow"));
         await disk.WaitForReaderAsync(); // скасоване до старту читання не виконується взагалі
@@ -165,13 +155,11 @@ public sealed class PanelNavigationLocalTests
         Assert.Empty(run.Panel.Errors);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Back_ShowsFreshContent(bool useModel)
+    [Fact]
+    public void Back_ShowsFreshContent()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk, Patient);
+        var run = new Run(disk, Patient);
         run.Do(n => n.Navigate(@"Q:\one"));
         run.Do(n => n.Navigate(@"Q:\two"));
         disk.Files = ["a.txt", "new.txt"];
@@ -182,13 +170,11 @@ public sealed class PanelNavigationLocalTests
         Assert.Equal(["..", "a.txt", "new.txt"], run.Panel.Names);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Refresh_PutsTheCursorOnTheNewName(bool useModel)
+    [Fact]
+    public void Refresh_PutsTheCursorOnTheNewName()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk, Patient);
+        var run = new Run(disk, Patient);
         run.Do(n => n.Navigate(@"Q:\one"));
         disk.Files = ["a.txt", "new.txt"];
 
@@ -198,13 +184,11 @@ public sealed class PanelNavigationLocalTests
         Assert.Equal(["..", "a.txt", "new.txt"], run.Panel.Names);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task BackgroundRefresh_DuringASlowRefresh_RunsOnceAfterIt(bool useModel)
+    [Fact]
+    public async Task BackgroundRefresh_DuringASlowRefresh_RunsOnceAfterIt()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk);
+        var run = new Run(disk);
         run.Do(n => n.Navigate(@"Q:\one"));
         await run.SettleAsync(() => run.Panel.Shown.Count == 1);
         disk.Hang("one");
@@ -223,13 +207,11 @@ public sealed class PanelNavigationLocalTests
         Assert.Equal(["..", "a.txt", "new.txt"], run.Panel.Names);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Refresh_VanishedFolder_ClimbsWithoutAnError(bool useModel)
+    [Fact]
+    public void Refresh_VanishedFolder_ClimbsWithoutAnError()
     {
         using var disk = new Disk();
-        var run = new Run(useModel, disk, Patient);
+        var run = new Run(disk, Patient);
         run.Do(n => n.Navigate(@"Q:\one\gone\deep"));
         disk.Remove("gone");
 
@@ -244,7 +226,7 @@ public sealed class PanelNavigationLocalTests
     {
         using var disk = new Disk();
         disk.Hang("slow");
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         run.Panel.ActiveTab = new PanelTab(@"Q:\slow");
 
         run.Do(n => n.OpenTab(run.Panel.ActiveTab));
@@ -269,7 +251,7 @@ public sealed class PanelNavigationLocalTests
     {
         using var disk = new Disk();
         disk.Hang("slow");
-        var run = new Run(false, disk);
+        var run = new Run(disk);
 
         run.Do(n => n.NavigateTyped(@"Q:\slow\a.txt"));
         Assert.Empty(run.Panel.Shown);
@@ -385,7 +367,7 @@ public sealed class PanelNavigationLocalTests
     public async Task Up_DuringASlowNavigation_OnlyCancelsIt()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\top\one");
         disk.Hang("slow");
         run.Do(n => n.Navigate(@"Q:\top\one\slow"));
@@ -404,7 +386,7 @@ public sealed class PanelNavigationLocalTests
     public async Task Back_DuringASlowNavigation_OnlyCancelsIt_AndForwardDoesNothing()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\top");
         await run.OpenAsync(@"Q:\top\work");
         disk.Hang("slow");
@@ -425,7 +407,7 @@ public sealed class PanelNavigationLocalTests
     public async Task RefreshAskedByACommandDuringANavigation_RereadsTheNewFolder()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("slow");
         run.Do(n => n.Navigate(@"Q:\slow"));
@@ -441,7 +423,7 @@ public sealed class PanelNavigationLocalTests
     public async Task Back_TwiceDuringASlowStep_GoesTwoStepsBack()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         foreach (var d in new[] { "one", "two", "three" }) await run.OpenAsync(@"Q:\" + d);
         disk.Hang("two");
 
@@ -463,7 +445,7 @@ public sealed class PanelNavigationLocalTests
     public async Task BackThenForward_DuringASlowStep_Stays_AndExtraBackDoesNotInterruptIt()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         await run.OpenAsync(@"Q:\two");
         disk.Hang("one");
@@ -485,7 +467,7 @@ public sealed class PanelNavigationLocalTests
     public async Task Back_TwoSteps_OverADeadEntry_KeepsTheRestOfTheHistory()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         foreach (var d in new[] { "one", "gone", "three", "four" }) await run.OpenAsync(@"Q:\" + d);
         disk.Hang("three");
         disk.Remove("gone");
@@ -509,7 +491,7 @@ public sealed class PanelNavigationLocalTests
     public async Task Back_OnlyDeadEntry_IsRemoved_AndForwardStillWorks()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         foreach (var d in new[] { "gone", "two", "three" }) await run.OpenAsync(@"Q:\" + d);
         run.Do(n => n.Back());
         await run.SettleAsync(() => run.Panel.Shown[^1] == @"Q:\two");
@@ -528,7 +510,7 @@ public sealed class PanelNavigationLocalTests
     public void FastFailedTab_ClearsThePreviousListBeforeTheDialog()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk, Patient);
+        var run = new Run(disk, Patient);
         run.Do(n => n.Navigate(@"Q:\one"));
         disk.Remove("gone");
         var namesInDialog = new List<string>();
@@ -547,7 +529,7 @@ public sealed class PanelNavigationLocalTests
     public async Task ChangeDuringANavigation_IsShown_WhenItIsCancelledOrFails(bool fails)
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("slow");
         if (fails) disk.Remove("slow");
@@ -567,7 +549,7 @@ public sealed class PanelNavigationLocalTests
     public async Task RefreshInterruptedByANavigation_RunsAfterItIsCancelled_AndKeepsItsCursor()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Files = ["a.txt", "new.txt"];
         disk.Hang("Q");
@@ -585,7 +567,7 @@ public sealed class PanelNavigationLocalTests
     public async Task ChangeDuringASuccessfulNavigation_DoesNotRereadTheNewFolder()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("slow");
         run.Do(n => n.Navigate(@"Q:\slow"));
@@ -601,7 +583,7 @@ public sealed class PanelNavigationLocalTests
     public async Task ChangesDuringAFailedTab_NeitherNestDialogsNorOpenItAgain()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("gone");
         disk.Remove("gone");
@@ -628,7 +610,7 @@ public sealed class PanelNavigationLocalTests
     public async Task QueuedRefresh_RunsAfterTheFirstOneFails()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("one");
         disk.FailOnce = true;
@@ -648,7 +630,7 @@ public sealed class PanelNavigationLocalTests
     {
         using var disk = new Disk();
         // Безмежно терпляча панель: якби оновлення чекало на диск, виклик повернувся б уже з новим списком.
-        var run = new Run(false, disk, Timeout.InfiniteTimeSpan);
+        var run = new Run(disk, Timeout.InfiniteTimeSpan);
         run.Do(n => n.Navigate(@"Q:\one"));
         disk.Hang("one");
         disk.Files = ["new.txt"];
@@ -669,7 +651,7 @@ public sealed class PanelNavigationLocalTests
     public async Task HungRefresh_IsRestartedByReload(bool background)
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("one");
         run.Do(n => { if (background) n.RefreshInBackground(); else n.Refresh(); });
@@ -685,7 +667,7 @@ public sealed class PanelNavigationLocalTests
     public async Task HungRefresh_IsCancelledByEsc()
     {
         using var disk = new Disk();
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         await run.OpenAsync(@"Q:\one");
         disk.Hang("one");
         run.Do(n => n.Refresh());
@@ -702,7 +684,7 @@ public sealed class PanelNavigationLocalTests
     {
         using var disk = new Disk();
         disk.Hang("slow");
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         run.Panel.OnStatus = () => throw new InvalidOperationException("показ");
 
         Assert.Throws<InvalidOperationException>(() => run.Do(n => n.Navigate(@"Q:\slow")));
@@ -820,7 +802,8 @@ public sealed class PanelNavigationLocalTests
                 throw new IOException("диск зайнятий");
             }
             if (removed is { } gone && path.Contains(gone, StringComparison.Ordinal)) throw new DirectoryNotFoundException("Каталог не існує.");
-            return Files.Select(f => new DirectoryEntry(f, path + "\\" + f, false)).ToList();
+            return Files.Select(f => new DirectoryEntry(f, path + "\\" + f, false,
+                Attributes: f.EndsWith(".sys", StringComparison.Ordinal) ? FileAttributes.Hidden : FileAttributes.Normal)).ToList();
         }
 
         public bool IsFile(string path)
@@ -848,12 +831,11 @@ public sealed class PanelNavigationLocalTests
         readonly PanelNavigation nav;
 
         /// <param name="patience">Типово нуль: диск, що стоїть на сигналі, завжди «повільний».</param>
-        public Run(bool useModel, Disk disk, TimeSpan? patience = null)
+        public Run(Disk disk, TimeSpan? patience = null, PanelOptions? options = null)
         {
             var session = new Core.Archives.ArchiveSession(System.Text.Encoding.UTF8, new NoStore(), (_, _) => null);
             var folders = new FolderBrowser(read: disk.Read, isFile: disk.IsFile, isNetwork: _ => false);
-            nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel },
-                new PanelSources(session, _ => { }, Folders: folders), patience ?? TimeSpan.Zero);
+            nav = new PanelNavigation(Panel, options ?? new PanelOptions(), new PanelSources(session, _ => { }, Folders: folders), patience ?? TimeSpan.Zero);
         }
 
         public Panel Panel { get; } = new();
@@ -926,12 +908,11 @@ public sealed class PanelNavigationLocalTests
         public List<string> Errors { get; } = new();
         public List<string> Statuses { get; } = new();
         public string Status => Statuses.LastOrDefault() ?? "";
-        public string? Selected { get; private set; }
+        public string? Selected { get; set; }
         public bool Cleared { get; private set; }
         public PanelTab ActiveTab { get; set; } = new();
         public bool HasFocus => false;
         public (string? Name, int Index, bool Focus) Cursor => (Selected, 0, false);
-        public PanelView<FileItem> View { get; set; } = new(new NaturalNameComparer());
 
         public void ShowDirectory(string full, List<FileItem> list, string? selectName, bool focus, bool changed)
         {
@@ -940,7 +921,7 @@ public sealed class PanelNavigationLocalTests
             Shown.Add(full);
         }
 
-        public void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks)
+        public void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx)
         {
             Names = list.Select(i => i.Name).ToList();
             Selected = curName;

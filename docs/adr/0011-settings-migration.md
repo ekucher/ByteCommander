@@ -12,17 +12,12 @@ SchemaVersion, атомарний запис,.bak перед міграцією,
 
 Наявний тест сумісності `CONFIRMED` + пошкоджений файл, порожній файл, майбутня версія схеми.
 
-## Доповнення: Features (G4-5)
+## Доповнення: Features (прибрано)
 
-`AppSettings.Features` — об'єкт `FeatureFlags` з прапорцями поступового ввімкнення; перший — `AsyncNavigation` (ADR-0016), типово `false`.
-Сумісність без міграції й без `SchemaVersion` (`CONFIRMED` у коді, `TESTED` `SettingsTests`, `CompositionRootTests`):
-старий settings.json без `Features` (або з `"Features": {}`) читається з типовими значеннями, наявні поля не змінюються;
-round-trip зберігає і прапорець, і решту полів; `"Features": null` у файлі composition root трактує як типові значення.
-Старіші версії застосунку невідоме поле `Features` ігнорують (типова поведінка System.Text.Json) `INFERRED`.
-Прапорці читаються один раз при старті: `CompositionRoot` реєструє `FeatureFlags` singleton з `AppSettings`,
-`MainWindow` отримує його конструктором і передає у `FilePanel.Init`; статики й service locator немає.
-Увімкнути — вручну в `%APPDATA%\ByteCommander\settings.json`: `"Features": { "AsyncNavigation": true }`.
-Увага: імена ключів чутливі до регістру, значення — лише `true`/`false` без лапок.
+`AppSettings.Features` з єдиним прапорцем `AsyncNavigation` існував у версіях до 0.5.0 включно; прибрано разом із `PanelModel` (ADR-0016).
+Міграції не потрібно (`CONFIRMED` у коді, `TESTED` `SettingsFileTests`): `Features` у старому файлі — невідоме поле. Воно не заважає
+прочитати решту, хоч би яке значення мало, і зберігається у файлі, тож старіша версія побачить його таким, як було.
+Без цього поля старіша версія бере типове значення (вимкнено). Назву `Features` не використовувати для іншого.
 
 ## Доповнення: збереження без втрат (F-02)
 
