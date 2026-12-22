@@ -91,6 +91,12 @@ ByteCommander.Core.Vfs.ConnectionProfile.Protocol.set -> void
 ByteCommander.Core.Vfs.ConnectionProfile.ToPath() -> ByteCommander.Core.Vfs.VfsPath!
 ByteCommander.Core.Vfs.ConnectionProfile.User.get -> string!
 ByteCommander.Core.Vfs.ConnectionProfile.User.set -> void
+ByteCommander.Core.Vfs.FileSource
+ByteCommander.Core.Vfs.FileSource.Combine(string! directory, string! name) -> string!
+ByteCommander.Core.Vfs.FileSource.Display(string! path) -> string!
+ByteCommander.Core.Vfs.FileSource.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
+ByteCommander.Core.Vfs.FileSource.OpenReadAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.IO.Stream!>!
+ByteCommander.Core.Vfs.FileSource.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
 ByteCommander.Core.Vfs.FtpProvider
 ByteCommander.Core.Vfs.FtpProvider.CreateDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Vfs.FtpProvider.DeleteDirectoryAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
@@ -205,6 +211,7 @@ override ByteCommander.Core.Vfs.VfsPath.Equals(object? obj) -> bool
 override ByteCommander.Core.Vfs.VfsPath.GetHashCode() -> int
 override ByteCommander.Core.Vfs.VfsPath.ToString() -> string!
 static ByteCommander.Core.Vfs.ConnectionManager.DefaultFactory(ByteCommander.Core.Vfs.KnownHosts! hosts, string! certificateTrustFile) -> ByteCommander.Core.Vfs.ProviderFactory!
+static ByteCommander.Core.Vfs.FileSource.Local(ByteCommander.Core.Vfs.IFileReader! reader, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream!>!>! openRead, System.Func<string!, string!>! display) -> ByteCommander.Core.Vfs.FileSource!
 static ByteCommander.Core.Vfs.FtpProvider.ConnectAsync(ByteCommander.Core.Vfs.ConnectionProfile! profile, string? password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.FtpProvider!>!
 static ByteCommander.Core.Vfs.KnownHosts.Fingerprint(byte[]! key) -> string!
 static ByteCommander.Core.Vfs.KnownHosts.KeyType(byte[]! key) -> string!

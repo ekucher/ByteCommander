@@ -68,7 +68,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | **Contract-набір** `FileProviderContractTests<T>`: однакові сценарії для InMemory, Local, (пізніше) SFTP у контейнері; сценарії, що вимагають можливості, пропускаються або перевіряють `NotSupported`. |
 | Версіонування | `IFileProvider.ApiVersion` (ціле, зараз 1). Додавання методу з типовою реалізацією — мінорне; зміна сигнатури — ADR + нова версія інтерфейсу. Стабільність гарантується з моменту Plugin SDK (ADR-19). |
 
-**Реалізовано:** `IFileReader` — читання з будь-якого джерела: перелік одного каталогу, відомості, вміст потоком (ADR-28); його contract-набір — `VfsReaderContract`. Для серверів: `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider : IFileReader` (вузький набір: ще вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкові можливості `IRemoteHasher` (ADR-22), `IResumableDownload` і `IResumableUpload` (ADR-27). `VfsEntry.Attributes` — атрибути Windows; 0, якщо джерело їх не має. Ще немає: `NegotiateAsync`, можливостей, `ApiVersion` — з першим споживачем.
+**Реалізовано:** `IFileReader` — читання з будь-якого джерела: перелік одного каталогу, відомості, вміст потоком (ADR-28); його contract-набір — `VfsReaderContract`. `FileSource` — джерело для обходу дерева (пошук, порівняння): перелік, відомості, потік читання, складання шляху з імен і вигляд шляху для показу; поки лише локальне. Для серверів: `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider : IFileReader` (вузький набір: ще вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкові можливості `IRemoteHasher` (ADR-22), `IResumableDownload` і `IResumableUpload` (ADR-27). `VfsEntry.Attributes` — атрибути Windows; 0, якщо джерело їх не має. Ще немає: `NegotiateAsync`, можливостей, `ApiVersion` — з першим споживачем.
 
 ## Vfs.Local
 
@@ -84,7 +84,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 **Реалізовано (ADR-28):** `LocalFileProvider : IFileReader` — лише читання: перелік, відомості з атрибутами Windows, вміст (цілком або потоком `OpenReadAsync`). Шлях — повний у записі
 системи, береться дослівно (кінцеві крапки, `\\?\`, UNC); посилання позначаються й не розкриваються; немає доступу — `UnauthorizedAccessException`.
-Споживачів ще не переведено (B2, C1, C3). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
+У застосунку його створює лише `Services/FileSources` (AR-15). Споживачів ще не переведено (C1, C3); панель — пізніше (B2 відкладено). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
 
 ## Navigation
 
@@ -240,6 +240,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | `LocalPaths` | `DirectoryExists`, `FileExists`, розбір шляху в архів (адаптер до `Vfs.Local`) | зникає після G5 |
 | `DirectoryListing` | читання каталогу Windows (`Read`, поза UI-потоком) і побудова `FileItem` з прочитаного (`Items`, UI-потік) | `IFileProvider.ListAsync` (G5) |
 | `FolderBrowser` | локальні й мережеві каталоги для панелей: читання в пулі потоків, вхід на шару, пам'ять лише для мережевих каталогів | `IFileProvider.ListAsync` (G5) |
+| `FileSources` | готові `FileSource` для пошуку й порівняння; єдиний, крім composition root, хто знає `Vfs.Local` (AR-15) | Shell (лишається в застосунку) |
 | `BriefWait` | чекання UI-потоку до 50 мс на локальний диск, який уже опитується у фоні | Presentation (лишається в застосунку) |
 | `DirectoryWatcher` | спостерігач одного каталогу (`FileSystemWatcher`); відкриває й закриває його у фоні, після запуску може надіслати одну стартову подію, якщо каталог міг змінитися за цей час | `IWatchableProvider` (G5) |
 | `Drives` | записи для меню дисків і типових місць; чи лежить шлях за мережею | порт платформи + `Vfs.Local` (G3–G5) |

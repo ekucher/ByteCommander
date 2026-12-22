@@ -30,12 +30,13 @@ public partial class MainWindow : Window
     IntPtr Hwnd => new WindowInteropHelper(this).Handle;
 
     readonly Core.Vfs.ConnectionCatalog catalog;
+    readonly FileSources files;
 
     TransferPreferences Transfer => new(settings.Transfer, settings.Save);
 
     public MainWindow(AppSettings settings, PanelOptions panelOptions, BookmarkList bookmarks, CommandHistory history,
         Core.Archives.ArchiveSession archives, RemoteBrowser remote,
-        Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore)
+        Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore, FileSources files)
     {
         InitializeComponent();
         this.settings = settings;
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
         this.bookmarks = bookmarks;
         this.history = history;
         this.catalog = catalog;
+        this.files = files;
         active = LeftPanel;
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,

@@ -9,6 +9,7 @@
 | Залежності AR-02…AR-07 | TngTech.ArchUnitNET.xUnit 0.13.5 | AR-04: 4 типи (було 10); AR-05: 0; AR-06: 0 (станом після G2b) | ratchet | AR-02/03/07 blocking з G3; AR-04 — після G5 |
 | Core ізольований AR-13 | ArchUnitNET `NotDependOnAny` | `ByteCommander.Core.*` не залежить від решти `ByteCommander.*`; baseline порожній | blocking | blocking з G2 |
 | Локальний диск AR-14 | ArchUnitNET `NotDependOnAny` | решта `ByteCommander.Core.*` не залежить від `Core.Vfs.Local`; baseline порожній | blocking | blocking з G5 |
+| Локальний диск у застосунку AR-15 | ArchUnitNET `NotDependOnAny` | на `Core.Vfs.Local` посилаються лише `CompositionRoot` і `Services.FileSources`; baseline порожній | blocking | blocking з G5 |
 | Цикли AR-08 (типи) | ArchUnitNET `Types.Dependencies` + пошук компонент сильного зв'язку (Тар'ян) | 0 циклів між типами, baseline порожній. Не бачить: значення `const`, типи лише в BAML (розмітка без `x:Name`), рефлексію й рядкові імена | blocking | blocking з G1 |
 | Цикли AR-01 | ArchUnitNET `BeFreeOfCycles` за підпросторами імен | 0 між підпросторами (цикли v0.3.0 проходять через кореневий простір — їх ловлять AR-05/AR-06) | ratchet | blocking після G1 |
 | Розмір файлів, стан, catch (AR-10…AR-12) | тести за вихідним кодом | 5 стель AR-10 (було 6); 3 записи static mutable (було 5); 5 порожніх catch у 3 файлах (було 9), станом після G2b | ratchet | стелі знижуються з кожним кроком G2 |

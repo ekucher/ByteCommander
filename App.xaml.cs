@@ -84,7 +84,8 @@ public partial class App : Application
             services.GetRequiredService<Core.Archives.ArchiveSession>(),
             services.GetRequiredService<RemoteBrowser>(),
             services.GetRequiredService<Core.Vfs.ConnectionCatalog>(),
-            services.GetRequiredService<ButtonBarStore>());
+            services.GetRequiredService<ButtonBarStore>(),
+            services.GetRequiredService<FileSources>());
         MainWindow.Show();
     }
 
