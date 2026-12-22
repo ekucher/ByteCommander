@@ -401,6 +401,43 @@ public sealed class PanelNavigationLocalTests
     }
 
     [Fact]
+    public async Task Back_DuringASlowNavigation_OnlyCancelsIt_AndForwardDoesNothing()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\top");
+        await run.OpenAsync(@"Q:\top\work");
+        disk.Hang("slow");
+        run.Do(n => n.Navigate(@"Q:\top\work\slow"));
+
+        run.Do(n => n.Forward());
+        Assert.True(run.IsNavigating);
+        run.Do(n => n.Back());
+        await run.SettleAsync(() => !run.IsNavigating);
+        Assert.Equal([@"Q:\top", @"Q:\top\work"], run.Panel.Shown);
+
+        run.Do(n => n.Back());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 3);
+        Assert.Equal(@"Q:\top", run.Panel.Shown[^1]);
+    }
+
+    [Fact]
+    public async Task RefreshAskedByACommandDuringANavigation_RereadsTheNewFolder()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("slow");
+        run.Do(n => n.Navigate(@"Q:\slow"));
+
+        run.Do(n => n.Refresh()); // копіювання в Q:\slow закінчилося, коли його перелік уже читався
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Shown.Count == 2);
+
+        Assert.Equal(1, run.Panel.Scheduled);
+    }
+
+    [Fact]
     public async Task Back_TwiceDuringASlowStep_GoesTwoStepsBack()
     {
         using var disk = new Disk();

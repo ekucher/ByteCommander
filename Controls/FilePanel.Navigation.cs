@@ -16,6 +16,10 @@ public partial class FilePanel
     /// </summary>
     public FileItem? CurrentItem => IsNavigating ? null : Selected;
 
+    /// <summary>Esc поза списком: припинити перехід.</summary>
+    /// <returns>false — переходу немає.</returns>
+    public bool CancelNavigation() => IsNavigating && nav.CancelNavigation();
+
     /// <summary>Чи переходить фокус у щойно показаний список: він уже в панелі, але користувач не вводить текст (шлях, фільтр).</summary>
     internal static bool TakesFocus(bool focusWithin, object? focused) => focusWithin && focused is not TextBoxBase;
 
