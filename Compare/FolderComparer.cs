@@ -1,5 +1,4 @@
 using ByteCommander.Core.Vfs;
-using ByteCommander.Services;
 
 namespace ByteCommander.Compare;
 
@@ -60,15 +59,15 @@ public sealed class FolderEntry
 /// </summary>
 public static class FolderComparer
 {
-    static readonly TimeSpan TimeTolerance = TimeSpan.FromSeconds(2);
-    // IgnoreInaccessible приховав би відмову в доступі, і недоступні каталоги виглядали б порожніми та «однаковими».
-    static readonly EnumerationOptions ShallowListing = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
-
-    /// <summary>Корінь сам не порівнюється, тож диск про нього не питаємо.</summary>
+    /// <summary>Корінь сам не порівнюється, тож джерело про нього не питаємо.</summary>
     static readonly VfsEntry Root = new("", true, 0, default, false);
 
-    public static FolderEntry Compare(string left, string right, FolderCompareOptions options,
-        CancellationToken ct = default, Action<string>? progress = null)
+    /// <param name="leftRoot">Повний шлях у записі джерела <paramref name="left"/>; обходиться, навіть якщо це посилання.</param>
+    /// <param name="rightRoot">Так само для <paramref name="right"/>.</param>
+    /// <param name="naturalOrder">Порядок імен у каталозі («2» перед «10»).</param>
+    /// <param name="progress">Отримує відносний шлях кожного каталогу перед його читанням; потік довільний.</param>
+    public static async Task<FolderEntry> CompareAsync(FileSource left, string leftRoot, FileSource right, string rightRoot,
+        FolderCompareOptions options, IComparer<string> naturalOrder, Action<string>? progress, CancellationToken ct)
     {
         var root = new FolderEntry
         {
@@ -77,26 +76,69 @@ public static class FolderComparer
             IsDirectory = true,
             Left = Root,
             Right = Root,
-            LeftPath = left,
-            RightPath = right,
+            LeftPath = leftRoot,
+            RightPath = rightRoot,
         };
-        Fill(root, options, ct, progress);
+        await new Walk(left, right, options, naturalOrder, progress, ct).FillAsync(root).ConfigureAwait(false);
         return root;
     }
 
-    static void Fill(FolderEntry dir, FolderCompareOptions o, CancellationToken ct, Action<string>? progress)
+    /// <summary>Один прохід. Звернення до джерел — по черзі, як того вимагає з’єднання із сервером.</summary>
+    sealed class Walk(FileSource left, FileSource right, FolderCompareOptions options, IComparer<string> naturalOrder,
+        Action<string>? progress, CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
-        progress?.Invoke(dir.RelativePath);
-        var byName = new Dictionary<string, (VfsEntry? l, VfsEntry? r)>(StringComparer.OrdinalIgnoreCase);
-        bool nested = dir.RelativePath.Length > 0;   // корінь, вибраний користувачем, обходимо навіть якщо це посилання
+        const int Chunk = 1 << 20;
+        static readonly TimeSpan TimeTolerance = TimeSpan.FromSeconds(2);
 
-        IReadOnlyList<VfsEntry> List(VfsEntry? side, string? path)
+        // Одні на весь прохід: окрема пара на кожен файл — це 2 МБ сміття навіть для кількох байтів.
+        byte[]? leftBuffer, rightBuffer;
+
+        public async Task FillAsync(FolderEntry dir)
         {
-            if (side == null || (nested && IsLink(side))) return [];
+            ct.ThrowIfCancellationRequested();
+            progress?.Invoke(dir.RelativePath);
+
+            var leftItems = await ListAsync(dir, left, dir.Left, dir.LeftPath).ConfigureAwait(false);
+            var rightItems = await ListAsync(dir, right, dir.Right, dir.RightPath).ConfigureAwait(false);
+            var byName = new Dictionary<string, (VfsEntry? l, VfsEntry? r)>(StringComparer.OrdinalIgnoreCase);
+            // Якщо один бік прочитати не вдалося, вміст другого виглядав би як «лише там» — не показуємо жодного.
+            if (dir.Error == null)
+            {
+                foreach (var e in leftItems) byName[e.Name] = (e, null);
+                foreach (var e in rightItems)
+                    byName[e.Name] = byName.TryGetValue(e.Name, out var x) ? (x.l, e) : (null, e);
+            }
+
+            foreach (var (name, (l, r)) in byName)
+            {
+                // Файл з одного боку і каталог з іншого — це різні об’єкти: показуємо обидва окремо.
+                if (l != null && r != null && l.IsDirectory != r.IsDirectory)
+                {
+                    dir.Children.Add(await CreateEntryAsync(name, dir, l, null).ConfigureAwait(false));
+                    dir.Children.Add(await CreateEntryAsync(name, dir, null, r).ConfigureAwait(false));
+                    continue;
+                }
+                dir.Children.Add(await CreateEntryAsync(name, dir, l, r).ConfigureAwait(false));
+            }
+
+            dir.Children.Sort((x, y) => x.IsDirectory != y.IsDirectory
+                ? (x.IsDirectory ? -1 : 1)
+                : naturalOrder.Compare(x.Name, y.Name));
+
+            if (dir.Left != null && dir.Right != null)
+                dir.Status = dir.Error != null || dir.Children.Any(c => c.Status is EntryStatus.Different or EntryStatus.LeftOnly or EntryStatus.RightOnly)
+                    ? EntryStatus.Different
+                    : dir.Children.Any(c => c.Status == EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
+        }
+
+        /// <summary>Вміст одного боку. Відмова записується в <paramref name="dir"/>: порожній перелік сам по собі означав би порожній каталог.</summary>
+        async Task<IReadOnlyList<VfsEntry>> ListAsync(FolderEntry dir, FileSource source, VfsEntry? side, string? path)
+        {
+            bool nested = dir.RelativePath.Length > 0;   // корінь, вибраний користувачем, обходимо навіть якщо це посилання
+            if (side == null || path == null || (nested && IsLink(side))) return [];
             try
             {
-                return new DirectoryInfo(ExactPath.Exact(path!)).EnumerateFileSystemInfos("*", ShallowListing).Select(Describe).ToList();
+                return await source.ListAsync(path, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -105,93 +147,81 @@ public static class FolderComparer
             }
         }
 
-        var leftItems = List(dir.Left, dir.LeftPath);
-        var rightItems = List(dir.Right, dir.RightPath);
-        // Якщо один бік прочитати не вдалося, вміст другого виглядав би як «лише там» — не показуємо жодного.
-        if (dir.Error == null)
+        async Task<FolderEntry> CreateEntryAsync(string name, FolderEntry parent, VfsEntry? l, VfsEntry? r)
         {
-            foreach (var e in leftItems) byName[e.Name] = (e, null);
-            foreach (var e in rightItems)
-                byName[e.Name] = byName.TryGetValue(e.Name, out var x) ? (x.l, e) : (null, e);
-        }
-
-        foreach (var (name, (l, r)) in byName)
-        {
-            // Файл з одного боку і каталог з іншого — це різні об’єкти: показуємо обидва окремо.
-            if (l != null && r != null && l.IsDirectory != r.IsDirectory)
+            bool isDir = (l ?? r)!.IsDirectory;
+            var e = new FolderEntry
             {
-                dir.Children.Add(CreateEntry(name, dir, l, null, o, ct, progress));
-                dir.Children.Add(CreateEntry(name, dir, null, r, o, ct, progress));
-                continue;
+                Name = name,
+                // Завжди «\», а не роздільник системи: на це спирається CompareCopyPlanner.
+                RelativePath = parent.RelativePath.Length == 0 ? name : parent.RelativePath + "\\" + name,
+                IsDirectory = isDir,
+                Left = l,
+                Right = r,
+                LeftPath = l == null ? null : left.Combine(parent.LeftPath!, l.Name),
+                RightPath = r == null ? null : right.Combine(parent.RightPath!, r.Name),
+                Status = l == null ? EntryStatus.RightOnly : r == null ? EntryStatus.LeftOnly : EntryStatus.Same,
+            };
+            if (isDir)
+            {
+                e.IsLink = l != null && IsLink(l) || r != null && IsLink(r);
+                if (e.IsLink && l != null && r != null) e.Status = EntryStatus.NotCompared;   // вміст посилань не порівнюємо
+                else await FillAsync(e).ConfigureAwait(false);
             }
-            dir.Children.Add(CreateEntry(name, dir, l, r, o, ct, progress));
+            else if (l != null && r != null) await CompareFilesAsync(e, l, r).ConfigureAwait(false);
+            return e;
         }
 
-        dir.Children.Sort((x, y) => x.IsDirectory != y.IsDirectory
-            ? (x.IsDirectory ? -1 : 1)
-            : NativeMethods.StrCmpLogicalW(x.Name, y.Name));
+        async Task CompareFilesAsync(FolderEntry e, VfsEntry l, VfsEntry r)
+        {
+            var dt = l.ModifiedUtc - r.ModifiedUtc;
+            bool sameTime = dt.Duration() <= TimeTolerance;
+            bool same;
+            try
+            {
+                same = l.Size == r.Size && (options.ByContent ? await SameContentAsync(e.LeftPath!, e.RightPath!).ConfigureAwait(false) : sameTime);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                e.Error = ex.Message;
+                same = false;
+            }
+            e.Status = same ? EntryStatus.Same : EntryStatus.Different;
+            if (!same && !sameTime)
+            {
+                e.LeftNewer = dt > TimeSpan.Zero;
+                e.RightNewer = dt < TimeSpan.Zero;
+            }
+        }
 
-        if (dir.Left != null && dir.Right != null)
-            dir.Status = dir.Error != null || dir.Children.Any(c => c.Status is EntryStatus.Different or EntryStatus.LeftOnly or EntryStatus.RightOnly)
-                ? EntryStatus.Different
-                : dir.Children.Any(c => c.Status == EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
+        async Task<bool> SameContentAsync(string leftPath, string rightPath)
+        {
+            var a = await left.OpenReadAsync(leftPath, ct).ConfigureAwait(false);
+            await using (a.ConfigureAwait(false))
+            {
+                var b = await right.OpenReadAsync(rightPath, ct).ConfigureAwait(false);
+                await using (b.ConfigureAwait(false))
+                {
+                    leftBuffer ??= new byte[Chunk];
+                    rightBuffer ??= new byte[Chunk];
+                    while (true)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        int na = await a.ReadAtLeastAsync(leftBuffer, Chunk, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+                        int nb = await b.ReadAtLeastAsync(rightBuffer, Chunk, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+                        if (!leftBuffer.AsSpan(0, na).SequenceEqual(rightBuffer.AsSpan(0, nb))) return false;
+                        if (na == 0) return true;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Каталог, у який порівняння не заходить: будь-яка точка повторного аналізу, а не лише посилання. У серверів атрибутів
+        /// немає, там вирішує <see cref="VfsEntry.IsLink"/>.
+        /// </summary>
+        static bool IsLink(VfsEntry folder) => folder.IsLink || folder.Attributes.HasFlag(FileAttributes.ReparsePoint);
     }
-
-    static FolderEntry CreateEntry(string name, FolderEntry parent, VfsEntry? l, VfsEntry? r,
-        FolderCompareOptions o, CancellationToken ct, Action<string>? progress)
-    {
-        bool isDir = (l ?? r)!.IsDirectory;
-        var e = new FolderEntry
-        {
-            Name = name,
-            RelativePath = parent.RelativePath.Length == 0 ? name : Path.Combine(parent.RelativePath, name),
-            IsDirectory = isDir,
-            Left = l,
-            Right = r,
-            LeftPath = l == null ? null : Path.Join(parent.LeftPath, l.Name),
-            RightPath = r == null ? null : Path.Join(parent.RightPath, r.Name),
-            Status = l == null ? EntryStatus.RightOnly : r == null ? EntryStatus.LeftOnly : EntryStatus.Same,
-        };
-        if (isDir)
-        {
-            e.IsLink = l != null && IsLink(l) || r != null && IsLink(r);
-            if (e.IsLink && l != null && r != null) e.Status = EntryStatus.NotCompared;   // вміст посилань не порівнюємо
-            else Fill(e, o, ct, progress);
-        }
-        else if (l != null && r != null) CompareFiles(e, l, r, o, ct);
-        return e;
-    }
-
-    static void CompareFiles(FolderEntry e, VfsEntry l, VfsEntry r, FolderCompareOptions o, CancellationToken ct)
-    {
-        var dt = l.ModifiedUtc - r.ModifiedUtc;
-        bool sameTime = dt.Duration() <= TimeTolerance;
-        bool same;
-        try
-        {
-            same = l.Size == r.Size && (o.ByContent ? SharedFile.FilesEqual(ExactPath.Exact(e.LeftPath!), ExactPath.Exact(e.RightPath!), ct) : sameTime);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            e.Error = ex.Message;
-            same = false;
-        }
-        e.Status = same ? EntryStatus.Same : EntryStatus.Different;
-        if (!same && !sameTime)
-        {
-            e.LeftNewer = dt > TimeSpan.Zero;
-            e.RightNewer = dt < TimeSpan.Zero;
-        }
-    }
-
-    static VfsEntry Describe(FileSystemInfo f) =>
-        new(f.Name, f is DirectoryInfo, f is FileInfo file ? file.Length : 0, f.LastWriteTimeUtc, f.Attributes.HasFlag(FileAttributes.ReparsePoint)) { Attributes = f.Attributes };
-
-    /// <summary>
-    /// Каталог, у який порівняння не заходить: будь-яка точка повторного аналізу, а не лише посилання. У серверів атрибутів
-    /// немає, там вирішує <see cref="VfsEntry.IsLink"/>.
-    /// </summary>
-    static bool IsLink(VfsEntry folder) => folder.IsLink || folder.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     /// <summary>Скільки елементів якого статусу (без каталогів, що лише містять відмінності).</summary>
     public static (int same, int different, int leftOnly, int rightOnly, int notCompared) Count(FolderEntry root)

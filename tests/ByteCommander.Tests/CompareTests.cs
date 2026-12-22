@@ -158,10 +158,10 @@ public sealed class FolderComparerTests(TestWorkspace ws)
     }
 
     [Fact]
-    public void QuickMode_UsesSizeAndTime()
+    public async Task QuickMode_UsesSizeAndTime()
     {
         var (l, r) = Trees(nameof(QuickMode_UsesSizeAndTime));
-        var root = FolderComparer.Compare(l, r, new FolderCompareOptions(ByContent: false));
+        var root = await LocalCompare.RunAsync(l, r, new FolderCompareOptions(ByContent: false));
 
         Assert.Equal(EntryStatus.Same, Find(root, "same.txt").Status);
         var diff = Find(root, "diff.txt");
@@ -179,10 +179,10 @@ public sealed class FolderComparerTests(TestWorkspace ws)
     }
 
     [Fact]
-    public void ContentMode_DetectsSameSizeSameTimeDifferentContent()
+    public async Task ContentMode_DetectsSameSizeSameTimeDifferentContent()
     {
         var (l, r) = Trees(nameof(ContentMode_DetectsSameSizeSameTimeDifferentContent));
-        var root = FolderComparer.Compare(l, r, new FolderCompareOptions(ByContent: true));
+        var root = await LocalCompare.RunAsync(l, r, new FolderCompareOptions(ByContent: true));
         Assert.Equal(EntryStatus.Different, Find(root, "sametime.txt").Status);
         Assert.Equal(EntryStatus.Same, Find(root, "same.txt").Status);
     }

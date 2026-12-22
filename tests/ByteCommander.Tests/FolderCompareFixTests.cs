@@ -7,7 +7,7 @@ namespace ByteCommander.Tests;
 public sealed class FolderCompareFixTests(TestWorkspace ws)
 {
     [Fact]
-    public void Junctions_WithDifferentContent_AreNotReportedSame()
+    public async Task Junctions_WithDifferentContent_AreNotReportedSame()
     {
         var d = ws.Fresh(nameof(Junctions_WithDifferentContent_AreNotReportedSame));
         string l = Path.Combine(d, "L"), r = Path.Combine(d, "R"), t1 = Path.Combine(d, "T1"), t2 = Path.Combine(d, "T2");
@@ -24,7 +24,7 @@ public sealed class FolderCompareFixTests(TestWorkspace ws)
             File.SetLastWriteTimeUtc(f, time);
         }
 
-        var root = FolderComparer.Compare(l, r, new FolderCompareOptions());
+        var root = await LocalCompare.RunAsync(l, r, new FolderCompareOptions());
         var lnk = root.Children.Single(c => c.Name == "lnk");
         Assert.True(lnk.IsLink);
         Assert.Equal(EntryStatus.NotCompared, lnk.Status);
@@ -34,7 +34,7 @@ public sealed class FolderCompareFixTests(TestWorkspace ws)
     }
 
     [Fact]
-    public void ParentOfLink_IsNotSame()
+    public async Task ParentOfLink_IsNotSame()
     {
         var d = ws.Fresh(nameof(ParentOfLink_IsNotSame));
         string l = Path.Combine(d, "L"), r = Path.Combine(d, "R"), t = Path.Combine(d, "T");
@@ -43,7 +43,7 @@ public sealed class FolderCompareFixTests(TestWorkspace ws)
         Directory.CreateDirectory(t);
         TestWorkspace.CreateJunction(Path.Combine(l, "p", "lnk"), t);
         TestWorkspace.CreateJunction(Path.Combine(r, "p", "lnk"), t);
-        var p = FolderComparer.Compare(l, r, new FolderCompareOptions()).Children.Single();
+        var p = (await LocalCompare.RunAsync(l, r, new FolderCompareOptions())).Children.Single();
         Assert.False(p.IsLink);
         Assert.Equal(EntryStatus.NotCompared, p.Status);
     }

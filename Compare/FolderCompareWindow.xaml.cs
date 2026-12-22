@@ -62,7 +62,7 @@ public sealed class FolderRow : INotifyPropertyChanged
                 : Entry.IsDirectory ? info.DirectoryText : info.Text;
             if (Entry.Status == EntryStatus.Different && !Entry.IsDirectory)
                 text += Entry.LeftNewer ? " — лівий новіший" : Entry.RightNewer ? " — правий новіший" : "";
-            return text + (Entry.Error != null ? $" ({Entry.Error})" : "");
+            return text + (Entry.Error != null ? $" ({ExactPath.PlainMessage(Entry.Error)})" : "");
         }
     }
 
@@ -77,6 +77,7 @@ public sealed class FolderRow : INotifyPropertyChanged
 /// </summary>
 public partial class FolderCompareWindow : Window
 {
+    readonly FileSource source = new FileSources().Local;
     readonly TransferPreferences transfer;
     FolderEntry? root;
     readonly Dictionary<string, bool> expanded = new(StringComparer.OrdinalIgnoreCase);
@@ -137,7 +138,7 @@ public partial class FolderCompareWindow : Window
         progressTimer.Start();
         try
         {
-            var result = await Task.Run(() => FolderComparer.Compare(l, r, options, cts.Token, p => current = p));
+            var result = await Task.Run(() => FolderComparer.CompareAsync(source, l, source, r, options, new NaturalNameComparer(), p => current = p, cts.Token));
             if (cts != scanCts) return;
             root = result;
             Rebuild();
@@ -149,7 +150,7 @@ public partial class FolderCompareWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Помилка: " + ex.Message;
+            StatusText.Text = "Помилка: " + ExactPath.PlainMessage(ex.Message);
         }
         finally
         {
