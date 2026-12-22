@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ByteCommander.Services;
@@ -73,35 +72,59 @@ public sealed class AppSettings
     /// <summary>Збережені SMB-шари (ADR-0024); паролі — в диспетчері облікових даних Windows.</summary>
     public List<Core.Vfs.ShareProfile> Shares { get; set; } = new();
 
-    static string FilePath => Path.Combine(
+    static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    static readonly HashSet<string> MergedLists =
+        [nameof(Connections), nameof(WebDavConnections), nameof(Shares), nameof(Bookmarks)];
 
-    public static AppSettings Load()
+    SettingsFile<AppSettings>? file;
+
+    /// <summary>Що сталося під час читання (пошкоджений чи недоступний файл); null — усе гаразд.</summary>
+    [JsonIgnore]
+    public string? LoadProblem { get; private set; }
+
+    /// <summary>Зберегти не вдалося; аргумент — причина. Та сама причина поспіль удруге не повідомляється.</summary>
+    public event Action<string>? SaveFailed;
+    string? lastFailure;
+
+    static SettingsFile<AppSettings> Open(string path) => new(path, MergedLists, ReplaceNulls);
+
+    public static AppSettings Load() => Load(DefaultPath);
+
+    internal static AppSettings Load(string path)
     {
-        try
-        {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
-        }
-        catch
-        {
-            // пошкоджений файл налаштувань — стартуємо з типових
-        }
-        return new AppSettings();
+        var file = Open(path);
+        var settings = file.Read(out var problem);
+        settings.file = file;
+        settings.LoadProblem = problem;
+        return settings;
     }
 
     public void Save()
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
-        }
-        catch
-        {
-            // не критично
-        }
+        file ??= Open(DefaultPath);
+        var failure = file.Write(this);
+        if (failure != null && failure != lastFailure) SaveFailed?.Invoke(failure);
+        lastFailure = failure;
+    }
+
+    /// <summary>«"Bookmarks": null» — це «немає», а не привід упасти під час запуску.</summary>
+    static void ReplaceNulls(AppSettings s)
+    {
+        s.Left = Panel(s.Left);
+        s.Right = Panel(s.Right);
+        s.Bookmarks ??= [];
+        s.CommandHistory ??= [];
+        s.ToolbarOrder ??= [];
+        s.Features ??= new();
+        s.Shares ??= [];
+    }
+
+    static PanelState Panel(PanelState? state)
+    {
+        state ??= new();
+        state.Tabs ??= [];
+        return state;
     }
 }
