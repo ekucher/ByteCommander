@@ -560,3 +560,39 @@ static ByteCommander.Core.Vfs.NextcloudAddress.Parse(string! text) -> ByteComman
 static ByteCommander.Core.Vfs.NextcloudAddress.TryRead(ByteCommander.Core.Vfs.ConnectionProfile! profile, out ByteCommander.Core.Vfs.NextcloudAddress? address, out string! userId, out string! folder) -> bool
 static ByteCommander.Core.Vfs.NextcloudSignIn.InBrowserAsync(ByteCommander.Core.Vfs.NextcloudAddress! address, System.Action<System.Uri!>! openBrowser, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.NextcloudAccount!>!
 static ByteCommander.Core.Vfs.NextcloudSignIn.UserIdAsync(ByteCommander.Core.Vfs.NextcloudAddress! address, string! user, string! password, string! trustFile, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<string!>!
+ByteCommander.Core.Operations.TransferControl
+ByteCommander.Core.Operations.TransferControl.BytesPerSecond.get -> long
+ByteCommander.Core.Operations.TransferControl.BytesPerSecond.set -> void
+ByteCommander.Core.Operations.TransferControl.Chunk(int max) -> int
+ByteCommander.Core.Operations.TransferControl.KeepPartial.get -> bool
+ByteCommander.Core.Operations.TransferControl.KeepPartial.set -> void
+ByteCommander.Core.Operations.TransferControl.Paused.get -> bool
+ByteCommander.Core.Operations.TransferControl.Paused.set -> void
+ByteCommander.Core.Operations.TransferControl.Spend(int bytes) -> void
+ByteCommander.Core.Operations.TransferControl.Threads.get -> int
+ByteCommander.Core.Operations.TransferControl.Threads.set -> void
+ByteCommander.Core.Operations.TransferControl.TransferControl() -> void
+ByteCommander.Core.Operations.TransferControl.Wait(System.Threading.CancellationToken ct) -> void
+ByteCommander.Core.Operations.TransferControl.WaitAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask
+ByteCommander.Core.Operations.TransferPool
+ByteCommander.Core.Operations.TransferPool.Active.get -> int
+ByteCommander.Core.Operations.TransferPool.Dispose() -> void
+ByteCommander.Core.Operations.TransferPool.Drain() -> void
+ByteCommander.Core.Operations.TransferPool.IsBusy(string! target) -> bool
+ByteCommander.Core.Operations.TransferPool.LimitTo(int threads) -> void
+ByteCommander.Core.Operations.TransferPool.Run(System.Action! walk) -> void
+ByteCommander.Core.Operations.TransferPool.Start(string! target, System.Action! job) -> void
+ByteCommander.Core.Operations.TransferPool.Token.get -> System.Threading.CancellationToken
+ByteCommander.Core.Operations.TransferPool.TransferPool(ByteCommander.Core.Operations.TransferControl! control, System.Threading.CancellationToken ct) -> void
+ByteCommander.Core.Operations.TransferPool.WaitSlot() -> bool
+ByteCommander.Core.Vfs.ConnectionManager.TryRentExtraAsync(ByteCommander.Core.Vfs.VfsPath! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.ConnectionLease?>!
+ByteCommander.Core.Vfs.FtpProvider.AppendAsync(System.IO.Stream! source, string! path, long offset, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.FtpProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IResumableDownload
+ByteCommander.Core.Vfs.IResumableDownload.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.IResumableUpload
+ByteCommander.Core.Vfs.IResumableUpload.AppendAsync(System.IO.Stream! source, string! path, long offset, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.AppendAsync(System.IO.Stream! source, string! path, long offset, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.SftpProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+ByteCommander.Core.Vfs.WebDavProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
+const ByteCommander.Core.Operations.TransferControl.MaxThreads = 16 -> int

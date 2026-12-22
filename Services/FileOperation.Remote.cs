@@ -1,3 +1,4 @@
+using ByteCommander.Core.Operations;
 using ByteCommander.Core.Vfs;
 
 namespace ByteCommander.Services;
@@ -20,8 +21,10 @@ public sealed partial class FileOperation
             return;
         }
 
+        st.IsTransfer = true;
         st.Phase = "Підготовка…";
-        using var run = new RemoteRun(connections, move, ct);
+        using var pool = new TransferPool(st.Control, ct);
+        using var run = new RemoteRun(connections, move, pool.Token) { Pool = pool };
         var target = Node.Parse(dest);
         bool destIsDir = dest.EndsWith('/') || (target.Remote == null && dest.EndsWith('\\')) || sources.Count > 1
                          || IsDirectory(run, target);
@@ -40,11 +43,10 @@ public sealed partial class FileOperation
         {
             var plan = Plan(run, nodes, dir, newName);
             st.Phase = move ? "Переміщення" : "Копіювання";
-            foreach (var item in plan)
+            pool.Run(() =>
             {
-                ct.ThrowIfCancellationRequested();
-                CopyEntry(run, item.Source, item.Entry, dir, item.Name, 0);
-            }
+                foreach (var item in plan) CopyEntry(run, item.Source, item.Entry, dir, item.Name, 0, null);
+            });
         }
         catch (RemoteLostException ex) when (Errors.Count > 0)
         {
@@ -175,7 +177,7 @@ public sealed partial class FileOperation
 
     bool DeleteEntry(RemoteRun run, Node node, VfsEntry entry, int depth)
     {
-        run.Ct.ThrowIfCancellationRequested();
+        st.Control.Wait(run.Ct);
         st.Current = node.Display;
         bool isDir = entry.IsDirectory && !entry.IsLink;
         try
@@ -246,7 +248,7 @@ public sealed partial class FileOperation
             if (existing.IsDirectory) throw new IOException($"{target.Display}: вже існує каталог з таким ім’ям.");
             return;
         }
-        Upload(run, () => new MemoryStream(), target, default, _ => { }, overwrite: false);
+        Upload(run, () => new MemoryStream(), target, default, new FileProgress(st, 0), overwrite: false);
     }
 
     /// <summary>Замінює віддалений файл вмістом локального без запиту (збереження після редагування).</summary>
@@ -262,13 +264,15 @@ public sealed partial class FileOperation
             throw new IOException($"{remotePath}: це символьне посилання — відкрийте й збережіть сам файл, на який воно веде.");
 
         var source = Node.Parse(localFile).Local;
+        st.IsTransfer = true;
         st.Phase = "Передавання";
         st.Current = remotePath;
         st.TotalFiles++;
+        var progress = new FileProgress(st, new FileInfo(source).Length);
         st.TotalBytes += new FileInfo(source).Length;
         Upload(run, () => SharedFile.OpenShared(source, FileOptions.SequentialScan), target,
-            File.GetLastWriteTimeUtc(source), n => st.DoneBytes += n);
-        st.DoneFiles++;
+            File.GetLastWriteTimeUtc(source), progress);
+        progress.Finish();
     }
 
     static string[] RelativeParts(string relative)

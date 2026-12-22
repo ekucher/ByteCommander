@@ -21,7 +21,8 @@ sealed partial class FileCommands(
     Func<string, ViewerMode, Window> openViewer,
     Core.Archives.ArchiveSession archives,
     RemoteBrowser remote,
-    Core.Vfs.ConnectionCatalog catalog)
+    Core.Vfs.ConnectionCatalog catalog,
+    TransferPreferences transfer)
 {
     public void NewFile()
     {
@@ -101,7 +102,8 @@ sealed partial class FileCommands(
         if (targets.Count == 0) return;
         var source = active().CurrentPath;
         var verb = move ? "Перемістити" : "Копіювати";
-        var input = Prompts.Input(owner, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(other().CurrentPath));
+        var input = Prompts.Input(owner, verb, $"{verb} {SizeFormat.Describe(targets.Select(t => t.Name).ToList())} до:", ExactPath.AsDirTarget(other().CurrentPath),
+            extra: targets[0].IsArchiveEntry ? null : new TransferOptionsBar(transfer));
         if (ResolveInputPath(input, source) is not { } full) { active().FocusList(); return; }
         if (targets[0].IsArchiveEntry) ExtractTargets(targets, source, full);
         else _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
@@ -174,8 +176,8 @@ sealed partial class FileCommands(
     async Task<bool> RunOperation(string title, Action<FileOperation, CancellationToken> work, bool toast = true, bool refresh = true)
     {
         if (refresh) ClosePreview();
-        var outcome = await new OperationRunner(new ProgressPresenter(owner)).RunAsync(title, AskConflict, work);
-        if (outcome.Canceled) showToast("Операцію скасовано");
+        var outcome = await new OperationRunner(new ProgressPresenter(owner, transfer)).RunAsync(title, AskConflict, work);
+        if (outcome.Canceled) showToast("Операцію скасовано" + (outcome.State.KeptPartials > 0 ? "  ·  " + OperationRunner.KeptNote(outcome.State) : ""));
         else if (outcome.Completed && toast) showToast($"{title}: готово  ·  {outcome.Summary}");
         if (refresh) refreshPanels();
         active().FocusList();

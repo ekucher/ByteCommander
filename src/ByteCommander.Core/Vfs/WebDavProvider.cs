@@ -7,7 +7,7 @@ namespace ByteCommander.Core.Vfs;
 /// WebDAV поверх <see cref="HttpClient"/> (ADR-0025). Символьних посилань протокол не показує, а час зміни
 /// стандартними засобами не встановлюється.
 /// </summary>
-public sealed partial class WebDavProvider : IFileProvider
+public sealed partial class WebDavProvider : IFileProvider, IResumableDownload
 {
     /// <summary>Тайм-аут запиту без передачі файлу й найбільша відповідь PROPFIND.</summary>
     internal sealed record Limits(TimeSpan Timeout, long MaxListing, int ChunkSize = 10 * 1024 * 1024);
@@ -165,15 +165,25 @@ public sealed partial class WebDavProvider : IFileProvider
         return new Uri(server, "/" + escaped);
     }
 
-    public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => Guard(path, ct, async token =>
+    public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => DownloadFromAsync(path, 0, destination, ct);
+
+    public Task DownloadFromAsync(string path, long offset, Stream destination, CancellationToken ct) => Guard(path, ct, async token =>
     {
         // Обмежується лише очікування заголовків і бездіяльність, а не тривалість самої передачі.
         using var headers = CancellationTokenSource.CreateLinkedTokenSource(token);
         headers.CancelAfter(limits.Timeout);
-        using var response = await SendAsync(path, false, url => new(HttpMethod.Get, url), headers.Token,
-            HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+        using var response = await SendAsync(path, false, url =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (offset > 0) request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
+            return request;
+        }, headers.Token, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
         headers.CancelAfter(System.Threading.Timeout.InfiniteTimeSpan);
-        if (response.StatusCode != HttpStatusCode.OK) throw Failed(path, response);
+        // Сервер, що не знає Range, віддає весь файл: дописаний до наявного початку, він зіпсував би результат.
+        if (offset > 0 && (response.StatusCode == HttpStatusCode.OK
+                           || (response.StatusCode == HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From != offset)))
+            throw new NotSupportedException($"{path}: сервер не вміє продовжувати завантаження.");
+        if (response.StatusCode != (offset > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK)) throw Failed(path, response);
         var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         var buffer = new byte[128 * 1024];
         while (true)
@@ -194,7 +204,7 @@ public sealed partial class WebDavProvider : IFileProvider
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
         idle.CancelAfter(limits.Timeout);
         // Після останньої порції серверу дається довше: він ще дописує й переносить файл.
-        var body = new WebDavUpload(source, sent => idle.CancelAfter(sent ? limits.Timeout * 5 : limits.Timeout));
+        var body = new WebDavUpload(source, stage => idle.CancelAfter(IdleLimit(stage, limits.Timeout * 5)));
         using var request = new HttpRequestMessage(HttpMethod.Put, Url(path, false)) { Content = body };
         // Сервер відповідає на заголовки (вхід, права) ще до того, як піде тіло.
         request.Headers.ExpectContinue = true;
@@ -202,6 +212,14 @@ public sealed partial class WebDavProvider : IFileProvider
         if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.NoContent))
             throw Failed(path, response);
     }, timed: false);
+
+    /// <summary>Поки порція читається, чекають не сервера: її затримує пауза чи обмеження швидкості.</summary>
+    TimeSpan IdleLimit(UploadStage stage, TimeSpan afterBody) => stage switch
+    {
+        UploadStage.Reading => System.Threading.Timeout.InfiniteTimeSpan,
+        UploadStage.Sending => limits.Timeout,
+        _ => afterBody,
+    };
 
     public Task CreateDirectoryAsync(string path, CancellationToken ct) => Guard(path, ct, async token =>
     {

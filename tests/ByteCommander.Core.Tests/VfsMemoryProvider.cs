@@ -3,7 +3,7 @@ using ByteCommander.Core.Vfs;
 namespace ByteCommander.Core.Tests;
 
 /// <summary>Еталонна реалізація <see cref="IFileProvider"/> у пам’яті: на ній перевіряється сам contract-набір.</summary>
-internal class VfsMemoryProvider : IFileProvider
+internal class VfsMemoryProvider : IFileProvider, IResumableDownload, IResumableUpload
 {
     sealed class Node
     {
@@ -90,6 +90,18 @@ internal class VfsMemoryProvider : IFileProvider
         source.CopyTo(copy);
         node.Data = copy.ToArray();
         node.Modified = DateTime.UtcNow;
+    });
+
+    public Task DownloadFromAsync(string path, long offset, Stream destination, CancellationToken ct) => Run(ct, () =>
+        destination.Write((Find(path) ?? throw new FileNotFoundException(path)).Data.AsSpan((int)offset)));
+
+    public Task AppendAsync(Stream source, string path, long offset, CancellationToken ct) => Run(ct, () =>
+    {
+        var node = Existing(path);
+        source.Position = offset;
+        var rest = new MemoryStream();
+        source.CopyTo(rest);
+        node.Data = [.. node.Data, .. rest.ToArray()];
     });
 
     public Task CreateDirectoryAsync(string path, CancellationToken ct) => Run(ct, () =>
