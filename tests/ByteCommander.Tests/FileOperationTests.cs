@@ -237,6 +237,48 @@ public sealed class FileOperationTests(TestWorkspace ws)
     }
 
     [Fact]
+    public void Pack_NestedJunction_IsReportedAndNotFollowed()
+    {
+        var d = ws.Fresh(nameof(Pack_NestedJunction_IsReportedAndNotFollowed));
+        var src = Path.Combine(d, "src");
+        var outside = Path.Combine(d, "outside");
+        Directory.CreateDirectory(src);
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(src, "a.txt"), "A");
+        File.WriteAllText(Path.Combine(outside, "private.txt"), "P");
+        CreateJunction(Path.Combine(src, "ext"), outside);
+        CreateJunction(Path.Combine(src, "loop"), src);
+
+        var zip = Path.Combine(d, "a.zip");
+        var op = Op(ConflictChoice.Overwrite);
+        op.Pack([src], zip, default);
+
+        using (var a = ZipFile.Open(zip, ZipArchiveMode.Read))
+            Assert.Equal(["src/", "src/a.txt"], a.Entries.Select(e => e.FullName).Order());
+        Assert.Equal(2, op.Errors.Count);
+    }
+
+    [Fact]
+    public void Unpack_DeviceNames_AreSkipped()
+    {
+        var d = ws.Fresh(nameof(Unpack_DeviceNames_AreSkipped));
+        var zip = Path.Combine(d, "dev.zip");
+        var outDir = Path.Combine(d, "out");
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
+            foreach (var name in new[] { "NUL", "sub/com1.log", "LPT¹", "good.txt" })
+            {
+                using var w = new StreamWriter(z.CreateEntry(name).Open());
+                w.Write("x");
+            }
+
+        var op = Op(ConflictChoice.Overwrite);
+        op.Unpack([zip], outDir, default);
+
+        Assert.Equal(3, op.Errors.Count);
+        Assert.Equal(["good.txt"], Directory.GetFiles(outDir, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public void Unpack_ZipSlipEntry_IsSkipped()
     {
         var d = ws.Fresh(nameof(Unpack_ZipSlipEntry_IsSkipped));

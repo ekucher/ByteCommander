@@ -125,7 +125,8 @@ public sealed class WebDavLimitTests
     public async Task Transfer_to_a_silent_server_ends_with_an_error(bool upload)
     {
         using var server = new Server(Listing(0), answerOnly: "PROPFIND");
-        using var provider = await Connect(server, TimeSpan.FromMilliseconds(500));
+        // Та сама межа діє й на підключення, де сервер відповідає: перший запит на завантаженому CI не вкладався в 0,5 с.
+        using var provider = await Connect(server, TimeSpan.FromSeconds(3));
         using var data = new MemoryStream(upload ? new byte[32 * 1024 * 1024] : []);
 
         var error = await Assert.ThrowsAsync<IOException>(() => upload
