@@ -278,7 +278,32 @@ public sealed class FolderComparerTests
         Assert.Equal(["/f"], left.Opened);
     }
 
+    [Fact]
+    public async Task File_and_folder_with_one_name_are_two_rows()
+    {
+        left.File("item");
+        right.Folder("item").File("item/f.txt");
+
+        Assert.Equal([("item", EntryStatus.RightOnly), (@"item\f.txt", EntryStatus.RightOnly), ("item", EntryStatus.LeftOnly)], Rows(await Compare()));
+    }
+
     // ------------------------------------------------------------------ файли
+
+    /// <summary>Допуск — 2 с включно; «новіший» буває лише серед різних.</summary>
+    [Theory]
+    [InlineData(2, EntryStatus.Same, false, false)]
+    [InlineData(2.1, EntryStatus.Different, false, true)]
+    [InlineData(-2.1, EntryStatus.Different, true, false)]
+    public async Task Time_decides_only_when_content_is_not_read(double rightLater, EntryStatus status, bool leftNewer, bool rightNewer)
+    {
+        left.File("f");
+        right.File("f", time: Noon.AddSeconds(rightLater));
+
+        var file = Assert.Single((await Compare()).Children);
+        Assert.Equal((status, leftNewer, rightNewer), (file.Status, file.LeftNewer, file.RightNewer));
+        file = Assert.Single((await Compare(byContent: true)).Children);
+        Assert.Equal((EntryStatus.Same, false, false), (file.Status, file.LeftNewer, file.RightNewer));
+    }
 
     [Fact]
     public async Task Content_is_opened_only_when_asked_and_sizes_match()

@@ -215,7 +215,8 @@ public sealed class FolderCompareBehaviourTests : IDisposable
 
         var file = Assert.Single((await Compare()).Children);
         Assert.Equal((status, leftNewer, rightNewer), (file.Status, file.LeftNewer, file.RightNewer));
-        Assert.Equal(EntryStatus.Same, Assert.Single((await Compare(byContent: true)).Children).Status);   // час за вмістом не важить
+        var same = Assert.Single((await Compare(byContent: true)).Children);   // за вмістом час не важить, і «новішого» в однакових немає
+        Assert.Equal((EntryStatus.Same, false, false), (same.Status, same.LeftNewer, same.RightNewer));
     }
 
     [Fact]
