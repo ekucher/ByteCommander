@@ -21,6 +21,10 @@ public sealed class VfsRequiresAttribute(string variable, params string[] keys) 
         if (method.Method.GetCustomAttributes(typeof(VfsNeedsLinksAttribute).AssemblyQualifiedName).Any()
             && method.TestClass.Class.GetCustomAttributes(typeof(VfsNoLinksAttribute).AssemblyQualifiedName).Any())
             return "Протокол не показує символьних посилань.";
+        if (method.Method.GetCustomAttributes(typeof(VfsNeedsFileLinksAttribute).AssemblyQualifiedName).Any()
+            && method.TestClass.Class.GetCustomAttributes(typeof(VfsLocalLinksAttribute).AssemblyQualifiedName).Any()
+            && !VfsLocalLinksAttribute.Allowed)
+            return "Windows не дозволяє цьому користувачеві створювати символьні посилання.";
         if (method.Method.GetCustomAttributes(typeof(VfsNeedsTimeAttribute).AssemblyQualifiedName).Any()
             && method.TestClass.Class.GetCustomAttributes(typeof(VfsNoTimeAttribute).AssemblyQualifiedName).Any())
             return "Протокол не дає встановити час зміни.";
@@ -51,6 +55,32 @@ public sealed class VfsNeedsLinksAttribute : Attribute;
 
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class VfsNoLinksAttribute : Attribute;
+
+/// <summary>Потрібне посилання на файл або в нікуди: у Windows це лише символьне, junction не підходить.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class VfsNeedsFileLinksAttribute : Attribute;
+
+/// <summary>Посилання створює сама система: у Windows символьні потребують режиму розробника або прав адміністратора.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class VfsLocalLinksAttribute : Attribute
+{
+    static readonly Lazy<bool> allowed = new(() =>
+    {
+        var link = Path.Combine(Path.GetTempPath(), "bc-link-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.CreateSymbolicLink(link, "nowhere");
+            File.Delete(link);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    });
+
+    public static bool Allowed => allowed.Value;
+}
 
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class VfsNeedsTimeAttribute : Attribute;
