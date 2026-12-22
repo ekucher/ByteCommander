@@ -32,6 +32,8 @@ public partial class MainWindow : Window
 
     readonly Core.Vfs.ConnectionCatalog catalog;
 
+    TransferPreferences Transfer => new(settings.Transfer, settings.Save);
+
     public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history,
         Core.Archives.ArchiveSession archives, RemoteBrowser remote,
         Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore)
@@ -46,7 +48,7 @@ public partial class MainWindow : Window
         active = LeftPanel;
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
-            ShowViewer, archives, remote, catalog);
+            ShowViewer, archives, remote, catalog, Transfer);
         buttonBars = new ButtonBarCommands(this, () => active, () => Other, ShowToast, buttonStore, TopBar, SideBar);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
@@ -416,7 +418,7 @@ public partial class MainWindow : Window
     }
 
     void OpenFolderCompare(string left, string right) =>
-        new Compare.FolderCompareWindow(left, right) { Owner = this }.Show();
+        new Compare.FolderCompareWindow(left, right, Transfer) { Owner = this }.Show();
 
     public void GoToFile(string path)
     {

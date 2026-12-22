@@ -15,6 +15,10 @@ public sealed record OperationOutcome(bool Completed, bool Canceled, ProgressSta
 /// </summary>
 public sealed class OperationRunner(IOperationPresenter presenter)
 {
+    /// <summary>Пояснення, звідки поруч узялися файли .bcpart і що з ними робити.</summary>
+    public static string KeptNote(ProgressState state) =>
+        $"Недопередане збережено ({SizeFormat.Count(state.KeptPartials, "файл", "файли", "файлів")}): повторіть копіювання, щоб продовжити";
+
     /// <param name="ask">Що робити при конфлікті імен; викликається з фонового потоку.</param>
     public async Task<OperationOutcome> RunAsync(string title,
         Func<string, string, ConflictChoice> ask, Action<FileOperation, CancellationToken> work)
@@ -43,11 +47,12 @@ public sealed class OperationRunner(IOperationPresenter presenter)
         }
         canceled |= cts.IsCancellationRequested;
 
-        if (fatal != null) presenter.ShowError(fatal);
+        if (fatal != null) presenter.ShowError(state.KeptPartials > 0 ? $"{fatal}\n\n{KeptNote(state)}" : fatal);
         else if (op.Errors.Count > 0)
         {
             var list = string.Join("\n", op.Errors.Take(15));
             if (op.Errors.Count > 15) list += $"\n… і ще {op.Errors.Count - 15}";
+            if (state.KeptPartials > 0) list += "\n\n" + KeptNote(state);
             presenter.ShowError($"{title}: завершено з помилками ({op.Errors.Count}):\n\n{list}");
         }
         return new OperationOutcome(fatal == null && op.Errors.Count == 0 && !canceled, canceled, state);

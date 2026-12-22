@@ -8,17 +8,22 @@ public sealed partial class FileOperation
     /// <summary>Межа рекурсії: захист від циклів із посилань, яких сервер не позначив.</summary>
     const int MaxDepth = 64;
 
-    bool CopyEntry(RemoteRun run, Node src, VfsEntry entry, Node dir, string name, int depth)
+    /// <param name="parent">Каталог, який завершиться після цього елемента; null — вибраний користувачем.</param>
+    void CopyEntry(RemoteRun run, Node src, VfsEntry entry, Node dir, string name, int depth, DirectoryEnd<RemoteRun>? parent)
     {
-        run.Ct.ThrowIfCancellationRequested();
-        st.Current = src.Display;
+        st.Control.Wait(run.Ct);
         if (!IsSafeName(name, dir))
         {
             Errors.Add($"{src.Display}: небезпечне або недопустиме ім’я «{name}» — пропущено");
             SkipProgress(entry.Size);
-            return false;
+            parent?.Fail();
+            return;
         }
-        try
+        // Далі — вже після попереднього файлу, якщо потік один.
+        bool parallel = !entry.IsDirectory && run.Pool!.WaitSlot();
+        if (run.Pool!.IsBusy(Key(dir.Child(name)))) run.Pool.Drain();
+        st.Current = src.Display;
+        bool ok = Guarded(run, src, () =>
         {
             bool sameStore = src.SameStore(dir);
             var existing = Existing(run, dir, name);
@@ -33,8 +38,18 @@ public sealed partial class FileOperation
                 return false;
             }
             return entry.IsDirectory
-                ? CopyDirectory(run, src, entry, dir, name, existing, depth)
-                : CopyOneFile(run, src, entry, dir, name, existing);
+                ? CopyDirectory(run, src, entry, dir, name, existing, depth, parent)
+                : CopyOneFile(run, src, entry, dir, name, existing, parallel, parent);
+        });
+        if (!ok) parent?.Fail();
+    }
+
+    /// <summary>Помилка одного елемента не зупиняє операцію.</summary>
+    bool Guarded(RemoteRun run, Node src, Func<bool> action)
+    {
+        try
+        {
+            return action();
         }
         catch (SelfCopyException)
         {
@@ -78,12 +93,13 @@ public sealed partial class FileOperation
             return null; // наприклад, інша файлова система на сервері
         }
         Remember(run, dir, name, entry);
-        st.DoneFiles++;
-        st.DoneBytes += entry.Size;
+        SkipProgress(entry.Size);
         return true;
     }
 
-    bool CopyDirectory(RemoteRun run, Node src, VfsEntry entry, Node dir, string name, VfsEntry? existing, int depth)
+    /// <returns>false — каталог навіть не почато; вміст, який не вдався, врахує його завершення.</returns>
+    bool CopyDirectory(RemoteRun run, Node src, VfsEntry entry, Node dir, string name, VfsEntry? existing, int depth,
+        DirectoryEnd<RemoteRun>? parent)
     {
         var target = dir.Child(name);
         if (depth >= MaxDepth) throw new IOException("занадто глибока вкладеність");
@@ -98,19 +114,25 @@ public sealed partial class FileOperation
             Remember(run, dir, name, entry);
         }
 
-        bool ok = true;
+        var end = new DirectoryEnd<RemoteRun>(parent, (worker, ok) => FinishDirectory(worker, src, target, entry.ModifiedUtc, ok));
         foreach (var child in children)
         {
             if (IsTraversal(child.Name))
             {
                 Errors.Add($"{src.Display}: небезпечне ім’я «{child.Name}» — пропущено");
-                ok = false;
+                end.Fail();
             }
-            else ok &= CopyEntry(run, src.Child(child.Name), child, target, child.Name, depth + 1);
+            else CopyEntry(run, src.Child(child.Name), child, target, child.Name, depth + 1, end);
         }
+        end.Done(run, true);
+        return true;
+    }
 
+    /// <summary>Каталог, увесь вміст якого вже оброблено; виконується з’єднанням того потоку, що закінчив останнім.</summary>
+    bool FinishDirectory(RemoteRun run, Node src, Node target, DateTime modified, bool ok) => Guarded(run, src, () =>
+    {
         // Після вмісту: запис у каталог змінює його дату.
-        SetDirectoryTime(run, target, entry.ModifiedUtc);
+        SetDirectoryTime(run, target, modified);
 
         if (run.Move && src.Remote == null && NamedStreams(src) is { Length: > 0 } streams)
         {
@@ -119,9 +141,12 @@ public sealed partial class FileOperation
         }
         if (run.Move && ok) DeleteSourceDirectory(run, src);
         return ok;
-    }
+    });
 
-    bool CopyOneFile(RemoteRun run, Node src, VfsEntry entry, Node dir, string name, VfsEntry? existing)
+    /// <summary>Вирішує, куди писати, і передає файл тут або в робочому потоці з власним з’єднанням.</summary>
+    /// <returns>false — файл пропущено.</returns>
+    bool CopyOneFile(RemoteRun run, Node src, VfsEntry entry, Node dir, string name, VfsEntry? existing, bool parallel,
+        DirectoryEnd<RemoteRun>? parent)
     {
         long size = entry.Size;
         var modified = entry.ModifiedUtc;
@@ -138,117 +163,43 @@ public sealed partial class FileOperation
             SkipProgress(len);
             return false;
         }
+        var wanted = name;
         if (existing != null && !ClaimRemote(run, src, dir, ref name, existing, len)) return false;
 
         var target = dir.Child(name);
-        long before = st.DoneBytes;
-        try
-        {
-            CopyContent(run, src, target, size, modified);
-            Remember(run, dir, name, entry);
-            if (run.Move) DeleteSourceFile(run, src, entry);
-            return true;
-        }
-        finally
-        {
-            st.DoneBytes = before + len;
-            st.DoneFiles++;
-        }
-    }
+        var key = new PartialKey(src.Display, size, modified);
+        // Недопередане на сервері видно в переліку каталогу, тож зайвий запит не потрібен.
+        long have = target.Remote != null && src.Remote == null && key.Usable
+            && TargetNames(run, dir).TryGetValue(key.NameFor(name, PartialKey.Extension), out var left) && left is { IsDirectory: false, IsLink: false }
+            ? left.Size : 0;
+        // Ім’я зайняте вже зараз: наступний файл з таким самим не повинен його переписати.
+        Remember(run, dir, name, entry);
+        bool replace = existing != null && name == wanted;
 
-    /// <param name="size">Очікуваний розмір джерела; -1 — невідомий (посилання).</param>
-    void CopyContent(RemoteRun run, Node src, Node target, long size, DateTime modified)
-    {
-        if (src.Remote == null)
+        parent?.Add();
+        void Transfer(RemoteRun worker)
         {
-            Upload(run, () => SharedFile.OpenShared(src.Local, FileOptions.SequentialScan), target, modified,
-                n => st.DoneBytes += n);
-        }
-        else if (target.Remote == null)
-        {
-            AtomicWrite.WriteViaTemp(target.Local, tmp =>
+            var progress = new FileProgress(st, len);
+            bool ok = Guarded(worker, src, () =>
             {
-                Download(run, src, tmp, size, n => st.DoneBytes += n);
-                if (IsRealDate(modified)) File.SetLastWriteTimeUtc(tmp, modified);
+                CopyContent(worker, src, target, key, replace, have, progress);
+                if (worker.Move) DeleteSourceFile(worker, src, entry);
+                return true;
+            });
+            progress.Finish();
+            parent?.Done(worker, ok);
+        }
+
+        if (parallel && run.TryFork(src, target) is { } fork)
+        {
+            run.Pool!.Start(Key(target), () =>
+            {
+                try { Transfer(fork); }
+                finally { run.Return(fork); }
             });
         }
-        else
-        {
-            // Між серверами (або копія на тому самому): через тимчасовий файл на цьому ПК.
-            var relay = Path.Combine(Path.GetTempPath(), $"ByteCommander-{Guid.NewGuid():N}.bctmp");
-            try
-            {
-                long before = st.DoneBytes, moved = 0;
-                void Half(int n) => st.DoneBytes = before + (moved += n) / 2;
-                Download(run, src, relay, size, Half);
-                Upload(run, () => SharedFile.OpenShared(relay, FileOptions.SequentialScan), target, modified, Half);
-            }
-            finally
-            {
-                AtomicWrite.TryDelete(relay);
-            }
-        }
-    }
-
-    static void Download(RemoteRun run, Node src, string file, long size, Action<int> count)
-    {
-        var at = src.Remote!;
-        using var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        var counting = new CountingStream(output, count, run.Ct);
-        run.Session.Transfer(at, p => p.DownloadAsync(at.Path, counting, run.Ct), run.Ct);
-        output.Flush();
-        if (size >= 0 && output.Length != size)
-            throw new IOException($"отримано {output.Length} байт із {size} — файл не збережено");
-    }
-
-    /// <summary>Запис на сервер: тимчасовий файл поруч, перевірка розміру, заміна перейменуванням.</summary>
-    void Upload(RemoteRun run, Func<Stream> open, Node target, DateTime modified, Action<int> count, bool overwrite = true)
-    {
-        var at = target.Remote!;
-        var tmp = target.Parent!.Child(AtomicWrite.TempNameFor(at.Name)).Remote!;
-        bool renaming = false;
-        try
-        {
-            long sent;
-            using (var input = open())
-            {
-                var counting = new CountingStream(input, count, run.Ct);
-                run.Session.Transfer(tmp, p => p.UploadAsync(counting, tmp.Path, run.Ct), run.Ct);
-                sent = input.Length;
-            }
-            var stat = run.Session.Read(tmp, p => p.StatAsync(tmp.Path, run.Ct), run.Ct);
-            if (stat == null || stat.Size != sent)
-                throw new IOException($"{target.Display}: на сервері {stat?.Size ?? 0} байт із {sent} — файл не замінено");
-            if (IsRealDate(modified)) SetRemoteTime(run, tmp, modified);
-            run.Ct.ThrowIfCancellationRequested();
-            renaming = true;
-            run.Session.Run(at, p => p.RenameAsync(tmp.Path, at.Path, overwrite, run.Ct), run.Ct);
-        }
-        catch
-        {
-            CleanUp(run, tmp, at, renaming);
-            throw;
-        }
-    }
-
-    void CleanUp(RemoteRun run, VfsPath tmp, VfsPath target, bool renaming)
-    {
-        try
-        {
-            if (run.Session.Read(tmp, p => p.StatAsync(tmp.Path, CancellationToken.None), CancellationToken.None) == null) return;
-            // Сервер без атомарної заміни міг уже видалити старий файл: тоді тимчасовий — єдина копія.
-            if (renaming && run.Session.Read(target,
-                    p => p.StatAsync(target.Path, CancellationToken.None), CancellationToken.None) == null)
-            {
-                Errors.Add($"{target}: заміна не вдалася, новий вміст залишено у файлі {tmp}");
-                return;
-            }
-            run.Session.Run(tmp, p => p.DeleteFileAsync(tmp.Path, CancellationToken.None), CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            Errors.Add($"{tmp}: тимчасовий файл не прибрано ({ex.Message})");
-        }
+        else Transfer(run);
+        return true;
     }
 
     // =====================================================================
@@ -332,6 +283,8 @@ public sealed partial class FileOperation
     /// <summary>"файл.txt" → "файл (2).txt"; із суфіксом: "файл - копія.txt".</summary>
     static string FreeName(RemoteRun run, Node dir, string name, bool isDir, string suffix)
     {
+        // На диску видно лише готові файли, а ті, що ще пишуться, теж займуть імена.
+        if (dir.Remote == null) run.Pool?.Drain();
         int dot = isDir ? -1 : name.LastIndexOf('.');
         var stem = dot > 0 ? name[..dot] : name;
         var ext = dot > 0 ? name[dot..] : "";

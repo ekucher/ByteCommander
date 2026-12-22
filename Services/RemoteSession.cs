@@ -1,3 +1,4 @@
+using ByteCommander.Core.Operations;
 using ByteCommander.Core.Vfs;
 using static ByteCommander.Platform.Windows.ExactPath;
 
@@ -78,6 +79,23 @@ sealed class RemoteSession(ConnectionManager connections) : IDisposable
         }
     }
 
+    /// <summary>Відкриває додаткове з’єднання наперед. false — сервер більше з’єднань не приймає.</summary>
+    public bool TryOpen(VfsPath path, CancellationToken ct)
+    {
+        while (!leases.ContainsKey(path.Endpoint))
+        {
+            if (connections.TryRentExtraAsync(path, ct).GetAwaiter().GetResult() is not { } lease) return false;
+            // Вільне з пулу сервер міг уже закрити, а передавання не повторюється.
+            if (Alive(lease.Provider)) leases[path.Endpoint] = lease;
+            else lease.Provider.Dispose();
+            ct.ThrowIfCancellationRequested();
+        }
+        return true;
+    }
+
+    /// <summary>Дозволяє знову з’єднуватися із сервером, який щойно був недоступним.</summary>
+    public void AllowReconnect(VfsPath path) => lost.Remove(path.Endpoint);
+
     void Discard(VfsPath path)
     {
         // Lease не повертаємо: зламане з’єднання не має потрапити в пул.
@@ -155,22 +173,36 @@ sealed class RemoteSession(ConnectionManager connections) : IDisposable
     }
 }
 
-/// <summary>Обгортка потоку: рахує передані байти й перериває передавання при скасуванні.</summary>
-sealed class CountingStream(Stream inner, Action<int> count, CancellationToken ct) : Stream
+/// <summary>
+/// Обгортка локального потоку: рахує передані байти, тримає паузу й обмеження швидкості, перериває передавання при
+/// скасуванні.
+/// </summary>
+sealed class CountingStream(Stream inner, Action<int> count, TransferControl control, CancellationToken ct) : Stream
 {
-    int Counted(int n)
+    /// <summary>Скільки байтів пройшло через цей потік.</summary>
+    public long Counted { get; private set; }
+
+    /// <summary>Збій самого локального файлу, а не зв’язку: повторювати передавання немає сенсу.</summary>
+    public IOException? LocalFailure { get; private set; }
+
+    void Count(int n)
     {
-        ct.ThrowIfCancellationRequested();
-        count(n);
-        return n;
+        Counted += n;
+        try { count(n); }
+        catch (IOException ex) { LocalFailure = ex; throw; }
+        control.Spend(n);
     }
 
     public override int Read(byte[] buffer, int offset, int size) => Read(buffer.AsSpan(offset, size));
 
     public override int Read(Span<byte> buffer)
     {
-        ct.ThrowIfCancellationRequested();
-        return Counted(inner.Read(buffer));
+        control.Wait(ct);
+        int n;
+        try { n = inner.Read(buffer[..control.Chunk(buffer.Length)]); }
+        catch (IOException ex) { LocalFailure = ex; throw; }
+        Count(n);
+        return n;
     }
 
     public override Task<int> ReadAsync(byte[] buffer, int offset, int size, CancellationToken token) =>
@@ -178,8 +210,12 @@ sealed class CountingStream(Stream inner, Action<int> count, CancellationToken c
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
     {
-        ct.ThrowIfCancellationRequested();
-        return Counted(await inner.ReadAsync(buffer, token).ConfigureAwait(false));
+        await control.WaitAsync(ct).ConfigureAwait(false);
+        int n;
+        try { n = await inner.ReadAsync(buffer[..control.Chunk(buffer.Length)], token).ConfigureAwait(false); }
+        catch (IOException ex) { LocalFailure = ex; throw; }
+        Count(n);
+        return n;
     }
 
     public override void Write(byte[] buffer, int offset, int size) => Write(buffer.AsSpan(offset, size));
@@ -187,8 +223,10 @@ sealed class CountingStream(Stream inner, Action<int> count, CancellationToken c
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         ct.ThrowIfCancellationRequested();
-        inner.Write(buffer);
-        count(buffer.Length);
+        try { inner.Write(buffer); }
+        catch (IOException ex) { LocalFailure = ex; throw; }
+        Count(buffer.Length);
+        control.Wait(ct);
     }
 
     public override Task WriteAsync(byte[] buffer, int offset, int size, CancellationToken token) =>
@@ -197,8 +235,10 @@ sealed class CountingStream(Stream inner, Action<int> count, CancellationToken c
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken token = default)
     {
         ct.ThrowIfCancellationRequested();
-        await inner.WriteAsync(buffer, token).ConfigureAwait(false);
-        count(buffer.Length);
+        try { await inner.WriteAsync(buffer, token).ConfigureAwait(false); }
+        catch (IOException ex) { LocalFailure = ex; throw; }
+        Count(buffer.Length);
+        await control.WaitAsync(ct).ConfigureAwait(false);
     }
 
     public override bool CanRead => inner.CanRead;

@@ -7,13 +7,15 @@ namespace ByteCommander.Dialogs;
 /// Показ файлової операції у WPF: <see cref="ProgressWindow"/> на час виконання і <see cref="Prompts.Error"/> для помилок.
 /// Створюється на кожну операцію (вікно прогресу — стан цього екземпляра).
 /// </summary>
-public sealed class ProgressPresenter(Window owner) : IOperationPresenter
+/// <param name="preferences">Параметри копіювання для цієї операції; null — типові.</param>
+public sealed class ProgressPresenter(Window owner, TransferPreferences? preferences = null) : IOperationPresenter
 {
     ProgressWindow? window;
 
     public void Begin(string title, ProgressState state, CancellationTokenSource cancel)
     {
-        window = new ProgressWindow(owner, title, state, cancel);
+        preferences?.Values.ApplyTo(state.Control);
+        window = new ProgressWindow(owner, title, state, cancel, preferences);
         window.Start();
     }
 

@@ -132,6 +132,34 @@ public abstract class VfsProviderContract
         Assert.Equal("коротко", await Text(box, "big.bin"));
     }
 
+    /// <summary>Необов’язкові можливості: перевіряються в тих провайдерів, що їх мають.</summary>
+    [VfsTheory]
+    [InlineData(1)]
+    [InlineData(3 * 1024 * 1024 + 77)]
+    [InlineData(5 * 1024 * 1024 + 122)]
+    [InlineData(5 * 1024 * 1024 + 123)] // усе вже на місці
+    public async Task Interrupted_transfer_continues_from_the_middle(int offset)
+    {
+        await using var box = await OpenAsync();
+        var data = new byte[5 * 1024 * 1024 + 123];
+        new Random(7).NextBytes(data);
+        if (box.Provider is IResumableUpload upload)
+        {
+            await box.Provider.UploadAsync(new MemoryStream(data, 0, offset), box.At("part"), None);
+            await upload.AppendAsync(new MemoryStream(data), box.At("part"), offset, None);
+            Assert.Equal(data, await Bytes(box, "part"));
+        }
+        if (offset < data.Length && box.Provider is IResumableDownload download)
+        {
+            await box.Provider.UploadAsync(new MemoryStream(data), box.At("whole"), None);
+            var result = new MemoryStream();
+            result.Write(data, 0, offset);
+            await download.DownloadFromAsync(box.At("whole"), offset, result, None);
+            Assert.Equal(data, result.ToArray());
+        }
+        Assert.Null(await Stat(box, "nothing")); // з’єднання лишилося придатним
+    }
+
     [VfsFact]
     public async Task Rename_without_overwrite_keeps_both_files()
     {

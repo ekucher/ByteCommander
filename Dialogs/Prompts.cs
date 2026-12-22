@@ -54,13 +54,19 @@ public static class Prompts
         return row;
     }
 
-    public static string? Input(Window? owner, string title, string prompt, string initial, bool selectStem = false)
+    /// <param name="extra">Додаткові параметри під полем введення.</param>
+    public static string? Input(Window? owner, string title, string prompt, string initial, bool selectStem = false, FrameworkElement? extra = null)
     {
         var w = Make(owner, title);
         var root = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
         root.Children.Add(new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap, MaxWidth = 580, Margin = new Thickness(0, 0, 0, 10) });
         var tb = new TextBox { Text = initial, Width = 580 };
         root.Children.Add(tb);
+        if (extra != null)
+        {
+            extra.Margin = new Thickness(0, 14, 0, 0);
+            root.Children.Add(extra);
+        }
         string? result = null;
         root.Children.Add(ButtonRow(w, new[] { "OK", "Скасувати" }, 0, i => { if (i == 0) result = tb.Text; }, out _));
         w.Content = root;

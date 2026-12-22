@@ -5,7 +5,7 @@ using FluentFTP.Exceptions;
 namespace ByteCommander.Core.Vfs;
 
 /// <summary>FTP і явний FTPS через FluentFTP.</summary>
-public sealed class FtpProvider : IFileProvider
+public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableUpload
 {
     readonly AsyncFtpClient client;
 
@@ -126,17 +126,26 @@ public sealed class FtpProvider : IFileProvider
         }
     }
 
-    public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => Guard(path, async () =>
+    public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => DownloadFromAsync(path, 0, destination, ct);
+
+    public Task DownloadFromAsync(string path, long offset, Stream destination, CancellationToken ct) => Guard(path, async () =>
     {
         Check(path);
-        if (!await client.DownloadStream(destination, path, token: ct).ConfigureAwait(false))
+        if (!await client.DownloadStream(destination, path, offset, token: ct).ConfigureAwait(false))
             throw new IOException($"{path}: сервер не передав файл.");
     });
 
-    public Task UploadAsync(Stream source, string path, CancellationToken ct) => Guard(path, async () =>
+    public Task UploadAsync(Stream source, string path, CancellationToken ct) => SendAsync(source, path, FtpRemoteExists.NoCheck, ct);
+
+    /// <summary>Скільки вже є на сервері, FluentFTP перевіряє сам і починає <paramref name="source"/> з цього місця.</summary>
+    public Task AppendAsync(Stream source, string path, long offset, CancellationToken ct) =>
+        // FTP пише лише підряд, тож файл повного розміру вже цілий; FluentFTP повідомив би про нього як про пропущений.
+        offset == source.Length ? Task.CompletedTask : SendAsync(source, path, FtpRemoteExists.Resume, ct);
+
+    Task SendAsync(Stream source, string path, FtpRemoteExists mode, CancellationToken ct) => Guard(path, async () =>
     {
         Check(path);
-        var status = await client.UploadStream(source, path, FtpRemoteExists.NoCheck, false, token: ct).ConfigureAwait(false);
+        var status = await client.UploadStream(source, path, mode, false, token: ct).ConfigureAwait(false);
         if (status != FtpStatus.Success) throw new IOException($"{path}: сервер не прийняв файл.");
     });
 

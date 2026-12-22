@@ -48,7 +48,7 @@ public sealed partial class FileOperation
         st.TotalBytes = work.Sum(w => w.Size);
         foreach (var (path, name, entry, size) in work)
         {
-            ct.ThrowIfCancellationRequested();
+            st.Control.Wait(ct);
             st.Current = name;
             try
             {
@@ -97,7 +97,7 @@ public sealed partial class FileOperation
         st.TotalBytes = work.Sum(w => w.Size);
         foreach (var (path, target, size) in work)
         {
-            ct.ThrowIfCancellationRequested();
+            st.Control.Wait(ct);
             var name = FileNameOf(path);
             st.Current = name;
             try
@@ -135,7 +135,7 @@ public sealed partial class FileOperation
             st.Phase = "Читання з сервера…";
         }
         using var hash = IncrementalHash.CreateHash(algorithm);
-        Read(session, path, new HashStream(hash, n => Interlocked.Add(ref st.DoneBytes, n), ct), ct);
+        Read(session, path, new HashStream(hash, n => { st.Moved(n); st.Control.Wait(ct); }, ct), ct);
         return (Convert.ToHexString(hash.GetHashAndReset()), false);
     }
 

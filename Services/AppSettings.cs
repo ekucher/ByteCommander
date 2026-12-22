@@ -46,6 +46,8 @@ public sealed class AppSettings
     /// <summary>Порядок кнопок між панелями після перетягування; порожній — типовий.</summary>
     public List<string> ToolbarOrder { get; set; } = new();
     public FeatureFlags Features { get; set; } = new();
+    /// <summary>Параметри копіювання (ADR-0027).</summary>
+    public TransferSettings Transfer { get; set; } = new();
     /// <summary>Збережені підключення FTP/SFTP/WebDAV — без паролів (ADR-0005).</summary>
     [JsonIgnore]
     public List<Core.Vfs.ConnectionProfile> Connections { get; } = new();
@@ -118,6 +120,7 @@ public sealed class AppSettings
         s.CommandHistory ??= [];
         s.ToolbarOrder ??= [];
         s.Features ??= new();
+        s.Transfer ??= new();
         s.Shares ??= [];
     }
 

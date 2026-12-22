@@ -2,22 +2,12 @@ using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using ByteCommander.Core.Operations;
 using static ByteCommander.Platform.Windows.ExactPath;
 
 namespace ByteCommander.Services;
 
 public enum ConflictChoice { Overwrite, OverwriteAll, Skip, SkipAll, Rename, Cancel }
-
-/// <summary>Стан операції; пише робочий потік, читає UI-таймер.</summary>
-public sealed class ProgressState
-{
-    public long TotalBytes;
-    public long DoneBytes;
-    public int TotalFiles;
-    public int DoneFiles;
-    public volatile string Phase = "";
-    public volatile string Current = "";
-}
 
 /// <summary>Копіювання, переміщення, видалення, пакування в ZIP з прогресом і вирішенням конфліктів.</summary>
 public sealed partial class FileOperation
@@ -31,7 +21,7 @@ public sealed partial class FileOperation
 
     static readonly EnumerationOptions Flat = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
-    public List<string> Errors { get; } = new();
+    public ErrorLog Errors { get; } = new();
 
     public FileOperation(ProgressState state, Func<string, string, ConflictChoice> askConflict)
     {
@@ -46,6 +36,7 @@ public sealed partial class FileOperation
     /// <param name="dest">Каталог призначення або (для одного джерела) нове повне ім’я.</param>
     public void Transfer(IReadOnlyList<string> sources, string dest, bool move, CancellationToken ct)
     {
+        st.IsTransfer = true;
         st.Phase = "Підготовка…";
         bool destIsDir = Directory.Exists(dest) || dest.EndsWith('\\') || dest.EndsWith('/') || sources.Count > 1;
         dest = Path.GetFullPath(dest);
@@ -94,9 +85,15 @@ public sealed partial class FileOperation
         }
 
         st.Phase = move ? "Переміщення" : "Копіювання";
+        using var pool = new TransferPool(st.Control, ct);
+        pool.Run(() => Transfer(plan, move, pool));
+    }
+
+    void Transfer(List<(string src, string dst, bool fast)> plan, bool move, TransferPool pool)
+    {
         foreach (var p in plan)
         {
-            ct.ThrowIfCancellationRequested();
+            st.Control.Wait(pool.Token);
             if (p.fast)
             {
                 st.Current = p.src;
@@ -104,17 +101,17 @@ public sealed partial class FileOperation
                 {
                     if (Directory.Exists(p.src)) Directory.Move(p.src, p.dst);
                     else File.Move(p.src, p.dst);
-                    st.DoneFiles++;
+                    Interlocked.Increment(ref st.DoneFiles);
                     continue;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    Count(p.src, ct); // не вдалося перейменувати — переходимо на копіювання+видалення
+                    Count(p.src, pool.Token); // не вдалося перейменувати — переходимо на копіювання+видалення
                 }
             }
 
-            if (Directory.Exists(p.src)) CopyDir(p.src, p.dst, move, ct, 0);
-            else CopyFile(p.src, p.dst, move, ct);
+            if (Directory.Exists(p.src)) CopyDir(p.src, p.dst, move, pool, 0, null);
+            else CopyFile(p.src, p.dst, move, pool, null);
         }
     }
 
@@ -138,28 +135,39 @@ public sealed partial class FileOperation
         catch { /* підрахунок лише для прогресу */ }
     }
 
-    bool CopyDir(string src, string dst, bool move, CancellationToken ct, int depth)
+    /// <param name="parent">Каталог, який завершиться після цього; null — вибраний користувачем.</param>
+    void CopyDir(string src, string dst, bool move, TransferPool pool, int depth, DirectoryEnd<object?>? parent)
     {
-        ct.ThrowIfCancellationRequested();
+        st.Control.Wait(pool.Token);
         var di = new DirectoryInfo(src);
-        if (File.Exists(dst)) { Errors.Add($"{dst}: вже існує файл з таким ім’ям"); return false; }
+        void Fail(string error)
+        {
+            Errors.Add(error);
+            parent?.Fail();
+        }
+
+        if (File.Exists(dst)) { Fail($"{dst}: вже існує файл з таким ім’ям"); return; }
         // Посилання/з’єднання: вкладені не обходимо ніколи; саме вибране — можна скопіювати вміст,
         // але не переміщувати на інший диск: це видалило б справжні файли цілі посилання.
         if (di.Attributes.HasFlag(FileAttributes.ReparsePoint) && (depth > 0 || move))
         {
-            Errors.Add(depth > 0
+            Fail(depth > 0
                 ? $"{src}: символьне посилання / точку з’єднання пропущено"
                 : $"{src}: це посилання / точка з’єднання — переміщення на інший диск не підтримується (скопіюйте його вміст)");
-            return false;
+            return;
         }
 
         // Вкладений каталог призначення може бути тим самим, що й джерело (точка з’єднання всередині цілі).
-        if (Directory.Exists(dst) && IsUnsafeTarget(src, dst, move)) return false;
+        if (Directory.Exists(dst) && IsUnsafeTarget(src, dst, move))
+        {
+            parent?.Fail();
+            return;
+        }
         // Запис «крізь» посилання змінив би файли в зовсім іншому місці, ніж бачить користувач.
         if (IsLink(dst))
         {
-            Errors.Add($"{dst}: це посилання / точка з’єднання — {src} пропущено, щоб не писати в її ціль");
-            return false;
+            Fail($"{dst}: це посилання / точка з’єднання — {src} пропущено, щоб не писати в її ціль");
+            return;
         }
 
         FileInfo[] files;
@@ -172,14 +180,19 @@ public sealed partial class FileOperation
         }
         catch (Exception ex)
         {
-            Errors.Add($"{src}: {ex.Message}");
-            return false;
+            Fail($"{src}: {ex.Message}");
+            return;
         }
 
-        bool ok = true;
-        foreach (var f in files) ok &= CopyFile(Exact(f.FullName), Exact(Path.Combine(dst, f.Name)), move, ct);
-        foreach (var d in dirs) ok &= CopyDir(Exact(d.FullName), Exact(Path.Combine(dst, d.Name)), move, ct, depth + 1);
+        var end = new DirectoryEnd<object?>(parent, (_, ok) => FinishDir(di, src, dst, move, ok, pool.Token));
+        foreach (var f in files) CopyFile(Exact(f.FullName), Exact(Path.Combine(dst, f.Name)), move, pool, end);
+        foreach (var d in dirs) CopyDir(Exact(d.FullName), Exact(Path.Combine(dst, d.Name)), move, pool, depth + 1, end);
+        end.Done(null, true);
+    }
 
+    /// <summary>Каталог, увесь вміст якого вже оброблено: іменовані потоки, дата, видалення джерела.</summary>
+    bool FinishDir(DirectoryInfo di, string src, string dst, bool move, bool ok, CancellationToken ct)
+    {
         // До часових міток: запис потоку змінює дату каталогу.
         try
         {
@@ -218,79 +231,6 @@ public sealed partial class FileOperation
             }
         }
         return ok;
-    }
-
-    bool CopyFile(string src, string dst, bool move, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        st.Current = src;
-        long len = 0;
-        try { len = new FileInfo(src).Length; } catch { }
-
-        if (Directory.Exists(dst))
-        {
-            Errors.Add($"{dst}: вже існує каталог з таким ім’ям");
-            SkipProgress(len);
-            return false;
-        }
-        if (File.Exists(dst) && IsUnsafeTarget(src, dst, move))
-        {
-            SkipProgress(len);
-            return false;
-        }
-        if (!ClaimTarget(src, ref dst, len)) return false;
-
-        long before = st.DoneBytes;
-        try
-        {
-            if (move && SameVolume(src, dst))
-            {
-                // MoveFileEx атомарний: при збої наявний файл призначення лишається цілим.
-                AtomicWrite.WithoutReadOnly(dst, () => File.Move(src, dst, overwrite: true));
-                st.DoneBytes += len;
-            }
-            else
-            {
-                var lost = new List<string>();
-                AtomicWrite.WriteViaTemp(dst, tmp =>
-                {
-                    CopyContent(src, tmp, ct);
-                    lost = CopyStreams(src, tmp, ct);
-                    File.SetCreationTimeUtc(tmp, File.GetCreationTimeUtc(src));
-                    File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(src));
-                });
-                File.SetAttributes(dst, File.GetAttributes(src) & CopyableAttrs);
-                if (lost.Count > 0)
-                {
-                    Errors.Add(LostStreamsError(src, lost, move));
-                    st.DoneFiles++;
-                    return false;
-                }
-                if (move) AtomicWrite.WithoutReadOnly(src, () => File.Delete(src));
-            }
-            st.DoneFiles++;
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Errors.Add($"{src}: {ex.Message}");
-            st.DoneBytes = before + len;
-            st.DoneFiles++;
-            return false;
-        }
-    }
-
-    void CopyContent(string src, string dst, CancellationToken ct)
-    {
-        using var input = SharedFile.OpenShared(src, FileOptions.SequentialScan);
-        using var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1);
-        try { output.SetLength(input.Length); } catch { }
-        Pump(input, output, ct);
-        output.SetLength(output.Position);
     }
 
     static string LostStreamsError(string src, List<string> lost, bool move) =>
@@ -336,21 +276,24 @@ public sealed partial class FileOperation
         return lost;
     }
 
+    /// <param name="moved">Облік переданого; без нього — прямо в загальний прогрес.</param>
     /// <param name="limit">Скільки байтів дозволено записати: розмір, заявлений в архіві. Більше — «бомба» або пошкодження.</param>
-    void Pump(Stream input, Stream output, CancellationToken ct, Crc32? crc = null, long limit = long.MaxValue)
+    void Pump(Stream input, Stream output, CancellationToken ct, Crc32? crc = null, long limit = long.MaxValue, Action<int>? moved = null)
     {
         var buf = ArrayPool<byte>.Shared.Rent(1 << 20);
         try
         {
             int n;
-            while ((n = input.Read(buf, 0, buf.Length)) > 0)
+            while ((n = input.Read(buf, 0, st.IsTransfer ? st.Control.Chunk(buf.Length) : buf.Length)) > 0)
             {
                 ct.ThrowIfCancellationRequested();
                 if (n > limit) throw new InvalidDataException("даних більше, ніж заявлено в архіві — розпакування зупинено");
                 limit -= n;
                 output.Write(buf, 0, n);
                 crc?.Append(buf.AsSpan(0, n));
-                st.DoneBytes += n;
+                (moved ?? st.Moved)(n);
+                if (st.IsTransfer) st.Control.Spend(n);
+                st.Control.Wait(ct);
             }
         }
         finally
@@ -384,7 +327,7 @@ public sealed partial class FileOperation
         st.Phase = "Видалення";
         foreach (var p in paths)
         {
-            ct.ThrowIfCancellationRequested();
+            st.Control.Wait(ct);
             if (Directory.Exists(p)) DeleteDir(p, ct);
             else DeleteFile(p);
         }
@@ -413,7 +356,11 @@ public sealed partial class FileOperation
             // Посилання/з’єднання видаляємо саме як посилання, не заходячи всередину.
             if (!di.Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
-                foreach (var f in di.GetFiles("*", Flat)) DeleteFile(Exact(f.FullName));
+                foreach (var f in di.GetFiles("*", Flat))
+                {
+                    st.Control.Wait(ct);
+                    DeleteFile(Exact(f.FullName));
+                }
                 foreach (var d in di.GetDirectories("*", Flat)) DeleteDir(Exact(d.FullName), ct);
             }
             di.Attributes = FileAttributes.Directory;
@@ -498,9 +445,10 @@ public sealed partial class FileOperation
     /// <summary>
     /// Якщо <paramref name="dst"/> вже існує — питає користувача, що робити.
     /// Повертає false, якщо об’єкт пропущено (прогрес враховано); при «Перейменувати» змінює <paramref name="dst"/>;
+    /// (перед тим <paramref name="beforeRename"/> дочікується файлів, які ще пишуться й теж займуть імена);
     /// при «Скасувати» кидає <see cref="OperationCanceledException"/>. При «Замінити» нічого не чіпає — заміну робить запис.
     /// </summary>
-    bool ClaimTarget(string src, ref string dst, long skipBytes)
+    bool ClaimTarget(string src, ref string dst, long skipBytes, Action? beforeRename = null)
     {
         if (!File.Exists(dst)) return true;
         switch (Resolve(src, dst))
@@ -511,6 +459,7 @@ public sealed partial class FileOperation
             case ConflictChoice.Cancel:
                 throw new OperationCanceledException();
             case ConflictChoice.Rename:
+                beforeRename?.Invoke();
                 dst = UniqueName(dst);
                 return true;
             default:
@@ -520,8 +469,8 @@ public sealed partial class FileOperation
 
     void SkipProgress(long len)
     {
-        st.DoneBytes += len;
-        st.DoneFiles++;
+        Interlocked.Add(ref st.DoneBytes, len);
+        Interlocked.Increment(ref st.DoneFiles);
     }
 
     /// <summary>"файл.txt" → "файл (2).txt"; із суфіксом: "файл - копія.txt", "файл - копія (2).txt".</summary>

@@ -59,13 +59,15 @@ public sealed class FolderRow
 /// </summary>
 public partial class FolderCompareWindow : Window
 {
+    readonly TransferPreferences transfer;
     FolderEntry? root;
     readonly Dictionary<string, bool> expanded = new(StringComparer.OrdinalIgnoreCase);
     List<FolderRow> rows = new();
     CancellationTokenSource? scanCts;
 
-    public FolderCompareWindow(string left, string right)
+    public FolderCompareWindow(string left, string right, TransferPreferences transfer)
     {
+        this.transfer = transfer;
         InitializeComponent();
         UiKit.ApplyWindowTheme(this);
         LeftPath.Text = left;
@@ -260,7 +262,7 @@ public partial class FolderCompareWindow : Window
                 $"Скопіювати {what} {(toRight ? "зліва направо" : "справа наліво")}?\nНаявні файли з того боку буде замінено.", "Копіювати"))
             return;
 
-        var outcome = await new OperationRunner(new ProgressPresenter(this)).RunAsync("Копіювання", (_, _) => ConflictChoice.Overwrite, (op, ct) =>
+        var outcome = await new OperationRunner(new ProgressPresenter(this, transfer)).RunAsync("Копіювання", (_, _) => ConflictChoice.Overwrite, (op, ct) =>
         {
             foreach (var g in plan.Groups)
             {

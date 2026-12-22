@@ -33,16 +33,18 @@ public static class AtomicWrite
         }
     }
 
+    internal const string TempExtension = ".bctmp";
+
     /// <summary>
     /// Ім’я тимчасового файлу поруч із <paramref name="name"/>. Службова частина займає 40 знаків, тому довге ім’я
     /// вкорочується: інакше файл з іменем понад 215 знаків (межа NTFS — 255) не можна було б ні скопіювати, ні зберегти.
     /// </summary>
-    internal static string TempNameFor(string name)
+    internal static string TempNameFor(string name, string? id = null, string extension = TempExtension)
     {
         const int Keep = 60;
         // Не розрізати сурогатну пару: половинка в UTF-8 стала б іншим іменем, і тимчасовий файл на сервері загубився б.
         int cut = name.Length <= Keep ? name.Length : char.IsHighSurrogate(name[Keep - 1]) ? Keep - 1 : Keep;
-        return $".{name[..cut]}.{Guid.NewGuid():N}.bctmp";
+        return $".{name[..cut]}.{id ?? Guid.NewGuid().ToString("N")}{extension}";
     }
 
     /// <summary>До вмісту файлу ведуть інші імена: він — символьне посилання або має кілька жорстких посилань.</summary>

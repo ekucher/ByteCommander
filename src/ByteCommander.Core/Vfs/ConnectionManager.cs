@@ -90,6 +90,45 @@ public sealed class ConnectionManager(
         return new ConnectionLease(provider, p => Return(server, p, generation));
     }
 
+    /// <summary>
+    /// Ще одне з’єднання із сервером, до якого вже входили, — для паралельного передавання. Нічого не питає: сервер,
+    /// що обмежує кількість з’єднань, відмовляє так само, як через неправильний пароль.
+    /// </summary>
+    /// <returns>null — сервер більше з’єднань не приймає.</returns>
+    public async Task<ConnectionLease?> TryRentExtraAsync(VfsPath path, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        var server = ServerOf(path);
+        ConnectionProfile? profile;
+        string? secret;
+        int generation;
+        lock (server.Idle)
+        {
+            generation = server.Generation;
+            while (server.Idle.TryPop(out var idle))
+            {
+                if (idle.IsConnected) return new ConnectionLease(idle, p => Return(server, p, generation));
+                idle.Dispose();
+            }
+            (profile, secret) = (server.Profile, server.Secret);
+        }
+        if (profile == null) return null;
+        await server.Connecting.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var provider = await Task.Run(() => factory(profile, secret, ct), ct).ConfigureAwait(false);
+            return new ConnectionLease(provider, p => Return(server, p, generation));
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            server.Connecting.Release();
+        }
+    }
+
     /// <summary>Операція з тимчасово орендованим з’єднанням.</summary>
     public async Task<T> RunAsync<T>(VfsPath path, Func<IFileProvider, Task<T>> action, CancellationToken ct)
     {

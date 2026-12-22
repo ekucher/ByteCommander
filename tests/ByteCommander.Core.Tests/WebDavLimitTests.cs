@@ -25,6 +25,9 @@ public sealed class WebDavLimitTests
 
         public List<string> Requests { get; } = [];
 
+        /// <summary>Окрема відповідь на GET: стан, заголовки, тіло.</summary>
+        public (string Status, string Headers, string Body)? OnGet { get; init; }
+
         public ConnectionProfile Profile => new()
         {
             Protocol = RemoteProtocol.WebDav,
@@ -54,8 +57,9 @@ public sealed class WebDavLimitTests
                     }
                     lock (Requests) Requests.Add(head.ToString());
                     if (body == null || (answerOnly != null && !head.ToString().StartsWith(answerOnly, StringComparison.Ordinal))) continue;
-                    var bytes = Encoding.UTF8.GetBytes(body);
-                    var header = $"HTTP/1.1 {status}\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
+                    var answer = head.ToString().StartsWith("GET", StringComparison.Ordinal) && OnGet is { } get ? get : (status, "", body);
+                    var bytes = Encoding.UTF8.GetBytes(answer.Item3);
+                    var header = $"HTTP/1.1 {answer.Item1}\r\n{answer.Item2}Content-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(header), stop.Token);
                     await stream.WriteAsync(bytes, stop.Token);
                     client.Close();
@@ -134,6 +138,57 @@ public sealed class WebDavLimitTests
             : provider.DownloadAsync("/f", data, CancellationToken.None)).WaitAsync(TimeSpan.FromSeconds(20));
 
         Assert.Contains("не відповідає", error.Message);
+    }
+
+    [Fact]
+    public async Task Server_ignoring_Range_is_not_appended_to_the_existing_part()
+    {
+        using var server = new Server(Listing(0)) { OnGet = ("200 OK", "", "whole file") };
+        using var provider = await Connect(server, TimeSpan.FromSeconds(10));
+        var destination = new MemoryStream();
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => provider.DownloadFromAsync("/f", 5, destination, CancellationToken.None));
+
+        Assert.Equal(0, destination.Length);
+    }
+
+    [Theory]
+    [InlineData("bytes 5-9/10", true)]
+    [InlineData("bytes 0-4/10", false)] // не те місце файлу
+    public async Task Continued_download_checks_the_range_of_the_answer(string range, bool accepted)
+    {
+        using var server = new Server(Listing(0)) { OnGet = ("206 Partial Content", $"Content-Range: {range}\r\n", " file") };
+        using var provider = await Connect(server, TimeSpan.FromSeconds(10));
+        var destination = new MemoryStream();
+
+        var error = await Record.ExceptionAsync(() => provider.DownloadFromAsync("/f", 5, destination, CancellationToken.None));
+
+        Assert.Equal(accepted ? null : typeof(NotSupportedException), error?.GetType());
+        Assert.Equal(accepted ? " file" : "", Encoding.UTF8.GetString(destination.ToArray()));
+        Assert.Contains("Range: bytes=5-", server.Requests[^1], StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Slow_source_is_not_mistaken_for_a_silent_server()
+    {
+        using var server = new Server(Listing(0), "207 Multi-Status");
+        using var provider = await Connect(server, TimeSpan.FromSeconds(1));
+        using var source = new SlowStream(TimeSpan.FromSeconds(1.5));
+
+        // Мінімальний сервер відповідає на PUT кодом 207 — важливо, що не «не відповідає».
+        var error = await Assert.ThrowsAsync<IOException>(() => provider.UploadAsync(source, "/f", CancellationToken.None))
+            .WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.DoesNotContain("не відповідає", error.Message);
+    }
+
+    sealed class SlowStream(TimeSpan delay) : MemoryStream(new byte[100])
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(delay, cancellationToken);
+            return await base.ReadAsync(buffer, cancellationToken);
+        }
     }
 
     [Fact]

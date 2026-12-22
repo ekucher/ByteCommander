@@ -1,3 +1,4 @@
+using ByteCommander.Core.Operations;
 using ByteCommander.Core.Vfs;
 using static ByteCommander.Platform.Windows.ExactPath;
 
@@ -8,7 +9,11 @@ public sealed partial class FileOperation
 {
     sealed class RemoteRun(ConnectionManager connections, bool move, CancellationToken ct) : IDisposable
     {
-        public readonly RemoteSession Session = new(connections);
+        readonly Stack<RemoteRun> idle = new();
+        /// <summary>З’єднання одного потоку; решта полів потрібна лише обходу.</summary>
+        public RemoteSession Session { get; private set; } = new(connections);
+        /// <summary>null — операція без передавання вмісту.</summary>
+        public TransferPool? Pool { get; init; }
         public readonly bool Move = move;
         public readonly CancellationToken Ct = ct;
         public readonly string Probe = $".bcprobe.{Guid.NewGuid():N}.bctmp";
@@ -19,7 +24,44 @@ public sealed partial class FileOperation
         public readonly Dictionary<string, Dictionary<string, VfsEntry>> Targets = new(StringComparer.Ordinal);
         public readonly Dictionary<string, bool> IgnoresCase = new(StringComparer.Ordinal);
 
-        public void Dispose() => Session.Dispose();
+        /// <summary>
+        /// Копія для робочого потоку з власним з’єднанням. null — сервер більше з’єднань не приймає: далі потоків
+        /// не більшає, а цей файл передає сам обхід.
+        /// </summary>
+        public RemoteRun? TryFork(Node source, Node target)
+        {
+            RemoteRun? fork;
+            lock (idle)
+                if (!idle.TryPop(out fork))
+                {
+                    fork = (RemoteRun)MemberwiseClone();
+                    fork.Session = new RemoteSession(connections);
+                }
+            bool connected = false;
+            try
+            {
+                connected = new[] { source, target }.All(n => n.Remote == null || fork.Session.TryOpen(n.Remote, Ct));
+            }
+            finally
+            {
+                if (!connected) Return(fork);
+            }
+            if (connected) return fork;
+            Pool!.LimitTo(Pool.Active);
+            return null;
+        }
+
+        public void Return(RemoteRun fork)
+        {
+            lock (idle) idle.Push(fork);
+        }
+
+        /// <summary>Лише після завершення всіх робочих потоків.</summary>
+        public void Dispose()
+        {
+            foreach (var fork in idle) fork.Session.Dispose();
+            Session.Dispose();
+        }
     }
 
     sealed class SelfCopyException : Exception;

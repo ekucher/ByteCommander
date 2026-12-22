@@ -53,7 +53,7 @@ public sealed partial class WebDavProvider
                     using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
                     idle.CancelAfter(limits.Timeout);
                     using var request = Request(HttpMethod.Put, folder + "/" + number.ToString("D5", CultureInfo.InvariantCulture));
-                    request.Content = new WebDavUpload(source, _ => idle.CancelAfter(limits.Timeout),
+                    request.Content = new WebDavUpload(source, stage => idle.CancelAfter(IdleLimit(stage, limits.Timeout)),
                         Math.Min(size, start + total - offset));
                     request.Headers.ExpectContinue = true;
                     using var response = await client.SendAsync(request, idle.Token).ConfigureAwait(false);
