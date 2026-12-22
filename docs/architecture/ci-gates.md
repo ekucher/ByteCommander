@@ -2,7 +2,7 @@
 
 > Пороги не вигадано: кожен виведено з виміряного стану v0.3.0 (`tech-debt.md`) або його запише перший прогін.
 > Режими: **report** — лише звіт; **ratchet** — падає, якщо baseline зріс або виправлене не прибрано; **blocking** — будь-яке порушення.
-> Workflow: `.github/workflows/architecture.yml`. Зараз усі jobs неблокуючі (`continue-on-error`), доки baseline не звірено (G0b).
+> Workflow: `.github/workflows/architecture.yml`. Усі jobs блокуючі (G0b); обов’язковими для злиття їх робить власник у налаштуваннях main (K-9). Щопонеділка — повна історія gitleaks і перевірка вразливостей.
 
 | Gate | Інструмент | Baseline | Старт | Посилення |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@
 | Сумісність API | PublicApiAnalyzers; ApiCompat для Plugin SDK | Core: `PublicAPI.Shipped.txt` — увесь публічний API v0.4-baseline (363 записи), `Unshipped.txt` порожній; RS0016/RS0017/RS0037 — `error` у `src/ByteCommander.Core/.editorconfig` | blocking для Core (G3) | ApiCompat з фази 6 |
 | Заборонені API (Core) | BannedApiAnalyzers, `build/BannedSymbols.Core.txt` | поточний Core порушень не має | blocking для Core (RS0030 — `error`, G3) | розширення списку — через PR до `BannedSymbols.Core.txt` |
 | Вразливості залежностей | `dotnet list package --vulnerable --include-transitive`, NuGetAudit (G0b), Dependabot | невідомо | High/Critical — падає | Moderate — report |
-| Секрети | gitleaks + GitHub secret scanning / push protection (налаштування — за дозволом) | повна історія в першому прогоні | неблокуюче до G0b | blocking |
+| Секрети | gitleaks + GitHub secret scanning / push protection (налаштування — за дозволом) | повна історія в першому прогоні | blocking | щотижня вся історія |
 | Кросплатформна збірка | job `core-linux` (ubuntu-latest); компіляція WPF з `EnableWindowsTargeting=true` | G3-1: проєкт Core є, job `core-linux` збирає й тестує його | з G3 | macOS — лише з CLI |
 | Покриття | coverlet `XPlat Code Coverage` | невідомо | report | «покриття змінених файлів Core не падає» після 2 релізів |
 

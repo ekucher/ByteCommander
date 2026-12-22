@@ -1,19 +1,23 @@
 # Architecture Gates (ADR-0014, docs/architecture/ci-gates.md).
-# Етап G0: усі jobs неблокуючі (continue-on-error) — вони звітують і записують baseline-артефакти,
-# але не роблять PR червоним. Посилення до ratchet/blocking — окремим PR (крок G0b).
+# Jobs блокуючі (G0b): порушення робить PR червоним. Щоб червоний PR не можна було злити, власник ще має
+# позначити їх обов’язковими для main (Required checks, K-9).
+# Щотижневий прогін: секрети в усій історії (на push у main gitleaks бачить лише коміти самого push)
+# і нові вразливості пакетів.
 name: Architecture Gates
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: arch-${{ github.ref }}
+  group: arch-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -23,19 +27,19 @@ env:
 jobs:
   # Правила залежностей, цикли, розмір файлів, статичний стан, порожні catch — проти build/architecture-baseline.txt.
   architecture-tests:
+    if: github.event_name != 'schedule'
     runs-on: windows-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
       - name: Architecture tests
         run: dotnet test tests/ByteCommander.ArchitectureTests -c Release --logger "trx;LogFileName=arch.trx" --logger "console;verbosity=normal"
       - name: Upload actual baseline
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: architecture-baseline-actual
           path: tests/ByteCommander.ArchitectureTests/bin/Release/**/architecture-baseline.actual.txt
@@ -44,12 +48,12 @@ jobs:
 
   # Попередження аналізаторів (SARIF) — перший прогін лише записує analyzers-baseline.json як артефакт.
   analyzers:
+    if: github.event_name != 'schedule'
     runs-on: windows-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
       - name: Build with analyzers
@@ -57,7 +61,7 @@ jobs:
       - name: Analyzer baseline (report)
         shell: pwsh
         run: ./build/Compare-AnalyzerBaseline.ps1 -Sarif analyzers.sarif -Baseline build/analyzers-baseline.json
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: analyzers
@@ -69,14 +73,14 @@ jobs:
 
   # Форматування лише змінених .cs (до разового PR «лише форматування»).
   format:
+    if: github.event_name != 'schedule'
     runs-on: windows-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
       - name: dotnet format (changed files)
@@ -94,10 +98,9 @@ jobs:
   dependencies:
     runs-on: windows-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
       - name: Vulnerable packages
@@ -116,23 +119,22 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Кросплатформність: компіляція застосунку на Linux (smoke); Core збирається й тестується (без Windows-тестів).
   linux-build:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
       - name: Compile WPF app with EnableWindowsTargeting

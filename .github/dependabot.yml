@@ -1,7 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    directory: /
+    # Пакети Core і тестів оголошено у своїх проєктах, а не в корені.
+    directories: ["/", "/src/*", "/tests/*"]
     schedule: { interval: weekly }
     groups:
       test-stack: { patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet*", "TngTech.ArchUnitNET*"] }
