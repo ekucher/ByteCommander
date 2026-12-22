@@ -1,4 +1,4 @@
-using ByteCommander.Compare;
+using ByteCommander.Core.Compare;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Services;
 

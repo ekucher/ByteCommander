@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using ByteCommander.Compare;
+using ByteCommander.Core.Compare;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Core.Common;
 using ByteCommander.Services;

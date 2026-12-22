@@ -1,6 +1,6 @@
 using ByteCommander.Core.Vfs;
 
-namespace ByteCommander.Compare;
+namespace ByteCommander.Core.Compare;
 
 /// <summary>Статус елемента. NotCompared — посилання (junction/symlink), вміст якого не порівнювався, або каталог, що містить такі.</summary>
 public enum EntryStatus { Same, Different, LeftOnly, RightOnly, NotCompared }

@@ -49,18 +49,88 @@ ByteCommander.Core.Common.Crc32
 ByteCommander.Core.Common.Crc32.Append(System.ReadOnlySpan<byte> data) -> void
 ByteCommander.Core.Common.Crc32.Crc32() -> void
 ByteCommander.Core.Common.Crc32.Value.get -> uint
+ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.Different = 2 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.LeftOnly = 3 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.None = 0 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.NotCompared = 5 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.RightOnly = 4 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.Same = 1 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatus.Different = 1 -> ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatus.LeftOnly = 2 -> ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatus.NotCompared = 4 -> ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatus.RightOnly = 3 -> ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatus.Same = 0 -> ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatusInfo
+ByteCommander.Core.Compare.EntryStatusInfo.<Clone>$() -> ByteCommander.Core.Compare.EntryStatusInfo!
+ByteCommander.Core.Compare.EntryStatusInfo.Bucket.get -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.EntryStatusInfo.Bucket.init -> void
+ByteCommander.Core.Compare.EntryStatusInfo.Deconstruct(out string! Mark, out string! Text, out string! DirectoryText, out ByteCommander.Core.Compare.CountBucket Bucket) -> void
+ByteCommander.Core.Compare.EntryStatusInfo.DirectoryText.get -> string!
+ByteCommander.Core.Compare.EntryStatusInfo.DirectoryText.init -> void
+ByteCommander.Core.Compare.EntryStatusInfo.EntryStatusInfo(string! Mark, string! Text, string! DirectoryText, ByteCommander.Core.Compare.CountBucket Bucket) -> void
+ByteCommander.Core.Compare.EntryStatusInfo.Equals(ByteCommander.Core.Compare.EntryStatusInfo? other) -> bool
+ByteCommander.Core.Compare.EntryStatusInfo.Mark.get -> string!
+ByteCommander.Core.Compare.EntryStatusInfo.Mark.init -> void
+ByteCommander.Core.Compare.EntryStatusInfo.Text.get -> string!
+ByteCommander.Core.Compare.EntryStatusInfo.Text.init -> void
+ByteCommander.Core.Compare.FolderCompareOptions
+ByteCommander.Core.Compare.FolderCompareOptions.<Clone>$() -> ByteCommander.Core.Compare.FolderCompareOptions!
+ByteCommander.Core.Compare.FolderCompareOptions.ByContent.get -> bool
+ByteCommander.Core.Compare.FolderCompareOptions.ByContent.init -> void
+ByteCommander.Core.Compare.FolderCompareOptions.Deconstruct(out bool ByContent) -> void
+ByteCommander.Core.Compare.FolderCompareOptions.Equals(ByteCommander.Core.Compare.FolderCompareOptions? other) -> bool
+ByteCommander.Core.Compare.FolderCompareOptions.FolderCompareOptions(bool ByContent = false) -> void
+ByteCommander.Core.Compare.FolderComparer
+ByteCommander.Core.Compare.FolderEntry
+ByteCommander.Core.Compare.FolderEntry.Children.get -> System.Collections.Generic.List<ByteCommander.Core.Compare.FolderEntry!>!
+ByteCommander.Core.Compare.FolderEntry.Error.get -> string?
+ByteCommander.Core.Compare.FolderEntry.FolderEntry() -> void
+ByteCommander.Core.Compare.FolderEntry.IsDirectory.get -> bool
+ByteCommander.Core.Compare.FolderEntry.IsDirectory.init -> void
+ByteCommander.Core.Compare.FolderEntry.IsLink.get -> bool
+ByteCommander.Core.Compare.FolderEntry.Left.get -> ByteCommander.Core.Vfs.VfsEntry?
+ByteCommander.Core.Compare.FolderEntry.Left.init -> void
+ByteCommander.Core.Compare.FolderEntry.LeftNewer.get -> bool
+ByteCommander.Core.Compare.FolderEntry.LeftPath.get -> string?
+ByteCommander.Core.Compare.FolderEntry.LeftPath.init -> void
+ByteCommander.Core.Compare.FolderEntry.Name.get -> string!
+ByteCommander.Core.Compare.FolderEntry.Name.init -> void
+ByteCommander.Core.Compare.FolderEntry.RelativePath.get -> string!
+ByteCommander.Core.Compare.FolderEntry.RelativePath.init -> void
+ByteCommander.Core.Compare.FolderEntry.Right.get -> ByteCommander.Core.Vfs.VfsEntry?
+ByteCommander.Core.Compare.FolderEntry.Right.init -> void
+ByteCommander.Core.Compare.FolderEntry.RightNewer.get -> bool
+ByteCommander.Core.Compare.FolderEntry.RightPath.get -> string?
+ByteCommander.Core.Compare.FolderEntry.RightPath.init -> void
+ByteCommander.Core.Compare.FolderEntry.Status.get -> ByteCommander.Core.Compare.EntryStatus
+const ByteCommander.Core.Compare.EntryStatusInfo.LinkText = "Посилання (junction/symlink) — вміст не порівнюється" -> string!
 override ByteCommander.Core.Archives.ArchiveEntry.Equals(object? obj) -> bool
 override ByteCommander.Core.Archives.ArchiveEntry.GetHashCode() -> int
 override ByteCommander.Core.Archives.ArchiveEntry.ToString() -> string!
 override ByteCommander.Core.Archives.ArchivePasswordAnswer.Equals(object? obj) -> bool
 override ByteCommander.Core.Archives.ArchivePasswordAnswer.GetHashCode() -> int
 override ByteCommander.Core.Archives.ArchivePasswordAnswer.ToString() -> string!
+override ByteCommander.Core.Compare.EntryStatusInfo.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.EntryStatusInfo.GetHashCode() -> int
+override ByteCommander.Core.Compare.EntryStatusInfo.ToString() -> string!
+override ByteCommander.Core.Compare.FolderCompareOptions.Equals(object? obj) -> bool
+override ByteCommander.Core.Compare.FolderCompareOptions.GetHashCode() -> int
+override ByteCommander.Core.Compare.FolderCompareOptions.ToString() -> string!
 static ByteCommander.Core.Archives.ArchiveEntry.operator !=(ByteCommander.Core.Archives.ArchiveEntry? left, ByteCommander.Core.Archives.ArchiveEntry? right) -> bool
 static ByteCommander.Core.Archives.ArchiveEntry.operator ==(ByteCommander.Core.Archives.ArchiveEntry? left, ByteCommander.Core.Archives.ArchiveEntry? right) -> bool
 static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator !=(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
 static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
 static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
 static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
+static ByteCommander.Core.Compare.EntryStatusInfo.Of(ByteCommander.Core.Compare.EntryStatus s) -> ByteCommander.Core.Compare.EntryStatusInfo!
+static ByteCommander.Core.Compare.EntryStatusInfo.operator !=(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
+static ByteCommander.Core.Compare.EntryStatusInfo.operator ==(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
+static ByteCommander.Core.Compare.FolderCompareOptions.operator !=(ByteCommander.Core.Compare.FolderCompareOptions? left, ByteCommander.Core.Compare.FolderCompareOptions? right) -> bool
+static ByteCommander.Core.Compare.FolderCompareOptions.operator ==(ByteCommander.Core.Compare.FolderCompareOptions? left, ByteCommander.Core.Compare.FolderCompareOptions? right) -> bool
+static ByteCommander.Core.Compare.FolderComparer.CompareAsync(ByteCommander.Core.Vfs.FileSource! left, string! leftRoot, ByteCommander.Core.Vfs.FileSource! right, string! rightRoot, ByteCommander.Core.Compare.FolderCompareOptions! options, System.Collections.Generic.IComparer<string!>! naturalOrder, System.Action<string!>? progress, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Compare.FolderEntry!>!
+static ByteCommander.Core.Compare.FolderComparer.Count(ByteCommander.Core.Compare.FolderEntry! root) -> (int same, int different, int leftOnly, int rightOnly, int notCompared)
 ByteCommander.Core.Vfs.ConnectionLease
 ByteCommander.Core.Vfs.ConnectionLease.Dispose() -> void
 ByteCommander.Core.Vfs.ConnectionLease.Provider.get -> ByteCommander.Core.Vfs.IFileProvider!

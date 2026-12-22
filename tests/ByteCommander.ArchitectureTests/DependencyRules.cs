@@ -21,7 +21,7 @@ public class DependencyRules
 
     /// <summary>
     /// Типи UI: кореневий простір імен застосунку (App, MainWindow, вікна), Dialogs, Controls, Themes,
-    /// а в Compare/Viewer — лише вікна й елементи відображення. Алгоритми цих папок (FolderComparer, RowSources)
+    /// а в Compare/Viewer — лише вікна й елементи відображення. Алгоритми цих папок (TextDiff, RowSources)
     /// належать до майбутніх модулів Core і сюди не входять.
     /// </summary>
     const string PresentationPattern =

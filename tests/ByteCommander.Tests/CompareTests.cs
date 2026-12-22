@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using ByteCommander.Compare;
+using ByteCommander.Core.Compare;
 using ByteCommander.Services;
 
 namespace ByteCommander.Tests;
