@@ -211,4 +211,72 @@ public sealed class SettingsFileTests : IDisposable
         Assert.False(document.RootElement.TryGetProperty("LoadProblem", out _));
         Assert.Equal(["one"], document.RootElement.GetProperty("Connections").EnumerateArray().Select(c => c.GetProperty("Name").GetString()));
     }
+
+    [Fact]
+    public void Two_windows_do_not_overwrite_each_other()
+    {
+        WithServers("one", "two");
+        var first = AppSettings.Load(File_);
+        var second = AppSettings.Load(File_);
+
+        second.Connections.Add(new() { Name = "three", Host = "three" });
+        second.Shares.Add(new() { Name = "nas", Path = @"\\nas\data" });
+        second.Save();
+        first.Connections.RemoveAll(c => c.Name == "one");
+        first.Connections.Add(new() { Name = "cloud", Host = "c", Protocol = RemoteProtocol.WebDavs });
+        first.Bookmarks.Add(@"C:\bm");
+        first.ShowHidden = true;
+        first.Save();
+
+        var result = AppSettings.Load(File_);
+        Assert.Equal(["two", "three", "cloud"], Servers(result));
+        Assert.Single(result.Shares);
+        Assert.Equal([@"C:\bm"], result.Bookmarks);
+        Assert.True(result.ShowHidden);
+    }
+
+    [Fact]
+    public void Repeated_saves_do_not_undo_the_other_window()
+    {
+        WithServers("one");
+        var first = AppSettings.Load(File_);
+        var second = AppSettings.Load(File_);
+        second.Connections.Add(new() { Name = "two", Host = "two" });
+        second.Save();
+
+        first.ShowHidden = true;
+        first.Save();
+        first.ShowHidden = false;
+        first.Save();
+        second.Connections.RemoveAll(c => c.Name == "one");
+        second.Save();
+        first.Save();
+
+        Assert.Equal(["two"], Servers(AppSettings.Load(File_)));
+    }
+
+    [Fact]
+    public void Fields_of_a_newer_version_survive()
+    {
+        File.WriteAllText(File_, """{ "ShowHidden": false, "Queue": { "Parallel": 4 } }""");
+
+        var settings = AppSettings.Load(File_);
+        settings.ShowHidden = true;
+        settings.Save();
+
+        using var document = JsonDocument.Parse(File.ReadAllText(File_));
+        Assert.Equal(4, document.RootElement.GetProperty("Queue").GetProperty("Parallel").GetInt32());
+        Assert.True(document.RootElement.GetProperty("ShowHidden").GetBoolean());
+    }
+
+    [Fact]
+    public void Deleted_file_is_written_again_in_full()
+    {
+        var settings = WithServers("one");
+        File.Delete(File_);
+
+        settings.Save();
+
+        Assert.Equal(["one"], Servers(AppSettings.Load(File_)));
+    }
 }
