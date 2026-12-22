@@ -20,7 +20,7 @@
 | **Panels** | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ | — | ✗ |
 | **Shell** | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 
-Composition root (`App.xaml.cs`) може посилатися на будь-який модуль, зокрема `Vfs.Local` і `Platform.Win`.
+Composition root (`CompositionRoot`, `App.xaml.cs`) може посилатися на будь-який модуль, зокрема `Platform.Win`; `Vfs.Local` — лише з `CompositionRoot` (AR-15).
 
 ## Модулі ↔ простори імен
 
@@ -57,7 +57,8 @@ Composition root (`App.xaml.cs`) може посилатися на будь-я�
   заборонено (AR-13, baseline порожній). Платформні можливості Core отримує через делегати й порти, які передає застосунок;
   це умова перенесення Core в окремий проєкт (G3). Проєкт `src/ByteCommander.Core` виділено (G3-1): `ProjectReference`
   застосунок → Core, зворотної залежності немає; ArchUnit завантажує `ByteCommander.Core.dll` у `Arch`, тож AR-01/02/03/13 діють проти нього.
-- Решта `ByteCommander.Core.*` → `Core.Vfs.Local` — заборонено (AR-14, baseline порожній): джерело файлів модулі отримують як `IFileReader`.
+- Решта `ByteCommander.Core.*` → `Core.Vfs.Local` — заборонено (AR-14, baseline порожній): джерело файлів модулі отримують як `IFileReader` або `FileSource`.
+- Застосунок → `Core.Vfs.Local` — лише `CompositionRoot` і `Services.FileSources` (AR-15, baseline порожній); вікна отримують готовий `FileSource`.
 - Presentation (Shell, Panels, FeatureUI, Themes) → `System.IO.File`, `Directory`, `FileInfo`, `DirectoryInfo`,
   `DriveInfo`, `FileStream`, `FileSystemWatcher` — заборонено (baseline для наявного коду).
 

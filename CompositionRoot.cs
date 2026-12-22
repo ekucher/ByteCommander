@@ -27,6 +27,7 @@ static class CompositionRoot
         services.AddSingleton(_ => new ArchiveSession(TextEncodings.OemCodePage(),
             new DpapiArchivePasswordStore(DpapiArchivePasswordStore.DefaultPath), PasswordPrompt.Ask));
 
+        services.AddSingleton<FileSources>();
         services.AddSingleton(_ => new ButtonBarStore());
         services.AddSingleton<IRemoteSecretStore, CredentialManagerSecretStore>();
         services.AddSingleton(sp => Connections(sp.GetRequiredService<AppSettings>(), sp.GetRequiredService<IRemoteSecretStore>()));
