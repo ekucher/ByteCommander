@@ -126,16 +126,19 @@ public sealed class PanelNavigationNetworkTests
     public async Task NavigateTyped_AbandonedCheck_ChangesNothing()
     {
         using var answer = new ManualResetEventSlim();
+        using var started = new ManualResetEventSlim();
         using var checkedOnServer = new ManualResetEventSlim();
         var run = new Run(false, _ => Folder("a.txt"), isFile: p =>
         {
             if (!p.Contains("slow", StringComparison.Ordinal)) return false;
+            started.Set();
             answer.Wait(TimeSpan.FromSeconds(10));
             checkedOnServer.Set();
             return true;
         });
 
         run.Do(n => n.NavigateTyped(@"\\slow\video\a.txt"));
+        Assert.True(started.Wait(TimeSpan.FromSeconds(10))); // скасована до старту перевірка не виконується взагалі
         run.Do(n => n.NavigateTyped(@"\\nas\video"));
         await run.SettleAsync(() => run.Panel.Shown > 0);
         answer.Set();
