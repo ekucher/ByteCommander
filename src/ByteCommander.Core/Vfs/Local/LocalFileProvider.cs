@@ -1,0 +1,106 @@
+namespace ByteCommander.Core.Vfs.Local;
+
+/// <summary>
+/// Читання каталогів і файлів цього комп’ютера (ADR-0028): повні шляхи системи, у Windows також UNC і <c>\\?\</c>.
+/// Шлях береться дослівно: «a.» і «a» — різні файли; частини «.» і «..» не розкриваються, а відхиляються.
+/// Змін на диску клас не робить: їх виконує рушій операцій. Стану немає, виклики можуть іти паралельно.
+/// </summary>
+public sealed class LocalFileProvider : IFileReader
+{
+    const string DevicePrefix = @"\\?\", UncDevicePrefix = @"\\?\UNC\";
+
+    /// <summary>ERROR_INVALID_NAME: файлу з таким іменем у Windows бути не може.</summary>
+    const int InvalidName = unchecked((int)0x8007007B);
+
+    // IgnoreInaccessible приховав би відмову в доступі до самого каталогу.
+    static readonly EnumerationOptions Everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
+
+    /// <summary>Вміст каталогу. Скасування відпускає чекання одразу, навіть якщо диск чи сервер не відповідає.</summary>
+    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => Task.Run<IReadOnlyList<VfsEntry>>(() =>
+    {
+        var result = new List<VfsEntry>();
+        foreach (var info in new DirectoryInfo(Exact(path)).EnumerateFileSystemInfos("*", Everything))
+        {
+            ct.ThrowIfCancellationRequested();
+            result.Add(Describe(info));
+        }
+        return result;
+    }, ct).WaitAsync(ct);
+
+    /// <summary>Відомості про файл чи каталог; ім’я — як у <paramref name="path"/>, для кореня диска — порожнє.</summary>
+    public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => Task.Run(() =>
+    {
+        try
+        {
+            var exact = Exact(path);
+            // Саме GetAttributes: FileInfo.Exists не відрізняє «немає» від «немає доступу» чи «диск не готовий».
+            bool isDirectory = (File.GetAttributes(exact) & FileAttributes.Directory) != 0;
+            return Describe(isDirectory ? new DirectoryInfo(exact) : new FileInfo(exact)) with { Name = Path.GetFileName(exact) };
+        }
+        catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException || ex.HResult == InvalidName)
+        {
+            return null;
+        }
+    }, ct).WaitAsync(ct);
+
+    /// <summary>
+    /// Читає файл, не заважаючи іншим програмам його писати, перейменовувати чи видаляти. Скасування діє між
+    /// відкриттям і читаннями: поки система відкриває файл, перервати її не можна. Виняток із <paramref name="destination"/>
+    /// припиняє читання й доходить до викликача без змін: так споживач зупиняється на збігу чи межі розміру.
+    /// </summary>
+    public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => Task.Run(async () =>
+    {
+        var file = new FileStream(Exact(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using (file.ConfigureAwait(false))
+            await file.CopyToAsync(destination, ct).ConfigureAwait(false);
+    }, ct);
+
+    /// <summary>
+    /// Вид посилання система зберігає в ньому самому, тож ціль не опитується: вона може бути на недоступному сервері.
+    /// Тому розмір і час — самого посилання.
+    /// </summary>
+    static VfsEntry Describe(FileSystemInfo info) =>
+        new(info.Name, (info.Attributes & FileAttributes.Directory) != 0, info is FileInfo file ? file.Length : 0,
+            KnownTime(info.LastWriteTimeUtc), IsLink(info))
+        { Attributes = info.Attributes };
+
+    /// <summary>Нульовий час Windows (1601 рік) означає, що файлова система його не знає.</summary>
+    internal static DateTime KnownTime(DateTime utc) => utc == DateTime.FromFileTimeUtc(0) ? default : utc;
+
+    /// <summary>Символьне посилання чи junction. Решта точок повторного аналізу (хмарні файли, стиснення) — звичайні файли.</summary>
+    static bool IsLink(FileSystemInfo info)
+    {
+        if ((info.Attributes & FileAttributes.ReparsePoint) == 0) return false;
+        try
+        {
+            return info.LinkTarget != null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true; // не з’ясувати: безпечніше не заходити всередину
+        }
+    }
+
+    /// <summary>
+    /// Шлях, який веде саме до цього об’єкта. У Windows — завжди з <c>\\?\</c>: без нього система відкидає крапки й пробіли
+    /// в кінці імен і по-своєму читає «nul» чи «con».
+    /// </summary>
+    internal static string Exact(string path)
+    {
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException($"Очікується повний шлях: «{path}».", nameof(path));
+        bool windows = Path.DirectorySeparatorChar == '\\';
+        var plain = !windows ? path
+            : path.StartsWith(UncDevicePrefix, StringComparison.OrdinalIgnoreCase) ? @"\\" + path[UncDevicePrefix.Length..]
+            : path.StartsWith(DevicePrefix, StringComparison.Ordinal) ? path[DevicePrefix.Length..]
+            : path;
+        var parts = plain.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Any(p => p is "." or "..")) throw new ArgumentException($"Шлях із «.» чи «..» не підтримується: «{path}».", nameof(path));
+        if (!windows) return path;
+
+        bool unc = plain.StartsWith(@"\\", StringComparison.Ordinal) || plain.StartsWith("//", StringComparison.Ordinal);
+        // «файл:потік» відкрив би прихований потік NTFS, а не файл із такою назвою.
+        if (parts.Skip(unc ? 0 : 1).Any(p => p.Contains(':'))) throw new FileNotFoundException($"{path}: такого імені у Windows бути не може.");
+        return (unc ? UncDevicePrefix : DevicePrefix) + string.Join('\\', parts) + (!unc && parts.Length == 1 ? "\\" : "");
+    }
+}
