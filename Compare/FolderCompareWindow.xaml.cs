@@ -127,6 +127,11 @@ public partial class FolderCompareWindow : Window
             return;
         }
         int request = ++requests;
+        // Попереднє порівняння скасовано ще до перевірки каталогів: інакше його результат з'явився б під новими шляхами,
+        // і копіювання взяло б файли, яких ніхто не порівнював.
+        scanCts?.Cancel();
+        scanCts = null;
+        StatusText.Text = "Порівняння…";
         var missing = !await IsFolderAsync(source, l) ? l : !await IsFolderAsync(source, r) ? r : null;
         if (request != requests) return;   // поки перевіряли, порівняння запустили знову або вікно закрили
         if (missing != null)
@@ -135,7 +140,6 @@ public partial class FolderCompareWindow : Window
             return;
         }
 
-        scanCts?.Cancel();
         var cts = scanCts = new CancellationTokenSource();
         Title = $"Порівняння каталогів: {l} ↔ {r}";
         var options = new FolderCompareOptions(ByContent: ByContentBox.IsChecked == true);
@@ -157,7 +161,8 @@ public partial class FolderCompareWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Помилка: " + ExactPath.PlainMessage(ex.Message);
+            // Помилка вже заміненого порівняння нового не стосується.
+            if (cts == scanCts) StatusText.Text = "Помилка: " + ExactPath.PlainMessage(ex.Message);
         }
         finally
         {
