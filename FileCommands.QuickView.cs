@@ -92,7 +92,7 @@ sealed partial class FileCommands
     {
         // З архіву чи сервера файл поза білим списком безпечних типів (LaunchPolicy) запускається лише після підтвердження, як в OpenFromArchive/OpenFromServer.
         if (item.IsVirtual && LaunchPolicy.NeedsConfirmation(item.Name)
-            && !Dialogs.Prompts.Confirm(owner, "Запуск із архіву чи сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих джерел можуть бути небезпечними.", "Запустити"))
+            && !Dialogs.Prompts.Confirm(owner, "Запуск із архіву чи сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих джерел можуть бути небезпечними.", "Запустити", dangerous: true))
             return;
         var path = item.IsVirtual ? previews.GetValueOrDefault(item.FullPath) ?? await Fetch(item) : item.FullPath;
         if (path == null) return;
