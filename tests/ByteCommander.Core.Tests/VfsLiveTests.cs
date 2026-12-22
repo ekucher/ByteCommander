@@ -126,6 +126,22 @@ public sealed class VfsSftpContractTests : VfsProviderContract
         };
     }
 
+    /// <summary>Блоки перерваного дописування лягають не по порядку: розмір уже повний, а всередині лишилася дірка.</summary>
+    [VfsFact]
+    public async Task Append_repairs_a_hole_left_by_an_interrupted_append()
+    {
+        await using var box = await OpenAsync();
+        var data = new byte[5 * 1024 * 1024 + 123];
+        new Random(8).NextBytes(data);
+        var broken = data.ToArray();
+        Array.Clear(broken, data.Length - 500_000, 64 * 1024);
+        await box.Provider.UploadAsync(new MemoryStream(broken), box.At("part"), None);
+
+        await ((IResumableUpload)box.Provider).AppendAsync(new MemoryStream(data), box.At("part"), data.Length, None);
+
+        Assert.Equal(data, await Bytes(box, "part"));
+    }
+
     [VfsTheory]
     [InlineData(0b111_101_101)] // 755
     [InlineData(0b110_100_000)] // 640
