@@ -166,6 +166,7 @@ public static class AppCommandTable
         A("net.connect", "Менеджер підключень…", "\uE968", null, K(Key.N, Ctrl));
         A("net.disconnect", "Відключитися від сервера", "\uE8CD", null);
         A("app.palette", "Палітра команд", "\uE721", null, K(Key.F1), K(Key.P, CtrlShift), K(Key.P, Ctrl));
+        A("app.about", "Про програму й що нового", "\uE946", null);
         A("app.exit", "Вихід", "\uE7E8", null, K(Key.X, Alt));
 
         var extra = actions.Keys.FirstOrDefault(id => !registry.All.Any(c => c.Id == id));
