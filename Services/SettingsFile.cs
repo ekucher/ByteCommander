@@ -10,7 +10,10 @@ namespace ByteCommander.Services;
 /// резервної копії чи типові; недоступний файл не перезаписується взагалі. Кілька відкритих вікон програми не
 /// затирають змін одне одного: перед записом зміни цього вікна накладаються на поточний вміст файлу.
 /// </summary>
-sealed class SettingsFile(string path)
+/// <typeparam name="T">Модель налаштувань. Файл про неї не знає, тож залежність іде лише від моделі до файлу (AR-08).</typeparam>
+/// <param name="mergedLists">Списки, у яких різні вікна додають і прибирають окремі записи.</param>
+/// <param name="normalize">Приводить прочитане до придатного стану (напр., null замість списку).</param>
+sealed class SettingsFile<T>(string path, IReadOnlySet<string> mergedLists, Action<T> normalize) where T : class, new()
 {
     const int ReadAttempts = 3;
 
@@ -33,13 +36,10 @@ sealed class SettingsFile(string path)
     /// <summary>Наші налаштування під час читання чи останнього запису: різниця з ними — зміни саме цього вікна.</summary>
     JsonObject? baseline;
 
-    /// <summary>Списки, у яких різні вікна додають і прибирають окремі записи.</summary>
-    static readonly HashSet<string> MergedLists = ["Connections", "WebDavConnections", "Shares", "Bookmarks"];
-
     string BackupPath => path + ".bak";
 
     /// <param name="problem">Що сказати користувачу; null — файл прочитано повністю або його ще немає.</param>
-    public AppSettings Read(out string? problem)
+    public T Read(out string? problem)
     {
         var settings = ReadSettings(out problem);
         // Пошкоджений файл замінюється цілком, тож накладати зміни немає на що.
@@ -47,7 +47,7 @@ sealed class SettingsFile(string path)
         return settings;
     }
 
-    AppSettings ReadSettings(out string? problem)
+    T ReadSettings(out string? problem)
     {
         problem = null;
         string text;
@@ -57,13 +57,13 @@ sealed class SettingsFile(string path)
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return new AppSettings();
+            return new T();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             readOnly = true;
             problem = $"Налаштування не прочиталися ({ex.Message}). Зміни цього запуску не зберігатимуться, щоб не зіпсувати файл:\n{path}";
-            return new AppSettings();
+            return new T();
         }
 
         var lost = new List<string>();
@@ -81,11 +81,11 @@ sealed class SettingsFile(string path)
             return previous;
         }
         problem = $"Файл налаштувань пошкоджено, резервної копії немає. Застосовано типові налаштування.\n{kept}";
-        return new AppSettings();
+        return new T();
     }
 
     /// <returns>null — збережено; інакше причина.</returns>
-    public string? Write(AppSettings settings)
+    public string? Write(T settings)
     {
         if (readOnly) return "Налаштування не зберігаються: файл не прочитався під час запуску.";
         try
@@ -118,7 +118,7 @@ sealed class SettingsFile(string path)
         }
     }
 
-    static JsonObject ToNode(AppSettings settings) => JsonSerializer.SerializeToNode(settings, Json)!.AsObject();
+    static JsonObject ToNode(T settings) => JsonSerializer.SerializeToNode(settings, Json)!.AsObject();
 
     /// <summary>
     /// Зміни цього вікна поверх файлу, який могло переписати інше. Не змінене тут поле лишається таким, як у файлі
@@ -132,7 +132,7 @@ sealed class SettingsFile(string path)
         {
             var before = baseline[name];
             if (JsonNode.DeepEquals(value, before) && result.ContainsKey(name)) continue;
-            result[name] = MergedLists.Contains(name) && (value, before, result[name]) is (JsonArray ours, JsonArray old, JsonArray theirs)
+            result[name] = mergedLists.Contains(name) && (value, before, result[name]) is (JsonArray ours, JsonArray old, JsonArray theirs)
                 ? MergeList(ours, old, theirs)
                 : value?.DeepClone();
         }
@@ -212,7 +212,7 @@ sealed class SettingsFile(string path)
         }
     }
 
-    AppSettings? ReadBackup()
+    T? ReadBackup()
     {
         try
         {
@@ -244,11 +244,11 @@ sealed class SettingsFile(string path)
     }
 
     /// <summary>null — це не JSON-об’єкт. Нечитабельні поля (напр., значення з новішої версії) потрапляють у <paramref name="lost"/>.</summary>
-    static AppSettings? Parse(string text, List<string> lost)
+    T? Parse(string text, List<string> lost)
     {
         try
         {
-            if (JsonSerializer.Deserialize<AppSettings>(text, Json) is { } whole) return WithoutNulls(whole);
+            if (JsonSerializer.Deserialize<T>(text, Json) is { } whole) return Normalized(whole);
         }
         catch (JsonException)
         {
@@ -275,39 +275,25 @@ sealed class SettingsFile(string path)
         {
             return null;
         }
-        return good.Deserialize<AppSettings>(Json) is { } settings ? WithoutNulls(settings) : null;
+        return good.Deserialize<T>(Json) is { } settings ? Normalized(settings) : null;
+    }
+
+    T Normalized(T settings)
+    {
+        normalize(settings);
+        return settings;
     }
 
     static bool Fits(string name, JsonNode? value)
     {
         try
         {
-            new JsonObject { [name] = value?.DeepClone() }.Deserialize<AppSettings>(Json);
+            new JsonObject { [name] = value?.DeepClone() }.Deserialize<T>(Json);
             return true;
         }
         catch (JsonException)
         {
             return false;
         }
-    }
-
-    /// <summary>«"Bookmarks": null» — це «немає», а не привід упасти під час запуску.</summary>
-    static AppSettings WithoutNulls(AppSettings s)
-    {
-        s.Left = Panel(s.Left);
-        s.Right = Panel(s.Right);
-        s.Bookmarks ??= [];
-        s.CommandHistory ??= [];
-        s.ToolbarOrder ??= [];
-        s.Features ??= new();
-        s.Shares ??= [];
-        return s;
-    }
-
-    static PanelState Panel(PanelState? state)
-    {
-        state ??= new();
-        state.Tabs ??= [];
-        return state;
     }
 }

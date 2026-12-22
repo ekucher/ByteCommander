@@ -75,7 +75,10 @@ public sealed class AppSettings
     static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");
 
-    SettingsFile? file;
+    static readonly HashSet<string> MergedLists =
+        [nameof(Connections), nameof(WebDavConnections), nameof(Shares), nameof(Bookmarks)];
+
+    SettingsFile<AppSettings>? file;
 
     /// <summary>Що сталося під час читання (пошкоджений чи недоступний файл); null — усе гаразд.</summary>
     [JsonIgnore]
@@ -85,11 +88,13 @@ public sealed class AppSettings
     public event Action<string>? SaveFailed;
     string? lastFailure;
 
+    static SettingsFile<AppSettings> Open(string path) => new(path, MergedLists, ReplaceNulls);
+
     public static AppSettings Load() => Load(DefaultPath);
 
     internal static AppSettings Load(string path)
     {
-        var file = new SettingsFile(path);
+        var file = Open(path);
         var settings = file.Read(out var problem);
         settings.file = file;
         settings.LoadProblem = problem;
@@ -98,9 +103,28 @@ public sealed class AppSettings
 
     public void Save()
     {
-        file ??= new SettingsFile(DefaultPath);
+        file ??= Open(DefaultPath);
         var failure = file.Write(this);
         if (failure != null && failure != lastFailure) SaveFailed?.Invoke(failure);
         lastFailure = failure;
+    }
+
+    /// <summary>«"Bookmarks": null» — це «немає», а не привід упасти під час запуску.</summary>
+    static void ReplaceNulls(AppSettings s)
+    {
+        s.Left = Panel(s.Left);
+        s.Right = Panel(s.Right);
+        s.Bookmarks ??= [];
+        s.CommandHistory ??= [];
+        s.ToolbarOrder ??= [];
+        s.Features ??= new();
+        s.Shares ??= [];
+    }
+
+    static PanelState Panel(PanelState? state)
+    {
+        state ??= new();
+        state.Tabs ??= [];
+        return state;
     }
 }
