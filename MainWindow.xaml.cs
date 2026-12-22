@@ -88,7 +88,7 @@ public partial class MainWindow : Window
         buttonBars.ReportLoadProblem();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-        var args = Environment.GetCommandLineArgs().Skip(1).Where(a => Platform.Windows.UncPath.IsUnc(a) || LocalPaths.DirectoryExists(a)).ToList();
+        var args = BriefWait.Existing(Environment.GetCommandLineArgs().Skip(1), a => Platform.Windows.UncPath.IsUnc(a) || LocalPaths.DirectoryExists(a));
 
         LeftPanel.Init(settings.Left, home, panelOptions, features, fileCmd.PanelSources);
         RightPanel.Init(settings.Right, sys, panelOptions, features, fileCmd.PanelSources);
@@ -185,7 +185,7 @@ public partial class MainWindow : Window
             ["nav.path.edit"] = () => active.BeginEditPath(),
             ["bookmarks.show"] = ShowBookmarks,
             ["bookmarks.toggle"] = ToggleBookmark,
-            ["panel.refresh"] = () => active.Refresh(),
+            ["panel.refresh"] = () => active.Reload(),
             ["view.hidden.toggle"] = ToggleHidden,
             ["panel.filter"] = () => active.ShowFilter(),
             ["panel.swap"] = SwapPanels,
@@ -260,6 +260,8 @@ public partial class MainWindow : Window
         if (Keyboard.FocusedElement is TextBox && !hotkey.IsFunctionKey && cmd.Id != "app.palette") return;
 
         e.Handled = true;
+        // Дія виконається трохи згодом, коли новий список може вже з’явитися, а натиснуто над старим.
+        if (fileCmd.RefuseWhileNavigating(cmd.Id)) return;
         // Модальні діалоги відкриваємо після обробки поточного натискання,
         // щоб символ клавіші (наприклад «+») не потрапив у поле вводу діалогу.
         Dispatcher.BeginInvoke(DispatcherPriority.Background, cmd.Run);

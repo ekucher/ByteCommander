@@ -53,12 +53,4 @@ public static class LocalPaths
     /// <summary>Звичайний локальний шлях: не на сервері й не всередині архіву (сам файл архіву — звичайний), тож його читають <c>File</c> і <c>FileInfo</c>.</summary>
     public static bool IsPlainLocal(string path) =>
         !VfsPath.IsRemote(path) && !(TrySplitArchive(path, out _, out var inner) && inner.Length > 0);
-
-    /// <summary>Найближчий існуючий каталог: сам шлях або перший існуючий предок; null, якщо такого немає.</summary>
-    public static string? NearestExistingDirectory(string? path)
-    {
-        string? p = path;
-        while (p != null && !Directory.Exists(p)) p = Path.GetDirectoryName(p);
-        return p;
-    }
 }

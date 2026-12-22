@@ -13,6 +13,12 @@ public partial class FilePanel
     {
         if (clear)
         {
+            // Зміни в попередньому каталозі порожньої панелі вже не стосуються.
+            watcher.Dispose();
+            refreshTimer.Stop();
+            dragItem = null;
+            // Рядок у фокусі зараз зникне: фокус має лишитися в панелі.
+            if (List.IsKeyboardFocusWithin) List.Focus();
             sizes.Cancel();
             Filter.Reset();
             view.SetFilter("");

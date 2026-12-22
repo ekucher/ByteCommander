@@ -31,11 +31,18 @@ public partial class MainWindow
             case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
                 e.Handled = true;
                 var c = CommandLine.Text;
+                if (active.IsNavigating && UserInput.NeedsCurrentFolder(c))
+                {
+                    ShowToast(FileCommands.NavigatingMessage);
+                    break;
+                }
                 CommandLine.Text = "";
                 RunCommandLine(c);
                 break;
             case Key.Escape:
                 e.Handled = true;
+                // Відмова під час переходу радить Esc і лишає команду в полі: вона ще знадобиться.
+                if (active.CancelNavigation()) break;
                 if (CommandLine.Text.Length > 0) CommandLine.Text = "";
                 else active.FocusList();
                 break;

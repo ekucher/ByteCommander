@@ -102,11 +102,15 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
     {
         readonly QueueContext ctx = new();
 
-        public Run(string root, bool useModel, PanelSources? sources = null)
+        /// <param name="patience">
+        /// Типово — з великим запасом: сценарії перевіряють показ у тому самому виклику, а не швидкість диска на CI.
+        /// </param>
+        public Run(string root, bool useModel, PanelSources? sources = null, TimeSpan? patience = null)
         {
             Root = root;
             Panel = new FakePanel(root);
-            Nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources);
+            Nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources,
+                patience ?? TimeSpan.FromSeconds(30));
         }
 
         public string Root { get; }
@@ -357,7 +361,7 @@ public sealed class PanelNavigationTests(TestWorkspace ws)
             gate.Wait(TimeSpan.FromSeconds(10));
             return new Core.Archives.ArchivePasswordAnswer("secret", false);
         });
-        var run = new Run(root, useModel, new PanelSources(session, _ => { }));
+        var run = new Run(root, useModel, new PanelSources(session, _ => { }), patience: BriefWait.Limit);
 
         // Імена в архіві зашифровано: читання індексу стоїть на запиті пароля. Перехід не чекає на нього.
         run.Do((n, _) => n.Navigate(archive));

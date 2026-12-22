@@ -11,7 +11,7 @@ using Microsoft.Win32;
 namespace ByteCommander;
 
 /// <summary>Панелі кнопок головного вікна: показ, запуск, редагування, імпорт.</summary>
-sealed class ButtonBarCommands
+sealed partial class ButtonBarCommands
 {
     /// <summary>Одна зі смуг: яка панель у ній зараз і звідки до неї прийшли.</summary>
     sealed class Slot(ButtonStrip strip, bool vertical)
@@ -248,6 +248,11 @@ sealed class ButtonBarCommands
     async void Launch(BarButton button, string[]? dropped)
     {
         var panel = active();
+        if (panel.IsNavigating || (other().IsNavigating && UsesOtherPanel(button, set, dropped)))
+        {
+            toast(FileCommands.NavigatingMessage);
+            return;
+        }
         var path = panel.CurrentPath;
         var otherPath = other().CurrentPath;
         var current = panel.CurrentItem is { IsVirtual: false, Name: not ".." } item ? item.Name : null;

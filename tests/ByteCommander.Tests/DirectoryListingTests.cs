@@ -103,14 +103,4 @@ public sealed class DirectoryListingTests(TestWorkspace ws)
         Assert.False(LocalPaths.FileExists(d));
         Assert.False(LocalPaths.FileExists(Path.Combine(d, "nope.txt")));
     }
-
-    [Fact]
-    public void LocalPaths_NearestExistingDirectory_ClimbsToFirstExistingAncestor()
-    {
-        var d = ws.Fresh("localpaths-nearest");
-
-        Assert.Equal(d, LocalPaths.NearestExistingDirectory(d));
-        Assert.Equal(d, LocalPaths.NearestExistingDirectory(Path.Combine(d, "gone", "deeper", "still")));
-        Assert.Null(LocalPaths.NearestExistingDirectory(null));
-    }
 }
