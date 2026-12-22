@@ -9,17 +9,23 @@ public sealed record NetworkEntry(string Name, string FullPath, bool IsDirectory
     FileAttributes Attributes = default, uint? ShareType = null);
 
 /// <summary>
-/// Мережеві каталоги (UNC) для панелей, так само як <see cref="RemoteBrowser"/> для серверів: перелік спершу
+/// Мережеві каталоги (UNC і підключені мережеві диски) для панелей, так само як <see cref="RemoteBrowser"/> для серверів: перелік спершу
 /// читається асинхронно (<see cref="FetchAsync"/>), а панель показує його з пам’яті (<see cref="Load"/>).
 /// </summary>
 /// <param name="read">Читання переліку з мережі; виконується в пулі потоків.</param>
 /// <param name="isFile">Чи шлях веде до файлу; теж у пулі потоків.</param>
+/// <param name="isNetwork">Чи лежить шлях за мережею; без звернення до сервера.</param>
 public sealed class NetworkBrowser(NetworkLogon logon, Func<string, IReadOnlyList<NetworkEntry>>? read = null,
-    Func<string, bool>? isFile = null)
+    Func<string, bool>? isFile = null, Func<string, bool>? isNetwork = null)
 {
+    readonly Func<string, bool> isNetwork = isNetwork ?? Drives.IsNetwork;
     readonly Func<string, bool> isFile = isFile ?? LocalPaths.FileExists;
     readonly Func<string, IReadOnlyList<NetworkEntry>> read = read ?? Read;
     readonly ConcurrentDictionary<string, IReadOnlyList<NetworkEntry>> listings = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Чи читає каталог цей клас, а не звичайне синхронне завантаження.</summary>
+    public bool Covers(string path) => isNetwork(path);
+
     /// <summary>
     /// Читає каталог. Скасування відпускає лише чекання: системний виклик доходить до кінця у фоні.
     /// </summary>

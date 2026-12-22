@@ -36,6 +36,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
     readonly DirectoryWatcher watcher = new();
+    readonly FolderSizes sizes;
     readonly DispatcherTimer refreshTimer;
     readonly DispatcherTimer quickTimer;
     string quick = "";
@@ -68,6 +69,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
             [SortKey.Size] = (ColSize, "Розмір"),
             [SortKey.Date] = (ColDate, "Змінено"),
         };
+        sizes = new(() => allItems, UpdateStatus);
         git = new(List, ColGit, PathBar.BranchText, () => CurrentPath, () => List_SizeChanged(List, null!));
         watcher.Changed += () => Dispatcher.InvokeAsync(ScheduleRefresh);
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
@@ -105,7 +107,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         nav = new PanelNavigation(this, panelOptions, features, this.sources = sources);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && (Platform.Windows.UncPath.IsUnc(p) || Core.Vfs.VfsPath.IsRemote(p) || LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p)))
+            if (!string.IsNullOrWhiteSpace(p) && (Core.Vfs.VfsPath.IsRemote(p) || Drives.IsNetwork(p) || LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p)))
                 Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
@@ -137,6 +139,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     {
         if (changed)
         {
+            sizes.Cancel();
             Filter.Reset();
             view.SetFilter("");
             ClearQuickSearch();
@@ -144,6 +147,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         }
 
         allItems = list;
+        sizes.Reattach();
         view.SetItems(list);
         Apply(selectName, focus);
         PathBar.Update();
@@ -171,6 +175,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     {
         FileItem.CarryOver(carryMarks ? items : Enumerable.Empty<FileItem>(), allItems, list);
         allItems = list;
+        sizes.Reattach();
         view.SetItems(list);
         Apply(curName, focus, curIdx);
         PathBar.UpdateFree();
@@ -349,17 +354,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         UpdateStatus();
     }
 
-    public void CalcSize(FileItem it)
-    {
-        if (!it.IsDirectory || it.IsParent || it.IsSizeCalculating || it.IsVirtual) return;
-        it.IsSizeCalculating = true;
-        var path = it.FullPath;
-        Task.Run(() => SharedFile.DirectorySize(path)).ContinueWith(t =>
-        {
-            it.DirSize = t.IsCompletedSuccessfully ? t.Result : null;
-            UpdateStatus();
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
+    public void CalcSize(FileItem it) => sizes.Start(it);
 
     public void CalcAllSizes()
     {
@@ -512,6 +507,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
                     CloseFilter();
                     e.Handled = true;
                 }
+                else e.Handled = nav.CancelNavigation() || sizes.Cancel();
                 break;
             case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End:
                 ClearQuickSearch();

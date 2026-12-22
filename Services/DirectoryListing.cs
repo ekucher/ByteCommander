@@ -22,7 +22,7 @@ public static class DirectoryListing
         if (archives != null && LocalPaths.TrySplitArchive(path, out var archive, out var inner))
             return ArchiveListing.Load(archives, archive, inner);
 
-        if (network != null && UncPath.IsUnc(ExactPath.Plain(path))) return network.Load(path, showHidden);
+        if (network?.Covers(path) == true) return network.Load(path, showHidden);
 
         var di = new DirectoryInfo(path);
         if (!di.Exists) throw new DirectoryNotFoundException("Каталог не існує.");

@@ -236,7 +236,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | `LocalPaths` | `DirectoryExists`, `FileExists`, `NearestExistingDirectory` (адаптер до `Vfs.Local`) | зникає після G5 |
 | `DirectoryListing` | читання каталогу в `FileItem` (адаптер до `Vfs.Local`) | `IFileProvider.ListAsync` (G5), `PanelModel` (G4) |
 | `DirectoryWatcher` | спостерігач одного каталогу (`FileSystemWatcher`) | `IWatchableProvider` (G5) |
-| `Drives` | записи для меню дисків і типових місць | порт платформи + `Vfs.Local` (G3–G5) |
+| `Drives` | записи для меню дисків і типових місць; чи лежить шлях за мережею | порт платформи + `Vfs.Local` (G3–G5) |
 | `FileClipboard` | файли в буфері обміну WPF (FileDrop + `Preferred DropEffect`) | `Platform.Windows` за портом (G3) |
 | `ImageFiles` | завантаження зображення й перехід до сусіднього файлу | `Vfs.Local` + UI (G5) |
 | `FileSummary` | «розмір, дата» для діалогів | Operations/Vfs (G5) |

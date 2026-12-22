@@ -15,10 +15,10 @@ sealed partial class PanelNavigation
 
     bool IsRemote(string path) => sources?.Remote != null && VfsPath.IsRemote(path);
 
-    /// <summary>Мережевий каталог (UNC): системні виклики чекають на сервер, тож теж поза UI-потоком.</summary>
-    bool IsNetwork(string path) => sources?.Network != null && UncPath.IsUnc(ExactPath.Plain(path));
+    /// <summary>Мережевий каталог (UNC або підключений диск): системні виклики чекають на сервер, тож теж поза UI-потоком.</summary>
+    bool IsNetwork(string path) => sources?.Network?.Covers(path) == true;
 
-    /// <summary>Каталог за мережею: SFTP/FTP або UNC.</summary>
+    /// <summary>Каталог за мережею: SFTP/FTP, UNC або підключений мережевий диск.</summary>
     bool IsServer(string path) => IsRemote(path) || IsNetwork(path);
 
     /// <summary>Шлях у файлі архіву (або сам архів): його вміст читається поза UI-потоком, як і каталог сервера.</summary>
@@ -46,6 +46,15 @@ sealed partial class PanelNavigation
 
     List<FileItem> Load(string path) =>
         DirectoryListing.Load(path, options.ShowHidden, sources?.Session, sources?.Remote, sources?.Network);
+
+    /// <summary>Esc: припинити незавершений перехід; панель лишається там, де була. Оновлення це не зачіпає.</summary>
+    /// <returns>false — переходу немає.</returns>
+    public bool CancelNavigation()
+    {
+        if (pending == null || !pendingNavigation) return false;
+        pending.Cancel();
+        return true;
+    }
 
     void CancelPending()
     {
