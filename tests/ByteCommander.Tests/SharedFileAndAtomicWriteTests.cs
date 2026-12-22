@@ -149,6 +149,29 @@ public sealed class SharedFileAndAtomicWriteTests(TestWorkspace ws)
         Assert.True(TestWorkspace.NoTempFiles(d));
     }
 
+    [Theory]
+    [InlineData(216)]
+    [InlineData(255)]
+    public void WriteViaTemp_accepts_names_up_to_file_system_limit(int length)
+    {
+        var d = Group("long" + length);
+        var dst = Path.Combine(d, new string('n', length - 4) + ".txt");
+
+        AtomicWrite.WriteViaTemp(dst, tmp => File.WriteAllText(tmp, "NEW"));
+
+        Assert.Equal("NEW", File.ReadAllText(dst));
+        Assert.True(TestWorkspace.NoTempFiles(d));
+    }
+
+    [Fact]
+    public void TempNameFor_does_not_split_surrogate_pair()
+    {
+        var name = AtomicWrite.TempNameFor(new string('a', 59) + "😀" + new string('b', 30));
+
+        Assert.StartsWith("." + new string('a', 59) + ".", name);
+        Assert.EndsWith(".bctmp", name);
+    }
+
     [Fact]
     public void WithoutReadOnly_restores_attribute_when_action_fails()
     {
