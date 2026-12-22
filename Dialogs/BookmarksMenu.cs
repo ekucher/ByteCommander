@@ -21,10 +21,10 @@ public static class BookmarksMenu
             {
                 Header = (n <= 9 ? $"_{n}   " : "     ") + UiKit.EscapeAccess(path),
                 Icon = UiKit.Glyph("\uE734"),
-                IsEnabled = Platform.Windows.UncPath.IsUnc(path) || LocalPaths.DirectoryExists(path),
             };
             mi.Click += (_, _) => navigate(path);
             m.Items.Add(mi);
+            _ = DisableMissingAsync(mi, path);
             n++;
         }
         if (bookmarks.Items.Count > 0) m.Items.Add(new Separator());
@@ -36,5 +36,12 @@ public static class BookmarksMenu
         m.HorizontalOffset = 60;
         m.VerticalOffset = 80;
         m.IsOpen = true;
+    }
+
+    /// <summary>Меню вже відкрите; пункт вимикається, коли диск відповість, що каталогу немає. Мережу не питаємо.</summary>
+    static async Task DisableMissingAsync(MenuItem item, string path)
+    {
+        if (Core.Vfs.VfsPath.IsRemote(path) || Drives.IsNetwork(path)) return;
+        item.IsEnabled = await Task.Run(() => LocalPaths.DirectoryExists(path) || LocalPaths.InArchive(path));
     }
 }

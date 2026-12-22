@@ -29,6 +29,50 @@ public sealed class PanelNavigationNetworkTests
         Assert.Empty(run.Panel.Errors);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MappedDrive_IsReadInTheBackground(bool useModel)
+    {
+        using var answer = new ManualResetEventSlim();
+        var run = new Run(useModel, _ => { answer.Wait(TimeSpan.FromSeconds(10)); return Folder("a.txt"); }, isNetwork: OnZ);
+
+        run.Do(n => n.Navigate(@"Z:\video"));
+
+        Assert.Equal(0, run.Panel.Shown);
+        answer.Set();
+        await run.SettleAsync(() => run.Panel.Shown > 0);
+        Assert.Equal(@"Z:\video", run.Panel.Directory);
+        Assert.Equal(["..", "a.txt"], run.Panel.Names);
+    }
+
+    [Fact]
+    public async Task CancelNavigation_StaysInTheShownFolder()
+    {
+        using var answer = new ManualResetEventSlim();
+        var run = new Run(false, p =>
+        {
+            if (p.Contains("slow", StringComparison.Ordinal)) answer.Wait(TimeSpan.FromSeconds(10));
+            return Folder("a.txt");
+        }, isNetwork: OnZ);
+        run.Do(n => n.Navigate(@"Z:\video"));
+        await run.SettleAsync(() => run.Panel.Shown > 0);
+        run.Do(n => Assert.False(n.CancelNavigation())); // переходу немає — Esc вільний для іншого
+
+        run.Do(n => n.Navigate(@"Z:\slow"));
+        run.Do(n => Assert.True(n.CancelNavigation()));
+        await run.SettleAsync(() => run.Panel.Status.Length == 0);
+        answer.Set();
+        await Task.Delay(100);
+        run.Do(_ => { });
+
+        Assert.Equal(1, run.Panel.Shown);
+        Assert.Equal(@"Z:\video", run.Panel.Directory);
+        Assert.Empty(run.Panel.Errors);
+    }
+
+    static bool OnZ(string path) => path.StartsWith("Z:", StringComparison.Ordinal);
+
     [Fact]
     public async Task Navigate_LogsOnOnceAndRetries_RefreshNeverAsks()
     {
@@ -224,11 +268,11 @@ public sealed class PanelNavigationNetworkTests
         readonly PanelNavigation nav;
 
         public Run(bool useModel, Func<string, IReadOnlyList<NetworkEntry>> read, Func<string, int>? connect = null,
-            Func<string, bool>? isFile = null)
+            Func<string, bool>? isFile = null, Func<string, bool>? isNetwork = null)
         {
             var logon = new NetworkLogon(() => IntPtr.Zero, (target, _) => connect!(target), canList: _ => false);
             var session = new ArchiveSession(System.Text.Encoding.UTF8, new NoStore(), (_, _) => null);
-            var sources = new PanelSources(session, _ => { }, Network: new NetworkBrowser(logon, read, isFile ?? (_ => false)));
+            var sources = new PanelSources(session, _ => { }, Network: new NetworkBrowser(logon, read, isFile ?? (_ => false), isNetwork));
             nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources);
         }
 

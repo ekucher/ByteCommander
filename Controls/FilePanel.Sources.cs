@@ -13,6 +13,7 @@ public partial class FilePanel
     {
         if (clear)
         {
+            sizes.Cancel();
             Filter.Reset();
             view.SetFilter("");
             ClearQuickSearch();

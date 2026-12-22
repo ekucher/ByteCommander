@@ -29,6 +29,17 @@ public static class Drives
         }
     }
 
+    /// <summary>
+    /// Чи лежить шлях за мережею: UNC або буква підключеного мережевого диска. Тип диска відомий системі,
+    /// тож недоступний сервер відповіді не затримує.
+    /// </summary>
+    public static bool IsNetwork(string path)
+    {
+        var plain = ExactPath.Plain(path);
+        if (UncPath.IsUnc(plain)) return true;
+        return plain is [var letter, ':', ..] && char.IsAsciiLetter(letter) && new DriveInfo(plain[..2]).DriveType == DriveType.Network;
+    }
+
     /// <summary>Корені всіх дисків системи («C:\»…), без опитування стану тому.</summary>
     public static IReadOnlyList<string> Roots() => DriveInfo.GetDrives().Select(d => d.Name).ToList();
 
@@ -65,7 +76,8 @@ public static class Drives
         var result = new List<(string Glyph, string Title, string Path)>();
         void Add(string glyph, string title, string? path)
         {
-            if (string.IsNullOrEmpty(path) || !LocalPaths.DirectoryExists(path)) return;
+            // Тека профілю може бути перенаправлена на сервер, а меню не повинно на нього чекати.
+            if (string.IsNullOrEmpty(path) || (!IsNetwork(path) && !LocalPaths.DirectoryExists(path))) return;
             result.Add((glyph, title, path));
         }
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

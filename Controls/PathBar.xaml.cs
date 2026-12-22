@@ -43,7 +43,7 @@ public partial class PathBar : UserControl
         {
             var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
             DriveText.Text = root.TrimEnd('\\');
-            DriveIcon.Source = UncPath.IsUnc(ExactPath.Plain(path)) ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root);
+            DriveIcon.Source = Drives.IsNetwork(path) ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root);
         }
 
         CrumbPanel.Children.Clear();
@@ -73,9 +73,39 @@ public partial class PathBar : UserControl
         UpdateFree();
     }
 
-    public void UpdateFree()
+    /// <summary>Диск, для якого показано вільне місце.</summary>
+    string freeRoot = "";
+    /// <summary>Диски, які ще не відповіли; true — за цей час попросили оновити ще раз.</summary>
+    readonly Dictionary<string, bool> freeAsked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Питає вільне місце у фоні: мережевий чи сплячий диск може відповідати десятки секунд.
+    /// До диска йде не більше одного запиту водночас.
+    /// </summary>
+    public async void UpdateFree()
     {
-        if (Drives.Free(CurrentPath()) is var (label, free, total))
+        var root = Path.GetPathRoot(CurrentPath()) ?? "";
+        if (root != freeRoot) ShowFree(null);
+        freeRoot = root;
+        if (freeAsked.ContainsKey(root))
+        {
+            freeAsked[root] = true;
+            return;
+        }
+        (string, long, long)? info;
+        do
+        {
+            freeAsked[root] = false;
+            info = await Task.Run(() => Drives.Free(root));
+        }
+        while (freeAsked[root]);
+        freeAsked.Remove(root);
+        if (root == freeRoot) ShowFree(info);
+    }
+
+    void ShowFree((string Label, long Free, long Total)? info)
+    {
+        if (info is var (label, free, total))
         {
             FreeText.Text = $"{SizeFormat.FormatSize(free)} вільно";
             FreeText.ToolTip = $"{label}  ·  вільно {SizeFormat.FormatSize(free)} з {SizeFormat.FormatSize(total)}";
