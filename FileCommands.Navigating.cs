@@ -7,24 +7,36 @@ sealed partial class FileCommands
     static readonly string[] ListGroups = ["file.", "archive.", "clipboard.", "compare.", "select.", "panel.size."];
 
     static readonly HashSet<string> OnList =
-        ["nav.enter", "panel.context.menu", "panel.folder.properties", "cmdline.insertname", "explorer.open"];
+    [
+        "nav.enter", "panel.context.menu", "panel.folder.properties", "cmdline.insertname", "explorer.open", "terminal.open", "search.files",
+    ];
 
-    /// <summary>Обгортає команди: під час переходу замість дії над старим списком — пояснення. Навігація, вкладки, меню дисків працюють.</summary>
+    /// <summary>Команди, яким потрібна й інша панель: порівняння бере її елементи, решта пише в її каталог.</summary>
+    static readonly HashSet<string> OnBothPanels =
+        ["compare.files", "compare.folders", "file.copy", "file.move", "archive.pack", "archive.unpack"];
+
+    public const string NavigatingMessage = "Каталог ще відкривається. Esc — скасувати перехід";
+
+    /// <summary>Чи має команда зачекати. Навігація, вкладки, меню дисків, сортування й фільтр працюють і під час переходу.</summary>
     /// <param name="navigating">Чи триває перехід в активній панелі.</param>
-    /// <param name="otherNavigating">Те саме для іншої панелі: порівняння бере елементи обох.</param>
-    internal static Dictionary<string, Action> GuardNavigation(Dictionary<string, Action> actions,
-        Func<bool> navigating, Func<bool> otherNavigating, Action<string> showToast)
+    /// <param name="otherNavigating">Те саме для іншої панелі.</param>
+    internal static bool WaitsForNavigation(string id, bool navigating, bool otherNavigating) =>
+        (navigating && (OnList.Contains(id) || ListGroups.Any(g => id.StartsWith(g, StringComparison.Ordinal))))
+        || (otherNavigating && OnBothPanels.Contains(id));
+
+    /// <returns>true — команда над старим списком: замість неї показано пояснення.</returns>
+    public bool RefuseWhileNavigating(string id)
+    {
+        if (!WaitsForNavigation(id, active().IsNavigating, other().IsNavigating)) return false;
+        showToast(NavigatingMessage);
+        return true;
+    }
+
+    /// <summary>Обгортає команди перевіркою <paramref name="refuse"/> в мить виконання.</summary>
+    internal static Dictionary<string, Action> GuardNavigation(Dictionary<string, Action> actions, Func<string, bool> refuse)
     {
         foreach (var (id, run) in actions.ToList())
-        {
-            if (!OnList.Contains(id) && !ListGroups.Any(g => id.StartsWith(g, StringComparison.Ordinal))) continue;
-            bool both = id.StartsWith("compare.", StringComparison.Ordinal);
-            actions[id] = () =>
-            {
-                if (navigating() || (both && otherNavigating())) showToast("Каталог ще відкривається. Esc — скасувати перехід");
-                else run();
-            };
-        }
+            actions[id] = () => { if (!refuse(id)) run(); };
         return actions;
     }
 }

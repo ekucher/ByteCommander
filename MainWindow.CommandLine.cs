@@ -31,6 +31,11 @@ public partial class MainWindow
             case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
                 e.Handled = true;
                 var c = CommandLine.Text;
+                if (active.IsNavigating && UserInput.NeedsCurrentFolder(c))
+                {
+                    ShowToast(FileCommands.NavigatingMessage);
+                    break;
+                }
                 CommandLine.Text = "";
                 RunCommandLine(c);
                 break;

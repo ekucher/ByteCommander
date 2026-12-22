@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using ByteCommander.Core.Navigation;
 using ByteCommander.Models;
+using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Controls;
 
@@ -65,11 +66,46 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
 
     public void Forward() => Step(+1);
 
+    /// <summary>У батьківський каталог із курсором на тому, з якого вийшли. Під час переходу — лише скасувати його.</summary>
+    public void Up()
+    {
+        if (IsNavigating)
+        {
+            CancelNavigation();
+            return;
+        }
+        var current = panel.ActiveTab.Location;
+        if ((ExactPath.ParentOf(current) ?? UncPath.ServerRootOf(current)) is not { } parent) return;
+        var name = UncPath.SplitShareRoot(current)?.Share ?? ExactPath.Segments(current)[^1].Name;
+        // Корінь завантаженого з сервера архіву: «..» веде назад на сервер, а не в тимчасовий каталог.
+        if (sources?.OriginOf?.Invoke(parent) is { } origin) parent = ExactPath.ParentOf(origin)!;
+        Navigate(parent, name);
+    }
+
+    /// <summary>
+    /// Крок історією. Поки попередній крок ще читається, кроки накопичуються: два «Назад» поспіль — два каталоги,
+    /// «Назад» і «Вперед» — лишитися на місці.
+    /// </summary>
     void Step(int direction)
     {
+        if (useModel)
+        {
+            CancelPending();
+            StepModel(panel.ActiveTab, direction);
+            return;
+        }
+        int waiting = IsNavigating && !pending!.IsCancellationRequested ? pendingSteps : 0;
+        int offset = waiting + direction;
+        if (offset == 0)
+        {
+            CancelNavigation();
+            return;
+        }
+        // Далі історії немає — попередній крок триває.
+        if (waiting != 0 && Peek(panel.ActiveTab.History, offset) == null) return;
         CancelPending();
-        if (useModel) StepModel(panel.ActiveTab, direction);
-        else StepCore(direction);
+        StepCore(offset);
+        ResumeRefresh();
     }
 
     void Show(string full, List<FileItem> list, string? selectName, bool focus)
@@ -99,30 +135,21 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     {
         var (curName, curIdx, focus) = panel.Cursor;
         panel.ShowRefreshed(Load(displayedPath), select ?? curName, focus, curIdx, carryMarks: true);
-        RefreshAgain();
     }
 
     /// <summary>
-    /// Крок історією. Каталог сервера, що вже в пам’яті, показується одразу й перечитується; решта спершу читається.
-    /// Мертвий запис: діалог і спроба наступного; з історії такі записи прибираються разом з успішним кроком або коли інших немає.
+    /// Перехід на <paramref name="offset"/> кроків історії (від’ємне — назад). Каталог сервера, що вже в пам’яті, показується
+    /// одразу й перечитується; решта спершу читається. Мертвий запис: діалог, запис прибирається, пробуємо наступний.
     /// </summary>
-    /// <param name="dead">Скільки найближчих записів уже не відкрилося.</param>
-    void StepCore(int direction, int dead = 0)
+    void StepCore(int offset)
     {
         var tab = panel.ActiveTab;
         var history = tab.History;
-        string? Commit(Func<string, bool> open) => direction < 0 ? history.Back(open) : history.Forward(open);
-
-        if ((direction < 0 ? history.PeekBack(dead + 1) : history.PeekForward(dead + 1)) is not { } target)
-        {
-            Commit(static _ => false);
-            return;
-        }
+        if (Peek(history, offset) is not { } target) return;
 
         void ShowTarget(string full) => NavigateCore(full, CameFrom(tab.Location, full), _ =>
         {
-            int skip = dead;
-            Commit(_ => skip-- == 0);
+            Walk(history, offset);
             history.Replace(full);
         });
 
@@ -136,10 +163,33 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
             content => ShowTarget(content.Path),
             ex =>
             {
+                Discard(history, offset);
                 ShowError(target, ex.Message);
                 // Поки діалог був відкритий, панель могла піти в інше місце.
-                if (tab == panel.ActiveTab && !IsNavigating) StepCore(direction, dead + 1);
-            });
+                if (tab == panel.ActiveTab && !IsNavigating) StepCore(offset);
+            },
+            steps: offset);
+    }
+
+    static string? Peek(NavigationHistory history, int offset) =>
+        offset < 0 ? history.PeekBack(-offset) : history.PeekForward(offset);
+
+    static void Walk(NavigationHistory history, int steps)
+    {
+        for (; steps < 0; steps++) history.Back(static _ => true);
+        for (; steps > 0; steps--) history.Forward(static _ => true);
+    }
+
+    /// <summary>Прибирає запис на відстані <paramref name="offset"/>, лишаючись на місці.</summary>
+    static void Discard(NavigationHistory history, int offset)
+    {
+        int before = offset - Math.Sign(offset);
+        Walk(history, before);
+        // Перший відхилений запис зникає; історія стає на наступний, якщо він є, — тоді повертаємось.
+        int seen = 0;
+        bool Next(string _) => seen++ > 0;
+        if ((offset < 0 ? history.Back(Next) : history.Forward(Next)) != null) Walk(history, -Math.Sign(offset));
+        Walk(history, -before);
     }
 
     /// <summary>Якщо ціль — батько поточного каталогу, курсор ставимо на каталог, з якого вийшли.</summary>
@@ -174,7 +224,6 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         // Позначки вже переніс PanelModel; курсор, фокус і розміри каталогів — як у RefreshCore.
         var (curName, curIdx, focus) = panel.Cursor;
         panel.ShowRefreshed(s.Applied(), select ?? curName, focus, curIdx, carryMarks: false);
-        RefreshAgain();
     }
 
     /// <summary>
@@ -185,10 +234,11 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     {
         var s = ModelOf(tab);
         var request = pending = new CancellationTokenSource();
-        pendingNavigation = true;
+        (pendingNavigation, pendingBackground, pendingSteps) = (true, false, 0);
         // Мертвий запис історії: діалог на кожен; модель відкидає його й пробує наступний.
         Action<string, Exception> onDead = (path, ex) => ShowError(path, ex.Message);
         var status = NavigationStatus.Superseded;
+        bool current;
         try
         {
             status = (await (direction < 0 ? s.Model.BackAsync(onDead, request.Token) : s.Model.ForwardAsync(onDead, request.Token))).Status;
@@ -197,10 +247,19 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         {
             // Esc або новий перехід: панель лишається там, де була.
         }
-        if (pending != request) return;
-        pending = null;
+        finally
+        {
+            current = pending == request;
+            if (current) pending = null;
+        }
+        if (!current) return;
         panel.ShowStatus("", clear: false);
-        if (status != NavigationStatus.Loaded) return;
+        if (status != NavigationStatus.Loaded)
+        {
+            ResumeRefresh();
+            return;
+        }
+        DropQueuedRefresh();
         ShowModel(tab, s, CameFrom(tab.Location, s.Model.CurrentPath!));
         // Каталог сервера з історії показано з пам’яті — перечитуємо.
         if (IsServer(displayedPath)) Refresh();
@@ -290,6 +349,9 @@ interface IPanelNavigationHost
 
     void ShowError(string message);
 
-    /// <summary>Стан читання каталогу; <paramref name="clear"/> — прибрати вміст попереднього каталогу.</summary>
+    /// <summary>Стан читання каталогу; <paramref name="clear"/> — прибрати вміст попереднього каталогу й не стежити за ним.</summary>
     void ShowStatus(string message, bool clear) { }
+
+    /// <summary>Попросити <see cref="PanelNavigation.RefreshInBackground"/> трохи згодом (кілька прохань — одне оновлення).</summary>
+    void ScheduleRefresh() { }
 }

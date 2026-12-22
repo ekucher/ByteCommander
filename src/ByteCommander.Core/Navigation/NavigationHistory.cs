@@ -5,7 +5,7 @@ namespace ByteCommander.Core.Navigation;
 /// Відтворює логіку FilePanel (Navigate з addHistory, HistoryStep, фолбеки без історії) без WPF.
 /// Шляхи порівнюються без урахування регістру, як у наявному коді.
 /// Нормалізація шляху (ExactPath.NormalizeDir) лежить на викликачі.
-/// Це внутрішня складова PanelModel, а не публічний API модуля.
+/// Користуються PanelModel і навігація панелі застосунку (PanelNavigation), коли модель вимкнено.
 /// Делегат переходу синхронний (стан до G4-4); PanelModel викликає Back/Forward з делегатом «завжди вдало»
 /// лише після успішного асинхронного завантаження цілі, знайденої через PeekBack/PeekForward.
 /// </summary>

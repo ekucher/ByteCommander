@@ -17,15 +17,27 @@ sealed partial class PanelNavigation
     CancellationTokenSource? pending;
     /// <summary>Читання — це перехід, а не оновлення: оновлення панелі не має його перебивати.</summary>
     bool pendingNavigation;
+    /// <summary>Читання — автоматичне оновлення: користувач його не бачить, тож і Esc його не стосується.</summary>
+    bool pendingBackground;
+    /// <summary>Скільки кроків історії робить незавершений перехід; 0 — це не крок історії.</summary>
+    int pendingSteps;
     /// <summary>Вміст, який саме показується: його бере <see cref="Load"/>.</summary>
     Content? ready;
 
-    /// <summary>Поки локальний каталог перечитувався, попросили оновити ще раз (і поставити курсор на це ім’я).</summary>
+    /// <summary>
+    /// Показаний каталог треба перечитати, щойно закінчиться поточне читання: прохання надійшло під час нього або
+    /// перехід перервав оновлення. Вдалий перехід робить це зайвим.
+    /// </summary>
     bool refreshQueued;
     string? queuedSelect;
+    /// <summary>Куди поставить курсор оновлення, що триває.</summary>
+    string? refreshSelect;
 
     /// <summary>Триває перехід: у панелі ще старий список, і діяти над його елементами не можна.</summary>
     public bool IsNavigating => pending != null && pendingNavigation;
+
+    /// <summary>Триває будь-яке читання: перехід або оновлення.</summary>
+    internal bool IsReading => pending != null;
 
     bool IsRemote(string path) => sources?.Remote != null && VfsPath.IsRemote(path);
 
@@ -86,12 +98,12 @@ sealed partial class PanelNavigation
         async Task<List<FileItem>> Later() => (await work.WaitAsync(ct)).Build();
     }
 
-    /// <summary>Esc: припинити незавершений перехід; панель лишається там, де була. Оновлення це не зачіпає.</summary>
-    /// <returns>false — переходу немає.</returns>
+    /// <summary>Esc: припинити незавершений перехід або оновлення, на яке чекає користувач; панель лишається там, де була.</summary>
+    /// <returns>false — припиняти нічого.</returns>
     public bool CancelNavigation()
     {
-        if (!IsNavigating) return false;
-        pending!.Cancel();
+        if (pending == null || pendingBackground) return false;
+        pending.Cancel();
         return true;
     }
 
@@ -100,6 +112,11 @@ sealed partial class PanelNavigation
         if (pending == null) return;
         pending.Cancel();
         pending = null;
+        if (!pendingNavigation)
+        {
+            refreshQueued = true;
+            queuedSelect ??= refreshSelect;
+        }
         panel.ShowStatus("", clear: false);
     }
 
@@ -148,38 +165,58 @@ sealed partial class PanelNavigation
             content => ShowLoaded(content.Path, tab.SelectedName, addHistory: false),
             ex =>
             {
+                // Під шляхом цієї вкладки не повинен лишатися вміст попередньої, навіть поки відкритий діалог.
+                if (displayedPath.Length > 0) ClearPanel("");
                 ShowError(path, ex.Message);
                 if (server) panel.ShowStatus("Немає з’єднання. Ctrl+R — спробувати знову.", clear: false);
                 else if (tab == panel.ActiveTab) Navigate(Profile, null, addHistory: false);
             },
-            waiting: () =>
-            {
-                // Вміст попередньої вкладки не повинен лишатися під шляхом нової.
-                displayedPath = "";
-                panel.ShowStatus(server ? $"Підключення до {path}…" : $"Відкриття {path}…", clear: true);
-            });
+            waiting: () => ClearPanel(server ? $"Підключення до {path}…" : $"Відкриття {path}…"));
     }
 
-    /// <summary>Перечитати показаний каталог. Незавершений перехід і так принесе свіжий вміст, тож його не перебиває.</summary>
-    /// <param name="select">Ім’я, на яке поставити курсор після оновлення (щойно створений запис).</param>
-    public void Refresh(string? select = null)
+    /// <summary>Прибирає вміст попередньої вкладки: панель нічого не показує й не оновлюється, доки не відкриється каталог.</summary>
+    void ClearPanel(string message)
     {
-        if (IsNavigating) return;
-        if (displayedPath.Length == 0)
+        displayedPath = "";
+        DropQueuedRefresh();
+        panel.ShowStatus(message, clear: true);
+    }
+
+    /// <summary>Ctrl+R: перечитати каталог, а якщо вкладку не вдалося відкрити або її відкриття скасовано — відкрити знову.</summary>
+    public void Reload()
+    {
+        if (displayedPath.Length > 0) Refresh();
+        else if (!IsNavigating && panel.ActiveTab.Location.Length > 0) OpenTab(panel.ActiveTab);
+    }
+
+    /// <summary>
+    /// Перечитати показаний каталог на прохання користувача чи команди: оновлення, що триває (можливо, зависло),
+    /// починається знову. Порожня панель лишається порожньою.
+    /// </summary>
+    /// <param name="select">Ім’я, на яке поставити курсор після оновлення (щойно створений запис).</param>
+    public void Refresh(string? select = null) => StartRefresh(select, background: false);
+
+    /// <summary>
+    /// Автоматичне оновлення після змін на диску: UI-потік не чекає на диск, статус не змінюється. Прохання під час іншого читання
+    /// стає в чергу: інакше великий каталог, що постійно змінюється, починав би читатися спочатку без кінця.
+    /// </summary>
+    public void RefreshInBackground() => StartRefresh(null, background: true);
+
+    void StartRefresh(string? select, bool background)
+    {
+        if (displayedPath.Length == 0) return;
+        if (IsNavigating || (background && pending != null))
         {
-            // Вкладку не вдалося відкрити або її відкриття скасовано.
-            if (panel.ActiveTab.Location.Length > 0) OpenTab(panel.ActiveTab);
-            return;
-        }
-        var shown = displayedPath;
-        bool server = IsServer(shown);
-        if (pending != null && !server)
-        {
-            // Великий каталог, що постійно змінюється, інакше починав би читатися спочатку без кінця.
             refreshQueued = true;
             queuedSelect = select ?? queuedSelect;
             return;
         }
+        CancelPending();
+        select ??= queuedSelect;
+        DropQueuedRefresh();
+        refreshSelect = select;
+
+        var shown = displayedPath;
         Fetch(shown, navigation: false, ct => FetchListing(shown, interactive: false, ct),
             _ =>
             {
@@ -191,15 +228,16 @@ sealed partial class PanelNavigation
             {
                 if (ex is DirectoryNotFoundException && !IsRemote(shown)) FallBackToAncestor(shown);
                 else panel.ShowStatus("Не вдалося оновити: " + ex.Message, clear: false);
-            });
+            },
+            background: background);
     }
 
-    /// <summary>Виконує оновлення, про яке попросили під час попереднього.</summary>
-    void RefreshAgain()
+    void DropQueuedRefresh() => (refreshQueued, queuedSelect) = (false, null);
+
+    /// <summary>Читання закінчилося, а оновлення, про яке просили тим часом, досі потрібне.</summary>
+    void ResumeRefresh()
     {
-        if (!refreshQueued) return;
-        refreshQueued = false;
-        Refresh(queuedSelect);
+        if (refreshQueued && pending == null && displayedPath.Length > 0) panel.ScheduleRefresh();
     }
 
     /// <summary>
@@ -235,23 +273,33 @@ sealed partial class PanelNavigation
     /// решта — пізніше, якщо запит до того часу не скасували й не замінили новим.
     /// </summary>
     /// <param name="waiting">Що показати, коли доводиться чекати; типово — «Завантаження…».</param>
+    /// <param name="steps">Кроки історії, які робить цей перехід.</param>
+    /// <param name="background">Не чекати на диск в UI-потоці й не показувати стан.</param>
     void Fetch(string path, bool navigation, Func<CancellationToken, Task<Content>> read, Action<Content> done, Action<Exception> failed,
-        Action? waiting = null)
+        Action? waiting = null, int steps = 0, bool background = false)
     {
-        pending?.Cancel();
+        CancelPending();
         var request = pending = new CancellationTokenSource();
         var token = request.Token;
-        pendingNavigation = navigation;
-        refreshQueued = false;
-        queuedSelect = null;
+        (pendingNavigation, pendingBackground, pendingSteps) = (navigation, background, steps);
 
-        var work = Start(path, read, token);
-        if (!AnswersSoon(path, work))
+        Task<Content> work;
+        try
         {
-            if (waiting != null) waiting();
-            else if (displayedPath.Length > 0) panel.ShowStatus($"Завантаження {path}…", clear: false);
-            FinishLater();
-            return;
+            work = Start(path, read, token);
+            if (background || !AnswersSoon(path, work))
+            {
+                if (waiting != null) waiting();
+                else if (!background) panel.ShowStatus($"Завантаження {path}…", clear: false);
+                FinishLater();
+                return;
+            }
+        }
+        catch
+        {
+            // Читання нікому завершити: без цього панель лишилася б «у переході» назавжди.
+            if (pending == request) pending = null;
+            throw;
         }
         Exception? error = null;
         try
@@ -285,6 +333,7 @@ sealed partial class PanelNavigation
             panel.ShowStatus("", clear: false);
             if (problem == null)
             {
+                if (navigation) DropQueuedRefresh();
                 ready = work.GetAwaiter().GetResult();
                 try
                 {
@@ -296,7 +345,13 @@ sealed partial class PanelNavigation
                 }
             }
             else if (problem is not OperationCanceledException) failed(problem);
+            else if (!navigation)
+            {
+                DropQueuedRefresh();
+                panel.ShowStatus("Оновлення скасовано. Ctrl+R — спробувати знову.", clear: false);
+            }
             else if (displayedPath.Length == 0) panel.ShowStatus((IsServer(path) ? "Підключення" : "Відкриття") + " скасовано. Ctrl+R — спробувати знову.", clear: false);
+            ResumeRefresh();
         }
     }
 

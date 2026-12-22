@@ -31,12 +31,13 @@ public partial class FilterBar : UserControl
     }
 
     /// <summary>Очищає текст без події й ховає рядок.</summary>
-    public void Reset()
+    /// <param name="keepOpen">Не ховати: користувач саме вводить фільтр.</param>
+    public void Reset(bool keepOpen = false)
     {
         suppressChanged = true;
         FilterBox.Text = "";
         suppressChanged = false;
-        Visibility = Visibility.Collapsed;
+        if (!keepOpen) Visibility = Visibility.Collapsed;
     }
 
     void FilterBox_TextChanged(object sender, TextChangedEventArgs e)

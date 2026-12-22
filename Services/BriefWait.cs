@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Windows.Threading;
 
 namespace ByteCommander.Services;
@@ -23,11 +24,18 @@ static class BriefWait
 
     /// <summary>
     /// Шляхи без тих, про які диск устиг відповісти, що їх немає. Спільна межа на всі; хто не відповів вчасно, лишається.
+    /// Шляхи одного кореня перевіряються по черзі: завислий диск займає один потік, а не по одному на кожен шлях.
     /// </summary>
     public static List<string> Existing(IEnumerable<string> paths, Func<string, bool> exists, TimeSpan? limit = null)
     {
-        var checks = paths.Select(p => (Path: p, Answer: Task.Run(() => exists(p)))).ToList();
-        Completes(Task.WhenAll(checks.Select(c => c.Answer)), limit);
-        return checks.Where(c => !c.Answer.IsCompletedSuccessfully || c.Answer.GetAwaiter().GetResult()).Select(c => c.Path).ToList();
+        var all = paths.ToList();
+        var answers = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
+        var checks = all.GroupBy(p => Path.GetPathRoot(ExactPath.Plain(p)) ?? "", StringComparer.OrdinalIgnoreCase)
+            .Select(root => Task.Run(() =>
+            {
+                foreach (var p in root) answers[p] = exists(p);
+            })).ToList();
+        Completes(Task.WhenAll(checks), limit);
+        return all.Where(p => !answers.TryGetValue(p, out bool found) || found).ToList();
     }
 }

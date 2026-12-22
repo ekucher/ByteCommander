@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using ByteCommander.Models;
 using ByteCommander.Services;
 
@@ -14,6 +15,11 @@ public partial class FilePanel
     /// елемента під мишею, тож жодна дія не зачепить файл зі старого списку.
     /// </summary>
     public FileItem? CurrentItem => IsNavigating ? null : Selected;
+
+    /// <summary>Чи переходить фокус у щойно показаний список: він уже в панелі, але користувач не вводить текст (шлях, фільтр).</summary>
+    internal static bool TakesFocus(bool focusWithin, object? focused) => focusWithin && focused is not TextBoxBase;
+
+    void IPanelNavigationHost.ScheduleRefresh() => ScheduleRefresh();
 
     /// <summary>Елемент під курсором незалежно від переходу: для самого показу списку.</summary>
     FileItem? Selected => List.SelectedItem as FileItem;

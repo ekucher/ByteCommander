@@ -75,7 +75,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         refreshTimer.Tick += (_, _) =>
         {
             refreshTimer.Stop();
-            Refresh();
+            nav.RefreshInBackground();
         };
         quickTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
         quickTimer.Tick += (_, _) => ClearQuickSearch();
@@ -124,7 +124,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     // =====================================================================
 
     Core.Navigation.PanelView<FileItem> IPanelNavigationHost.View { get => view; set => view = value; }
-    bool IPanelNavigationHost.HasFocus => IsKeyboardFocusWithin;
+    bool IPanelNavigationHost.HasFocus => TakesFocus(IsKeyboardFocusWithin, Keyboard.FocusedElement);
     (string? Name, int Index, bool Focus) IPanelNavigationHost.Cursor => (Selected?.Name, Math.Max(List.SelectedIndex, 0), List.IsKeyboardFocusWithin);
     void IPanelNavigationHost.ShowError(string message) => Prompts.Error(Owner, message);
 
@@ -137,9 +137,10 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
         if (changed)
         {
             sizes.Cancel();
-            Filter.Reset();
+            Filter.Reset(keepOpen: Filter.IsKeyboardFocusWithin);
             view.SetFilter("");
             ClearQuickSearch();
+            dragItem = null;
             watcher.Watch(full);
         }
 
@@ -163,6 +164,9 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     }
 
     public void Refresh(string? select = null) => nav.Refresh(select);
+
+    /// <summary>Ctrl+R: на відміну від <see cref="Refresh"/>, відкриває й вкладку, яку не вдалося відкрити.</summary>
+    public void Reload() => nav.Reload();
 
     /// <summary>
     /// Показати перечитаний поточний каталог: позначки з показаного списку (якщо їх ще не переніс <c>PanelModel</c>)
@@ -205,16 +209,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     static bool IsBrowsable(FileItem it) => it.IsDirectory || (!it.IsVirtual && Core.Archives.ArchivePath.IsArchiveName(it.Name));
 
-    public void GoUp()
-    {
-        var share = Platform.Windows.UncPath.SplitShareRoot(CurrentPath);
-        var parent = ExactPath.ParentOf(CurrentPath) ?? Platform.Windows.UncPath.ServerRootOf(CurrentPath);
-        if (parent == null) return;
-        var name = share?.Share ?? ExactPath.Segments(CurrentPath)[^1].Name;
-        // Корінь завантаженого з сервера архіву: «..» веде назад на сервер, а не в тимчасовий каталог.
-        if (sources?.OriginOf?.Invoke(parent) is { } origin) parent = ExactPath.ParentOf(origin)!;
-        Navigate(parent, name);
-    }
+    public void GoUp() => nav.Up();
 
     public void GoRoot()
     {

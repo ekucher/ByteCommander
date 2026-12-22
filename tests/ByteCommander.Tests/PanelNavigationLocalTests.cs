@@ -201,7 +201,7 @@ public sealed class PanelNavigationLocalTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Refresh_DuringASlowRefresh_RunsAfterIt(bool useModel)
+    public async Task BackgroundRefresh_DuringASlowRefresh_RunsOnceAfterIt(bool useModel)
     {
         using var disk = new Disk();
         var run = new Run(useModel, disk);
@@ -212,15 +212,15 @@ public sealed class PanelNavigationLocalTests
         run.Do(n => n.Refresh());
         await disk.WaitForReaderAsync();
         int reads = disk.Reads;
-        run.Do(n => n.Refresh("new.txt"));
-        run.Do(n => n.Refresh());
+        run.Do(n => n.RefreshInBackground());
+        run.Do(n => n.RefreshInBackground());
         Assert.False(run.IsNavigating); // оновлення не блокує команд
         Assert.Equal(reads, disk.Reads); // повторне читання не починається, доки триває попереднє
         disk.Files = ["a.txt", "new.txt"];
         disk.Answer();
-        await run.SettleAsync(() => run.Panel.Selected == "new.txt");
+        await run.SettleAsync(() => disk.Reads == reads + 1 && !run.IsBusy);
 
-        Assert.Equal(reads + 1, disk.Reads);
+        Assert.Equal(["..", "a.txt", "new.txt"], run.Panel.Names);
     }
 
     [Theory]
@@ -240,7 +240,7 @@ public sealed class PanelNavigationLocalTests
     }
 
     [Fact]
-    public async Task CancelledTab_IsEmpty_AndRefreshOpensItAgain()
+    public async Task CancelledTab_IsEmpty_AndOnlyReloadOpensItAgain()
     {
         using var disk = new Disk();
         disk.Hang("slow");
@@ -255,7 +255,11 @@ public sealed class PanelNavigationLocalTests
         Assert.Contains("Ctrl+R", run.Panel.Status);
         await disk.AnswerAndFinishAsync();
 
+        int reads = disk.Reads;
+        run.Do(n => n.RefreshInBackground());
         run.Do(n => n.Refresh());
+        Assert.Equal(reads, disk.Reads);
+        run.Do(n => n.Reload());
         await run.SettleAsync(() => run.Panel.Shown.Count > 0);
         Assert.Equal(@"Q:\slow", run.Panel.Shown[^1]);
     }
@@ -299,6 +303,8 @@ public sealed class PanelNavigationLocalTests
     [InlineData("archive.pack", true)]
     [InlineData("clipboard.paste", true)]
     [InlineData("nav.enter", true)]
+    [InlineData("terminal.open", true)]
+    [InlineData("search.files", true)]
     [InlineData("nav.back", false)]
     [InlineData("nav.path.edit", false)]
     [InlineData("panel.switch", false)]
@@ -308,29 +314,389 @@ public sealed class PanelNavigationLocalTests
     {
         int runs = 0;
         bool navigating = true;
-        var toasts = new List<string>();
-        var actions = FileCommands.GuardNavigation(new() { [id] = () => runs++ }, () => navigating, () => false, toasts.Add);
+        var actions = FileCommands.GuardNavigation(new() { [id] = () => runs++ },
+            c => FileCommands.WaitsForNavigation(c, navigating, otherNavigating: false));
 
         actions[id]();
         Assert.Equal(blocked ? 0 : 1, runs);
-        Assert.Equal(blocked ? 1 : 0, toasts.Count);
 
         navigating = false;
         actions[id]();
         Assert.Equal(blocked ? 1 : 2, runs);
     }
 
-    [Fact]
-    public void Compare_WaitsForTheOtherPanelToo()
-    {
-        int runs = 0;
-        var actions = FileCommands.GuardNavigation(new() { ["compare.files"] = () => runs++, ["file.copy"] = () => runs++ },
-            () => false, () => true, _ => { });
+    [Theory]
+    [InlineData("compare.files", true)]
+    [InlineData("compare.folders", true)]
+    [InlineData("file.copy", true)]
+    [InlineData("file.move", true)]
+    [InlineData("archive.pack", true)]
+    [InlineData("archive.unpack", true)]
+    [InlineData("file.delete", false)]
+    [InlineData("file.view", false)]
+    public void Commands_UsingBothPanels_WaitForTheOtherOneToo(string id, bool blocked) =>
+        Assert.Equal(blocked, FileCommands.WaitsForNavigation(id, navigating: false, otherNavigating: true));
 
-        actions["compare.files"]();
-        Assert.Equal(0, runs);
-        actions["file.copy"]();
-        Assert.Equal(1, runs);
+    [Theory]
+    [InlineData("%T", true)]
+    [InlineData("/x \"%T%N\"", true)]
+    [InlineData("%P%N", false)]
+    [InlineData("", false)]
+    public void Button_WaitsForTheOtherPanel_OnlyWhenItUsesItsFolder(string arguments, bool uses)
+    {
+        var button = new Core.ButtonBars.BarButton { Target = "tool.exe", Arguments = arguments };
+
+        Assert.Equal(uses, ButtonBarCommands.UsesOtherPanel(button, new(), null));
+        Assert.False(ButtonBarCommands.UsesOtherPanel(button, new(), [@"Q:\dropped.txt"]));
+    }
+
+    [Theory]
+    [InlineData("del /q *", true)]
+    [InlineData("cd build", true)]
+    [InlineData("cd ..", true)]
+    [InlineData(@"cd \", true)]
+    [InlineData(@"Q:\tools\clean.bat *", true)]
+    [InlineData(@"cd /d Q:\build", false)]
+    [InlineData("cd \"Q:\\my build\"", false)]
+    [InlineData("Q:", false)]
+    [InlineData("sftp://host/dir", false)]
+    [InlineData("  ", false)]
+    public void CommandLine_WaitsWhenItDependsOnTheFolder(string line, bool waits) =>
+        Assert.Equal(waits, UserInput.NeedsCurrentFolder(line));
+
+    [Fact]
+    public void Focus_StaysInATextBox_ButGoesToTheListOtherwise()
+    {
+        var results = new List<bool>();
+        var thread = new Thread(() =>
+        {
+            results.Add(FilePanel.TakesFocus(true, new System.Windows.Controls.TextBox()));
+            results.Add(FilePanel.TakesFocus(true, new System.Windows.Controls.ListViewItem()));
+            results.Add(FilePanel.TakesFocus(false, null));
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(Patient));
+
+        Assert.Equal([false, true, false], results);
+    }
+
+    [Fact]
+    public async Task Up_DuringASlowNavigation_OnlyCancelsIt()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\top\one");
+        disk.Hang("slow");
+        run.Do(n => n.Navigate(@"Q:\top\one\slow"));
+
+        run.Do(n => n.Up());
+        await run.SettleAsync(() => !run.IsNavigating);
+        Assert.Equal([@"Q:\top\one"], run.Panel.Shown);
+
+        run.Do(n => n.Up());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 2);
+        Assert.Equal(@"Q:\top", run.Panel.Shown[^1]);
+        Assert.Equal("one", run.Panel.Selected);
+    }
+
+    [Fact]
+    public async Task Back_TwiceDuringASlowStep_GoesTwoStepsBack()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        foreach (var d in new[] { "one", "two", "three" }) await run.OpenAsync(@"Q:\" + d);
+        disk.Hang("two");
+
+        run.Do(n => n.Back());
+        run.Do(n => n.Back());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 4);
+        Assert.Equal(@"Q:\one", run.Panel.Shown[^1]);
+
+        disk.Answer();
+        run.Do(n => n.Forward());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 5);
+        Assert.Equal(@"Q:\two", run.Panel.Shown[^1]);
+        run.Do(n => n.Forward());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 6);
+        Assert.Equal(@"Q:\three", run.Panel.Shown[^1]);
+    }
+
+    [Fact]
+    public async Task BackThenForward_DuringASlowStep_Stays_AndExtraBackDoesNotInterruptIt()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        await run.OpenAsync(@"Q:\two");
+        disk.Hang("one");
+
+        run.Do(n => n.Back());
+        run.Do(n => n.Forward());
+        await run.SettleAsync(() => !run.IsNavigating);
+        Assert.Equal(2, run.Panel.Shown.Count);
+
+        run.Do(n => n.Back());
+        run.Do(n => n.Back()); // далі історії немає
+        Assert.True(run.IsNavigating);
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Shown.Count == 3);
+        Assert.Equal(@"Q:\one", run.Panel.Shown[^1]);
+    }
+
+    [Fact]
+    public async Task Back_TwoSteps_OverADeadEntry_KeepsTheRestOfTheHistory()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        foreach (var d in new[] { "one", "gone", "three", "four" }) await run.OpenAsync(@"Q:\" + d);
+        disk.Hang("three");
+        disk.Remove("gone");
+
+        run.Do(n => n.Back());
+        run.Do(n => n.Back());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 5);
+        Assert.Single(run.Panel.Errors);
+        Assert.Equal(@"Q:\one", run.Panel.Shown[^1]);
+
+        disk.Answer();
+        run.Do(n => n.Forward());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 6);
+        Assert.Equal(@"Q:\three", run.Panel.Shown[^1]);
+        run.Do(n => n.Forward());
+        await run.SettleAsync(() => run.Panel.Shown.Count == 7);
+        Assert.Equal(@"Q:\four", run.Panel.Shown[^1]);
+    }
+
+    [Fact]
+    public async Task Back_OnlyDeadEntry_IsRemoved_AndForwardStillWorks()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        foreach (var d in new[] { "gone", "two", "three" }) await run.OpenAsync(@"Q:\" + d);
+        run.Do(n => n.Back());
+        await run.SettleAsync(() => run.Panel.Shown[^1] == @"Q:\two");
+        disk.Remove("gone");
+
+        run.Do(n => n.Back());
+        await run.SettleAsync(() => run.Panel.Errors.Count == 1 && !run.IsBusy);
+        run.Do(n => n.Back());
+        Assert.False(run.IsBusy);
+        run.Do(n => n.Forward());
+        await run.SettleAsync(() => run.Panel.Shown[^1] == @"Q:\three");
+        Assert.Single(run.Panel.Errors);
+    }
+
+    [Fact]
+    public void FastFailedTab_ClearsThePreviousListBeforeTheDialog()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk, Patient);
+        run.Do(n => n.Navigate(@"Q:\one"));
+        disk.Remove("gone");
+        var namesInDialog = new List<string>();
+        run.Panel.OnError = () => namesInDialog.AddRange(run.Panel.Names);
+        run.Panel.ActiveTab = new PanelTab(@"Q:\gone");
+
+        run.Do(n => n.OpenTab(run.Panel.ActiveTab));
+
+        Assert.Single(run.Panel.Errors);
+        Assert.Empty(namesInDialog);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChangeDuringANavigation_IsShown_WhenItIsCancelledOrFails(bool fails)
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("slow");
+        if (fails) disk.Remove("slow");
+        run.Do(n => n.Navigate(@"Q:\slow"));
+        await disk.WaitForReaderAsync();
+        disk.Files = ["a.txt", "new.txt"];
+        run.Do(n => n.RefreshInBackground());
+
+        if (fails) disk.Answer();
+        else run.Do(n => n.CancelNavigation());
+        await run.SettleAsync(() => run.Panel.Names.Contains("new.txt"));
+
+        Assert.Equal([@"Q:\one"], run.Panel.Shown);
+    }
+
+    [Fact]
+    public async Task RefreshInterruptedByANavigation_RunsAfterItIsCancelled_AndKeepsItsCursor()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Files = ["a.txt", "new.txt"];
+        disk.Hang("Q");
+
+        run.Do(n => n.Refresh("new.txt"));
+        run.Do(n => n.Navigate(@"Q:\two"));
+        run.Do(n => n.CancelNavigation());
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Selected == "new.txt");
+
+        Assert.Equal([@"Q:\one"], run.Panel.Shown);
+    }
+
+    [Fact]
+    public async Task ChangeDuringASuccessfulNavigation_DoesNotRereadTheNewFolder()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("slow");
+        run.Do(n => n.Navigate(@"Q:\slow"));
+        await disk.WaitForReaderAsync();
+        run.Do(n => n.RefreshInBackground());
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Shown.Count == 2);
+
+        Assert.Equal(0, run.Panel.Scheduled);
+    }
+
+    [Fact]
+    public async Task ChangesDuringAFailedTab_NeitherNestDialogsNorOpenItAgain()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("gone");
+        disk.Remove("gone");
+        run.Panel.ActiveTab = new PanelTab(@"Q:\gone");
+        int reads = 0;
+        run.Panel.OnError = () =>
+        {
+            // Діалог обробляє чергу вікна: тут спрацьовує таймер оновлення.
+            reads = disk.Reads;
+            run.Do(n => n.RefreshInBackground());
+            run.Do(n => n.Refresh());
+            Assert.Equal(reads, disk.Reads);
+        };
+
+        run.Do(n => n.OpenTab(run.Panel.ActiveTab));
+        run.Do(n => n.RefreshInBackground());
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Shown.Count == 2);
+
+        Assert.Single(run.Panel.Errors);
+    }
+
+    [Fact]
+    public async Task QueuedRefresh_RunsAfterTheFirstOneFails()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("one");
+        disk.FailOnce = true;
+
+        run.Do(n => n.RefreshInBackground());
+        await disk.WaitForReaderAsync();
+        run.Do(n => n.RefreshInBackground());
+        disk.Files = ["new.txt"];
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Names.Contains("new.txt"));
+
+        Assert.False(disk.FailOnce);
+    }
+
+    [Fact]
+    public async Task BackgroundRefresh_NeitherWaitsNorChangesTheStatus_AndLeavesEscAlone()
+    {
+        using var disk = new Disk();
+        // Безмежно терпляча панель: якби оновлення чекало на диск, виклик повернувся б уже з новим списком.
+        var run = new Run(false, disk, Timeout.InfiniteTimeSpan);
+        run.Do(n => n.Navigate(@"Q:\one"));
+        disk.Hang("one");
+        disk.Files = ["new.txt"];
+
+        run.Do(n => n.RefreshInBackground());
+        Assert.DoesNotContain("new.txt", run.Panel.Names);
+        run.Do(n => Assert.False(n.CancelNavigation()));
+        await disk.WaitForReaderAsync();
+        disk.Answer();
+        await run.SettleAsync(() => run.Panel.Names.Contains("new.txt"));
+
+        Assert.All(run.Panel.Statuses, s => Assert.Equal("", s));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HungRefresh_IsRestartedByReload(bool background)
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("one");
+        run.Do(n => { if (background) n.RefreshInBackground(); else n.Refresh(); });
+        await disk.WaitForReaderAsync();
+        disk.Hang("nothing");
+        disk.Files = ["new.txt"];
+
+        run.Do(n => n.Reload());
+        await run.SettleAsync(() => run.Panel.Names.Contains("new.txt"));
+    }
+
+    [Fact]
+    public async Task HungRefresh_IsCancelledByEsc()
+    {
+        using var disk = new Disk();
+        var run = new Run(false, disk);
+        await run.OpenAsync(@"Q:\one");
+        disk.Hang("one");
+        run.Do(n => n.Refresh());
+
+        run.Do(n => Assert.True(n.CancelNavigation()));
+        await run.SettleAsync(() => !run.IsBusy);
+
+        Assert.Contains("Ctrl+R", run.Panel.Status);
+        Assert.Equal(["..", "a.txt"], run.Panel.Names);
+    }
+
+    [Fact]
+    public void BrokenPanel_DoesNotStayInNavigation()
+    {
+        using var disk = new Disk();
+        disk.Hang("slow");
+        var run = new Run(false, disk);
+        run.Panel.OnStatus = () => throw new InvalidOperationException("показ");
+
+        Assert.Throws<InvalidOperationException>(() => run.Do(n => n.Navigate(@"Q:\slow")));
+
+        Assert.False(run.IsNavigating);
+    }
+
+    [Fact]
+    public void Existing_HungDisk_TakesOneThread_AndKeepsOnlyItsOwnPaths()
+    {
+        using var hung = new ManualResetEventSlim();
+        using var other = new ManualResetEventSlim();
+        int started = 0;
+        try
+        {
+            var kept = BriefWait.Existing([@"Q:\1", @"Q:\2", @"q:\3", @"R:\no"], p =>
+            {
+                if (p.StartsWith('R')) { other.Set(); return false; }
+                Interlocked.Increment(ref started);
+                hung.Wait(Patient);
+                return false;
+            }, TimeSpan.FromMilliseconds(1));
+
+            Assert.True(other.Wait(Patient));
+            Assert.Equal([@"Q:\1", @"Q:\2", @"q:\3"], kept.Where(p => p[0] is not 'R'));
+            Assert.True(started <= 1);
+        }
+        finally
+        {
+            hung.Set();
+        }
     }
 
     [Fact]
@@ -385,6 +751,7 @@ public sealed class PanelNavigationLocalTests
         readonly SemaphoreSlim waiting = new(0), finished = new(0);
         readonly System.Collections.Concurrent.ConcurrentQueue<int> threads = new();
         volatile string? hang, removed;
+        volatile bool failOnce;
 
         public volatile string[] Files = ["a.txt"];
         public int Reads => threads.Count;
@@ -393,6 +760,9 @@ public sealed class PanelNavigationLocalTests
         public void Hang(string folder) => hang = folder;
         public void Remove(string folder) => removed = folder;
         public void Answer() => answer.Set();
+
+        /// <summary>Наступне читання завершиться помилкою, відмінною від «каталогу немає».</summary>
+        public bool FailOnce { get => failOnce; set => failOnce = value; }
 
         public async Task WaitForReaderAsync() => Assert.True(await waiting.WaitAsync(Patient));
 
@@ -407,6 +777,11 @@ public sealed class PanelNavigationLocalTests
         {
             threads.Enqueue(Environment.CurrentManagedThreadId);
             WaitIfHung(path);
+            if (failOnce)
+            {
+                failOnce = false;
+                throw new IOException("диск зайнятий");
+            }
             if (removed is { } gone && path.Contains(gone, StringComparison.Ordinal)) throw new DirectoryNotFoundException("Каталог не існує.");
             return Files.Select(f => new DirectoryEntry(f, path + "\\" + f, false)).ToList();
         }
@@ -446,6 +821,15 @@ public sealed class PanelNavigationLocalTests
 
         public Panel Panel { get; } = new();
         public bool IsNavigating => nav.IsNavigating;
+        /// <summary>Триває перехід, оновлення або заплановано ще одне.</summary>
+        public bool IsBusy => nav.IsReading || Panel.Scheduled > 0;
+
+        public async Task OpenAsync(string path)
+        {
+            int shown = Panel.Shown.Count;
+            Do(n => n.Navigate(path));
+            await SettleAsync(() => Panel.Shown.Count > shown);
+        }
 
         public void Do(Action<PanelNavigation> action)
         {
@@ -467,7 +851,13 @@ public sealed class PanelNavigationLocalTests
             var until = DateTime.UtcNow + Patient;
             while (!done() && DateTime.UtcNow < until)
             {
-                Do(_ => { });
+                Do(n =>
+                {
+                    // Таймер оновлення панелі.
+                    if (Panel.Scheduled == 0) return;
+                    Panel.Scheduled = 0;
+                    n.RefreshInBackground();
+                });
                 await Task.Delay(10);
             }
             Assert.True(done(), "перехід не завершився");
@@ -519,12 +909,24 @@ public sealed class PanelNavigationLocalTests
             Selected = curName;
         }
 
-        public void ShowError(string message) => Errors.Add(message);
+        public int Scheduled { get; set; }
+        public Action? OnError { get; set; }
+        public Action? OnStatus { get; set; }
+
+        public void ScheduleRefresh() => Scheduled++;
+
+        public void ShowError(string message)
+        {
+            Errors.Add(message);
+            OnError?.Invoke();
+        }
 
         public void ShowStatus(string message, bool clear)
         {
+            OnStatus?.Invoke();
             Statuses.Add(message);
             Cleared |= clear;
+            if (clear) Names = [];
         }
     }
 }

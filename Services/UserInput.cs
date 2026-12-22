@@ -1,3 +1,6 @@
+using ByteCommander.Core.Commands;
+using ByteCommander.Core.Vfs;
+
 namespace ByteCommander.Services;
 
 /// <summary>Що робити з текстом, введеним у командному рядку, якщо це не <c>cd</c> і не диск.</summary>
@@ -11,6 +14,22 @@ internal static class UserInput
 {
     /// <summary>Обрізає пробіли й лапки по краях і розкриває %ЗМІННІ% середовища.</summary>
     public static string Expand(string text) => Environment.ExpandEnvironmentVariables(text.Trim().Trim('"'));
+
+    /// <summary>
+    /// Чи залежить рядок від поточного каталогу панелі: усе, крім порожнього, диска, адреси сервера й <c>cd</c> за повним
+    /// шляхом. Команда з повним шляхом до програми теж залежить: вона виконується в поточному каталозі. Диск не читається.
+    /// </summary>
+    public static bool NeedsCurrentFolder(string line)
+    {
+        line = line.Trim();
+        if (line.Length == 0 || VfsPath.IsRemote(line)) return false;
+        return CommandLineParser.Parse(line) switch
+        {
+            CommandLineIntent.Drive => false,
+            CommandLineIntent.ChangeDir cd => Expand(cd.RawArg) is var target && !VfsPath.IsRemote(target) && !Path.IsPathFullyQualified(target),
+            _ => true,
+        };
+    }
 
     /// <summary>
     /// Існуючий каталог → <see cref="CommandTargetKind.Navigate"/>, існуючий файл → <see cref="CommandTargetKind.Open"/>,
