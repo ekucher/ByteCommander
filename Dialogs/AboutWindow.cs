@@ -38,7 +38,11 @@ public sealed class AboutWindow : Window
         site.Click += (_, _) => OpenReleases();
         var close = new Button
         {
-            Content = "Закрити", MinWidth = 100, Margin = new Thickness(8, 0, 0, 0), IsDefault = true, IsCancel = true,
+            Content = "Закрити",
+            MinWidth = 100,
+            Margin = new Thickness(8, 0, 0, 0),
+            IsDefault = true,
+            IsCancel = true,
             Style = UiKit.Resource<Style>(StyleKeys.AccentButton),
         };
         close.Click += (_, _) => Close();
@@ -51,7 +55,10 @@ public sealed class AboutWindow : Window
         foreach (var release in Changelog.Load()) Add(notes, release);
         var scroll = new ScrollViewer
         {
-            Content = notes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = notes,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            FocusVisualStyle = null,
         };
         root.Children.Add(scroll);
         Content = root;
@@ -65,7 +72,10 @@ public sealed class AboutWindow : Window
         var title = (current ? "Що нового у " : "Версія ") + release.Version;
         notes.Children.Add(new TextBlock
         {
-            Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, notes.Children.Count > 0 ? 24 : 0, 0, 0),
+            Text = title,
+            FontSize = 16,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, notes.Children.Count > 0 ? 24 : 0, 0, 0),
         });
         if (release.Date.Length > 0) notes.Children.Add(Dim(release.Date, new Thickness(0, 2, 0, 4)));
         foreach (var line in release.Lines) notes.Children.Add(ViewOf(line));
