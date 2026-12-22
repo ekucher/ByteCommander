@@ -1,4 +1,4 @@
-// Правила з docs/architecture/dependency-rules.md (AR-01…AR-07, AR-13; AR-08 — у CycleRules.cs).
+// Правила з docs/architecture/dependency-rules.md (AR-01…AR-07, AR-13, AR-14; AR-08 — у CycleRules.cs).
 // API звірено з вихідним кодом TngTech.ArchUnitNET 0.13.5: ResideInNamespaceOrBelow, NotDependOnAny(IObjectProvider),
 // Types(includeReferenced), SliceRuleDefinition.Slices().Matching(...).Should().BeFreeOfCycles(), ICanBeEvaluated.Evaluate.
 using ArchUnitNET.Domain;
@@ -65,6 +65,12 @@ public class DependencyRules
             Types().That().ResideInNamespaceOrBelow("ByteCommander.Core")
                 .Should().NotDependOnAny(Types().That().HaveFullNameMatching(@"^ByteCommander\.(?!Core\.)"))
                 .WithoutRequiringPositiveResults()));
+
+    [Fact] // AR-14: модулі Core отримують джерело файлів ззовні (IFileReader), а не створюють локальне самі (ADR-0028).
+    public void Core_modules_do_not_know_local_files() =>
+        Baseline.Assert("AR-14", Violations(
+            Types().That().ResideInNamespaceOrBelow("ByteCommander.Core").And().DoNotResideInNamespace("ByteCommander.Core.Vfs.Local")
+                .Should().NotDependOnAny(Types().That().ResideInNamespace("ByteCommander.Core.Vfs.Local"))));
 
     [Fact] // AR-04: UI не працює з диском напряму (наявне — у baseline).
     public void Presentation_does_not_touch_file_system() =>

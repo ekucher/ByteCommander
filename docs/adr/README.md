@@ -38,3 +38,4 @@
 | 25 | WebDAV як ще один IFileProvider | Accepted (22.12.2026) |
 | 26 | Nextcloud поверх WebDAV-провайдера | Accepted (22.12.2026) |
 | 27 | Пауза, обмеження швидкості, кілька потоків і дозавантаження | Accepted (22.12.2026) |
+| 28 | Локальні диски як джерело читання (`IFileReader`, `LocalFileProvider`) | Proposed |
