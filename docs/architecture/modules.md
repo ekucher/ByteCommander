@@ -68,7 +68,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | **Contract-набір** `FileProviderContractTests<T>`: однакові сценарії для InMemory, Local, (пізніше) SFTP у контейнері; сценарії, що вимагають можливості, пропускаються або перевіряють `NotSupported`. |
 | Версіонування | `IFileProvider.ApiVersion` (ціле, зараз 1). Додавання методу з типовою реалізацією — мінорне; зміна сигнатури — ADR + нова версія інтерфейсу. Стабільність гарантується з моменту Plugin SDK (ADR-19). |
 
-**Реалізовано (лише для серверів):** `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider` (вузький набір: перелік, відомості, завантаження й вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкові можливості `IRemoteHasher` (ADR-22), `IResumableDownload` і `IResumableUpload` (ADR-27). Ще немає: `NegotiateAsync`, можливостей, `ApiVersion`, локального провайдера — це лишається на G5.
+**Реалізовано:** `IFileReader` — читання з будь-якого джерела: перелік одного каталогу, відомості, вміст потоком (ADR-28); його contract-набір — `VfsReaderContract`. Для серверів: `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider : IFileReader` (вузький набір: ще вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкові можливості `IRemoteHasher` (ADR-22), `IResumableDownload` і `IResumableUpload` (ADR-27). `VfsEntry.Attributes` — атрибути Windows; 0, якщо джерело їх не має. Ще немає: `NegotiateAsync`, можливостей, `ApiVersion` — з першим споживачем.
 
 ## Vfs.Local
 
@@ -81,6 +81,10 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Безпека | Атомарний запис через temp + rename (`IWriteSession`), збереження hardlink/атрибутів як у `WriteViaTemp`; `FileShare` як зараз. |
 | Тести | contract-набір + наявні інтеграційні тести `FileOperationTests`, `ReviewFixTests`, міжтомні через `subst` (лише Windows, `[Trait("os","windows")]`) |
 | Версіонування | разом із Core |
+
+**Реалізовано (ADR-28):** `LocalFileProvider : IFileReader` — лише читання: перелік, відомості з атрибутами Windows, вміст. Шлях — повний у записі
+системи, береться дослівно (кінцеві крапки, `\\?\`, UNC); посилання позначаються й не розкриваються; немає доступу — `UnauthorizedAccessException`.
+Споживачів ще не переведено (B2, C1, C3). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
 
 ## Navigation
 
