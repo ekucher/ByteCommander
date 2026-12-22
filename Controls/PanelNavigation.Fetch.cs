@@ -85,19 +85,6 @@ sealed partial class PanelNavigation
         return IsRemote(path) ? sources!.Remote!.Load(path, options.ShowHidden) : folders.Load(path, options.ShowHidden);
     }
 
-    /// <summary>Завантажувач моделі: вміст уже прочитано, крім цілі кроку історії, — її читаємо тут.</summary>
-    Task<List<FileItem>> LoadForModel(string path, CancellationToken ct)
-    {
-        if (ready != null || InMemory(path)) return Task.FromResult(Load(path));
-
-        var work = Start(path, token => FetchListing(path, interactive: true, token), ct);
-        if (AnswersSoon(path, work)) return Task.FromResult(work.GetAwaiter().GetResult().Build());
-        panel.ShowStatus($"Завантаження {path}…", clear: false);
-        return Later();
-
-        async Task<List<FileItem>> Later() => (await work.WaitAsync(ct)).Build();
-    }
-
     /// <summary>Esc: припинити незавершений перехід або оновлення, на яке чекає користувач; панель лишається там, де була.</summary>
     /// <returns>false — припиняти нічого.</returns>
     public bool CancelNavigation()
@@ -218,11 +205,7 @@ sealed partial class PanelNavigation
 
         var shown = displayedPath;
         Fetch(shown, navigation: false, ct => FetchListing(shown, interactive: false, ct),
-            _ =>
-            {
-                if (useModel) RefreshModel(panel.ActiveTab, select);
-                else RefreshCore(select);
-            },
+            _ => RefreshCore(select),
             // Це не дія користувача, тож без діалогу.
             ex =>
             {

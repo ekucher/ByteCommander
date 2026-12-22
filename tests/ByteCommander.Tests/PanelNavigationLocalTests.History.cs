@@ -18,7 +18,7 @@ public sealed partial class PanelNavigationLocalTests
 
     static async Task<Run> VisitedAsync(Disk disk, params string[] folders)
     {
-        var run = new Run(false, disk);
+        var run = new Run(disk);
         foreach (var f in folders) await run.OpenAsync(@"Q:\" + f);
         return run;
     }
@@ -190,7 +190,7 @@ public sealed partial class PanelNavigationLocalTests
     {
         using var disk = new Disk { Files = ["a.txt", "hidden.sys"] };
         var options = new PanelOptions();
-        var run = new Run(false, disk, options: options);
+        var run = new Run(disk, options: options);
         await run.OpenAsync(@"Q:\one");
         Assert.Equal(["..", "a.txt"], run.Panel.Names);
 

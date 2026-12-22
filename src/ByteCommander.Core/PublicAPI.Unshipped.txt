@@ -1,41 +1,4 @@
 #nullable enable
-ByteCommander.Core.Navigation.HistoryMode
-ByteCommander.Core.Navigation.HistoryMode.Record = 0 -> ByteCommander.Core.Navigation.HistoryMode
-ByteCommander.Core.Navigation.HistoryMode.Replace = 1 -> ByteCommander.Core.Navigation.HistoryMode
-ByteCommander.Core.Navigation.Listing<T>
-ByteCommander.Core.Navigation.Listing<T>.Items.get -> System.Collections.Generic.IReadOnlyList<T>!
-ByteCommander.Core.Navigation.Listing<T>.Listing(string! path, System.Collections.Generic.IReadOnlyList<T>! items) -> void
-ByteCommander.Core.Navigation.Listing<T>.Path.get -> string!
-ByteCommander.Core.Navigation.NavigationResult
-ByteCommander.Core.Navigation.NavigationResult.Error.get -> System.Exception?
-ByteCommander.Core.Navigation.NavigationResult.Status.get -> ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.NavigationStatus.Failed = 1 -> ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.NavigationStatus.Loaded = 0 -> ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.NavigationStatus.Skipped = 4 -> ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.NavigationStatus.Superseded = 3 -> ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.NavigationStatus.TimedOut = 2 -> ByteCommander.Core.Navigation.NavigationStatus
-ByteCommander.Core.Navigation.PanelModel<TEntry>
-ByteCommander.Core.Navigation.PanelModel<TEntry>.BackAsync(System.Action<string!, System.Exception!>? onEntryFailed = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
-ByteCommander.Core.Navigation.PanelModel<TEntry>.CanGoBack.get -> bool
-ByteCommander.Core.Navigation.PanelModel<TEntry>.CanGoForward.get -> bool
-ByteCommander.Core.Navigation.PanelModel<TEntry>.CurrentPath.get -> string?
-ByteCommander.Core.Navigation.PanelModel<TEntry>.ForwardAsync(System.Action<string!, System.Exception!>? onEntryFailed = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
-ByteCommander.Core.Navigation.PanelModel<TEntry>.GoUpAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
-ByteCommander.Core.Navigation.PanelModel<TEntry>.IsLoading.get -> bool
-ByteCommander.Core.Navigation.PanelModel<TEntry>.NavigateAsync(string! path, string? selectName = null, ByteCommander.Core.Navigation.HistoryMode mode = ByteCommander.Core.Navigation.HistoryMode.Record, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
-ByteCommander.Core.Navigation.PanelModel<TEntry>.PanelModel(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<ByteCommander.Core.Navigation.Listing<TEntry>!>!>! load, System.Func<string!, string?>! parentOf, System.Collections.Generic.IComparer<string!>! nameComparer, System.TimeSpan? timeout = null, System.TimeProvider? timeProvider = null) -> void
-ByteCommander.Core.Navigation.PanelModel<TEntry>.RefreshAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ByteCommander.Core.Navigation.NavigationResult!>!
-ByteCommander.Core.Navigation.PanelModel<TEntry>.Select(int index) -> void
-ByteCommander.Core.Navigation.PanelModel<TEntry>.SelectedIndex.get -> int
-ByteCommander.Core.Navigation.PanelModel<TEntry>.SelectedName.get -> string?
-ByteCommander.Core.Navigation.PanelModel<TEntry>.View.get -> ByteCommander.Core.Navigation.PanelView<TEntry>!
-static ByteCommander.Core.Navigation.NavigationResult.Failed(System.Exception! error) -> ByteCommander.Core.Navigation.NavigationResult!
-static ByteCommander.Core.Navigation.NavigationResult.Loaded.get -> ByteCommander.Core.Navigation.NavigationResult!
-static ByteCommander.Core.Navigation.NavigationResult.Skipped.get -> ByteCommander.Core.Navigation.NavigationResult!
-static ByteCommander.Core.Navigation.NavigationResult.Superseded.get -> ByteCommander.Core.Navigation.NavigationResult!
-static ByteCommander.Core.Navigation.NavigationResult.TimedOut.get -> ByteCommander.Core.Navigation.NavigationResult!
-static readonly ByteCommander.Core.Navigation.PanelModel<TEntry>.DefaultTimeout -> System.TimeSpan
 ByteCommander.Core.Archives.ArchiveEntry
 ByteCommander.Core.Archives.ArchiveEntry.<Clone>$() -> ByteCommander.Core.Archives.ArchiveEntry!
 ByteCommander.Core.Archives.ArchiveEntry.ArchiveEntry(string! Path, bool IsDirectory, long Size, System.DateTime Modified, bool IsEncrypted, uint Crc, bool IsLink) -> void

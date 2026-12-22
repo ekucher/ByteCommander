@@ -112,9 +112,9 @@ public sealed class SettingsFileTests : IDisposable
     [Fact]
     public void Unreadable_field_loses_only_itself()
     {
-        // Протокол і тема з новішої версії, прапорець у лапках (застереження ADR-0011).
+        // Протокол і тема з новішої версії, true в лапках (правка руками).
         File.WriteAllText(File_, """
-            { "Theme": "Neon", "Features": { "AsyncNavigation": "true" }, "Bookmarks": ["C:\\bm"],
+            { "Theme": "Neon", "ShowHidden": "true", "Bookmarks": ["C:\\bm"],
               "Connections": [ { "Name": "ssh", "Protocol": "Sftp", "Host": "a" }, { "Name": "s3", "Protocol": "S3", "Host": "b" } ],
               "Shares": [ { "Name": "nas", "Path": "\\\\nas\\data" } ] }
             """);
@@ -125,6 +125,7 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Equal([@"C:\bm"], settings.Bookmarks);
         Assert.Equal("nas", Assert.Single(settings.Shares).Name);
         Assert.Contains("Theme", settings.LoadProblem);
+        Assert.Contains("ShowHidden", settings.LoadProblem);
         Assert.Contains("Connections (1 з 2)", settings.LoadProblem);
         Assert.Contains("S3", File.ReadAllText(Assert.Single(SetAside)));
     }
@@ -135,7 +136,7 @@ public sealed class SettingsFileTests : IDisposable
         File.WriteAllText(File_, """
             { // правлено руками
               "Left": null, "Right": { "Tabs": null }, "Bookmarks": null, "CommandHistory": null, "ToolbarOrder": null,
-              "Features": null, "Shares": null, "Connections": null, "ShowHidden": true, }
+              "Shares": null, "Connections": null, "ShowHidden": true, }
             """);
 
         var settings = AppSettings.Load(File_);
@@ -148,7 +149,46 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Empty(settings.CommandHistory);
         Assert.Empty(settings.ToolbarOrder);
         Assert.Empty(settings.Shares);
-        Assert.NotNull(settings.Features);
+    }
+
+    /// <summary>Прапорці версій до 0.5.0 включно (ADR-0011): поле вже нічого не означає, у якому б вигляді не лишилося.</summary>
+    [Theory]
+    [InlineData("{ \"AsyncNavigation\": true }")]
+    [InlineData("{ \"AsyncNavigation\": \"true\" }")]
+    [InlineData("{}")]
+    [InlineData("null")]
+    public void Settings_with_removed_features_are_read_and_saved_without_loss(string features)
+    {
+        File.WriteAllText(File_, $$"""
+            {
+              "Left": { "Tabs": ["C:\\a", "C:\\b"], "ActiveTab": 1, "SortBy": "Date", "SortDesc": true },
+              "Right": { "Tabs": ["D:\\"], "ActiveTab": 0, "SortBy": "Name", "SortDesc": false },
+              "Features": {{features}},
+              "RightPanelActive": true, "ShowHidden": true, "Maximized": true,
+              "Bookmarks": ["C:\\bm"], "CommandHistory": ["dir"]
+            }
+            """);
+
+        var settings = AppSettings.Load(File_);
+        Assert.Null(settings.LoadProblem);
+        settings.Bookmarks.Add(@"C:\new");
+        settings.Save();
+        var back = AppSettings.Load(File_);
+
+        Assert.Null(back.LoadProblem);
+        Assert.Empty(SetAside);
+        Assert.Equal([@"C:\a", @"C:\b"], back.Left.Tabs);
+        Assert.Equal(1, back.Left.ActiveTab);
+        Assert.Equal(SortKey.Date, back.Left.SortBy);
+        Assert.True(back.Left.SortDesc);
+        Assert.Equal([@"D:\"], back.Right.Tabs);
+        Assert.True(back.RightPanelActive);
+        Assert.True(back.ShowHidden);
+        Assert.True(back.Maximized);
+        Assert.Equal([@"C:\bm", @"C:\new"], back.Bookmarks);
+        Assert.Equal(["dir"], back.CommandHistory);
+        // Невідоме поле лишається у файлі: старіша версія прочитає його, як і раніше.
+        Assert.Contains("\"Features\"", File.ReadAllText(File_));
     }
 
     [Fact]

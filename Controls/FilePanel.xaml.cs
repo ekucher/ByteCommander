@@ -31,8 +31,8 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     List<FileItem> allItems = new();
     readonly GitColumn git;
     ObservableCollection<FileItem> items = new();
-    /// <summary>Показаний перегляд: сортування й фільтр панелі (з прапорцем AsyncNavigation — перегляд моделі активної вкладки).</summary>
-    Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
+    /// <summary>Показаний перегляд: сортування й фільтр панелі.</summary>
+    readonly Core.Navigation.PanelView<FileItem> view = new(new NaturalNameComparer());
     readonly Dictionary<SortKey, (GridViewColumn column, string title)> sortColumns;
     readonly DirectoryWatcher watcher = new();
     readonly FolderSizes sizes;
@@ -101,9 +101,9 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     // Стан
     // =====================================================================
 
-    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, FeatureFlags features, PanelSources? sources = null)
+    public void Init(PanelState state, string fallback, Core.Navigation.PanelOptions panelOptions, PanelSources? sources = null)
     {
-        nav = new PanelNavigation(this, panelOptions, features, this.sources = sources);
+        nav = new PanelNavigation(this, panelOptions, this.sources = sources);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
         foreach (var p in OpenableTabs(state.Tabs)) Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
@@ -123,7 +123,6 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     // Навігація
     // =====================================================================
 
-    Core.Navigation.PanelView<FileItem> IPanelNavigationHost.View { get => view; set => view = value; }
     bool IPanelNavigationHost.HasFocus => TakesFocus(IsKeyboardFocusWithin, Keyboard.FocusedElement);
     (string? Name, int Index, bool Focus) IPanelNavigationHost.Cursor => (Selected?.Name, Math.Max(List.SelectedIndex, 0), List.IsKeyboardFocusWithin);
     void IPanelNavigationHost.ShowError(string message) => Prompts.Error(Owner, message);
@@ -169,12 +168,12 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     public void Reload() => nav.Reload();
 
     /// <summary>
-    /// Показати перечитаний поточний каталог: позначки з показаного списку (якщо їх ще не переніс <c>PanelModel</c>)
+    /// Показати перечитаний поточний каталог: позначки з показаного списку
     /// і пораховані розміри каталогів — зі старого.
     /// </summary>
-    void IPanelNavigationHost.ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks)
+    void IPanelNavigationHost.ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx)
     {
-        FileItem.CarryOver(carryMarks ? items : Enumerable.Empty<FileItem>(), allItems, list);
+        FileItem.CarryOver(items, allItems, list);
         allItems = list;
         sizes.Reattach();
         view.SetItems(list);

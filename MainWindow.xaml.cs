@@ -19,7 +19,6 @@ public partial class MainWindow : Window
     readonly AppSettings settings;
     CommandRegistry<Hotkey> commands = null!;
     readonly PanelOptions panelOptions;
-    readonly FeatureFlags features;
     readonly BookmarkList bookmarks;
     readonly DispatcherTimer toastTimer;
     FilePanel active;
@@ -34,14 +33,13 @@ public partial class MainWindow : Window
 
     TransferPreferences Transfer => new(settings.Transfer, settings.Save);
 
-    public MainWindow(AppSettings settings, PanelOptions panelOptions, FeatureFlags features, BookmarkList bookmarks, CommandHistory history,
+    public MainWindow(AppSettings settings, PanelOptions panelOptions, BookmarkList bookmarks, CommandHistory history,
         Core.Archives.ArchiveSession archives, RemoteBrowser remote,
         Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore)
     {
         InitializeComponent();
         this.settings = settings;
         this.panelOptions = panelOptions;
-        this.features = features;
         this.bookmarks = bookmarks;
         this.history = history;
         this.catalog = catalog;
@@ -90,8 +88,8 @@ public partial class MainWindow : Window
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var args = BriefWait.Existing(Environment.GetCommandLineArgs().Skip(1), a => Platform.Windows.UncPath.IsUnc(a) || LocalPaths.DirectoryExists(a));
 
-        LeftPanel.Init(settings.Left, home, panelOptions, features, fileCmd.PanelSources);
-        RightPanel.Init(settings.Right, sys, panelOptions, features, fileCmd.PanelSources);
+        LeftPanel.Init(settings.Left, home, panelOptions, fileCmd.PanelSources);
+        RightPanel.Init(settings.Right, sys, panelOptions, fileCmd.PanelSources);
         if (args.Count > 0) LeftPanel.Navigate(args[0]);
         if (args.Count > 1) RightPanel.Navigate(args[1]);
 

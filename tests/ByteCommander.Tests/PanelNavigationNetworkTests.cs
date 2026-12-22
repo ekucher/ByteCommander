@@ -12,13 +12,11 @@ namespace ByteCommander.Tests;
 [Collection(nameof(NetworkTestsRunAlone))]
 public sealed class PanelNavigationNetworkTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Navigate_ReturnsBeforeTheServerAnswers(bool useModel)
+    [Fact]
+    public async Task Navigate_ReturnsBeforeTheServerAnswers()
     {
         using var answer = new ManualResetEventSlim();
-        var run = new Run(useModel, _ => { answer.Wait(TimeSpan.FromSeconds(10)); return Folder("a.txt"); });
+        var run = new Run(_ => { answer.Wait(TimeSpan.FromSeconds(10)); return Folder("a.txt"); });
 
         run.Do(n => n.Navigate(@"\\nas\video"));
 
@@ -29,13 +27,11 @@ public sealed class PanelNavigationNetworkTests
         Assert.Empty(run.Panel.Errors);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MappedDrive_IsReadInTheBackground(bool useModel)
+    [Fact]
+    public async Task MappedDrive_IsReadInTheBackground()
     {
         using var answer = new ManualResetEventSlim();
-        var run = new Run(useModel, _ => { answer.Wait(TimeSpan.FromSeconds(10)); return Folder("a.txt"); }, isNetwork: OnZ);
+        var run = new Run(_ => { answer.Wait(TimeSpan.FromSeconds(10)); return Folder("a.txt"); }, isNetwork: OnZ);
 
         run.Do(n => n.Navigate(@"Z:\video"));
 
@@ -50,7 +46,7 @@ public sealed class PanelNavigationNetworkTests
     public async Task CancelNavigation_StaysInTheShownFolder()
     {
         using var answer = new ManualResetEventSlim();
-        var run = new Run(false, p =>
+        var run = new Run(p =>
         {
             if (p.Contains("slow", StringComparison.Ordinal)) answer.Wait(TimeSpan.FromSeconds(10));
             return Folder("a.txt");
@@ -78,7 +74,7 @@ public sealed class PanelNavigationNetworkTests
     {
         bool loggedOn = false;
         int prompts = 0;
-        var run = new Run(false, _ => loggedOn ? Folder("a.txt") : throw new UnauthorizedAccessException(),
+        var run = new Run(_ => loggedOn ? Folder("a.txt") : throw new UnauthorizedAccessException(),
             connect: _ => { prompts++; loggedOn = true; return 0; });
 
         run.Do(n => n.Navigate(@"\\nas\video"));
@@ -94,7 +90,7 @@ public sealed class PanelNavigationNetworkTests
     [Fact]
     public async Task Navigate_CancelledLogon_ShowsTheOriginalError()
     {
-        var run = new Run(false, _ => throw new UnauthorizedAccessException("немає доступу"),
+        var run = new Run(_ => throw new UnauthorizedAccessException("немає доступу"),
             connect: _ => NetworkShares.ErrorCancelled);
 
         run.Do(n => n.Navigate(@"\\nas\video"));
@@ -108,7 +104,7 @@ public sealed class PanelNavigationNetworkTests
     public async Task Refresh_SelectsTheRequestedEntryFromTheNewListing()
     {
         var files = new[] { "a.txt" };
-        var run = new Run(false, _ => Folder(files));
+        var run = new Run(_ => Folder(files));
         run.Do(n => n.Navigate(@"\\nas\video"));
         await run.SettleAsync(() => run.Panel.Shown > 0);
 
@@ -122,7 +118,7 @@ public sealed class PanelNavigationNetworkTests
     [Fact]
     public async Task ShareList_HidesAdminSharesAndHasNoParent()
     {
-        var run = new Run(false, _ =>
+        var run = new Run(_ =>
         [
             new DirectoryEntry("video", @"\\nas\video", true, ShareType: 0),
             new DirectoryEntry("C$", @"\\nas\C$", true, ShareType: 0x80000000),
@@ -152,12 +148,10 @@ public sealed class PanelNavigationNetworkTests
         Assert.Equal(1, prompts);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task NavigateTyped_FilePath_OpensItsFolderOnTheFile(bool useModel)
+    [Fact]
+    public async Task NavigateTyped_FilePath_OpensItsFolderOnTheFile()
     {
-        var run = new Run(useModel, _ => Folder("a.txt"), isFile: p => p.EndsWith("a.txt", StringComparison.Ordinal));
+        var run = new Run(_ => Folder("a.txt"), isFile: p => p.EndsWith("a.txt", StringComparison.Ordinal));
 
         run.Do(n => n.NavigateTyped(@"\\nas\video\a.txt"));
         await run.SettleAsync(() => run.Panel.Shown > 0);
@@ -172,7 +166,7 @@ public sealed class PanelNavigationNetworkTests
         using var answer = new ManualResetEventSlim();
         using var started = new ManualResetEventSlim();
         using var checkedOnServer = new ManualResetEventSlim();
-        var run = new Run(false, _ => Folder("a.txt"), isFile: p =>
+        var run = new Run(_ => Folder("a.txt"), isFile: p =>
         {
             if (!p.Contains("slow", StringComparison.Ordinal)) return false;
             started.Set();
@@ -209,13 +203,11 @@ public sealed class PanelNavigationNetworkTests
         Assert.Equal(0, prompts);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Refresh_DeletedFolderTree_ClimbsToTheNearestExistingOne(bool useModel)
+    [Fact]
+    public async Task Refresh_DeletedFolderTree_ClimbsToTheNearestExistingOne()
     {
         bool deleted = false;
-        var run = new Run(useModel, p => deleted && p.StartsWith(@"\\nas\video\a", StringComparison.Ordinal)
+        var run = new Run(p => deleted && p.StartsWith(@"\\nas\video\a", StringComparison.Ordinal)
             ? throw new DirectoryNotFoundException()
             : Folder("x.txt"));
         run.Do(n => n.Navigate(@"\\nas\video\a\b"));
@@ -228,12 +220,10 @@ public sealed class PanelNavigationNetworkTests
         Assert.Empty(run.Panel.Errors);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OpenTab_PathWithTrailingSeparator_ShowsIt(bool useModel)
+    [Fact]
+    public async Task OpenTab_PathWithTrailingSeparator_ShowsIt()
     {
-        var run = new Run(useModel, _ => Folder("a.txt"));
+        var run = new Run(_ => Folder("a.txt"));
         run.Panel.ActiveTab.Location = @"\\nas\video\folder\";
 
         run.Do(n => n.OpenTab(run.Panel.ActiveTab));
@@ -267,13 +257,13 @@ public sealed class PanelNavigationNetworkTests
         readonly Queue context = new();
         readonly PanelNavigation nav;
 
-        public Run(bool useModel, Func<string, IReadOnlyList<DirectoryEntry>> read, Func<string, int>? connect = null,
+        public Run(Func<string, IReadOnlyList<DirectoryEntry>> read, Func<string, int>? connect = null,
             Func<string, bool>? isFile = null, Func<string, bool>? isNetwork = null)
         {
             var logon = new NetworkLogon(() => IntPtr.Zero, (target, _) => connect!(target), canList: _ => false);
             var session = new ArchiveSession(System.Text.Encoding.UTF8, new NoStore(), (_, _) => null);
             var sources = new PanelSources(session, _ => { }, Folders: new FolderBrowser(logon, read, isFile ?? (_ => false), isNetwork));
-            nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources);
+            nav = new PanelNavigation(Panel, new PanelOptions(), sources);
         }
 
         public Panel Panel { get; } = new();
@@ -334,7 +324,6 @@ public sealed class PanelNavigationNetworkTests
         public PanelTab ActiveTab { get; } = new();
         public bool HasFocus => false;
         public (string? Name, int Index, bool Focus) Cursor => (null, 0, false);
-        public PanelView<FileItem> View { get; set; } = new(new NaturalNameComparer());
 
         public void ShowDirectory(string full, List<FileItem> list, string? selectName, bool focus, bool changed)
         {
@@ -344,7 +333,7 @@ public sealed class PanelNavigationNetworkTests
             Shown++;
         }
 
-        public void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx, bool carryMarks) => Selected = curName;
+        public void ShowRefreshed(List<FileItem> list, string? curName, bool focus, int curIdx) => Selected = curName;
         public void ShowError(string message) => Errors.Add(message);
         public void ShowStatus(string message, bool clear) => Status = message;
     }

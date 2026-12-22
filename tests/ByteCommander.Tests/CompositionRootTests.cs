@@ -38,36 +38,6 @@ public class CompositionRootTests
     }
 
     [Fact]
-    public void Features_are_registered_from_settings_as_singleton()
-    {
-        var settings = new AppSettings();
-        settings.Features.AsyncNavigation = true;
-
-        using var provider = CompositionRoot.Build(settings);
-
-        var features = provider.GetRequiredService<FeatureFlags>();
-        Assert.Same(settings.Features, features);
-        Assert.Same(features, provider.GetRequiredService<FeatureFlags>());
-        Assert.True(features.AsyncNavigation);
-    }
-
-    [Fact]
-    public void Features_default_to_disabled()
-    {
-        using var provider = CompositionRoot.Build(new AppSettings());
-
-        Assert.False(provider.GetRequiredService<FeatureFlags>().AsyncNavigation);
-    }
-
-    [Fact]
-    public void Null_features_in_settings_resolve_to_defaults()
-    {
-        using var provider = CompositionRoot.Build(new AppSettings { Features = null! });
-
-        Assert.False(provider.GetRequiredService<FeatureFlags>().AsyncNavigation);
-    }
-
-    [Fact]
     public void Core_does_not_reference_the_container()
     {
         var refs = typeof(PanelOptions).Assembly.GetReferencedAssemblies().Select(a => a.Name);
