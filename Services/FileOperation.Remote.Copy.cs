@@ -205,10 +205,7 @@ public sealed partial class FileOperation
     void Upload(RemoteRun run, Func<Stream> open, Node target, DateTime modified, Action<int> count, bool overwrite = true)
     {
         var at = target.Remote!;
-        // Не розрізати сурогатну пару: половинка в UTF-8 стала б іншим іменем, і тимчасовий файл загубився б.
-        int cut = at.Name.Length > 60 ? (char.IsHighSurrogate(at.Name[59]) ? 59 : 60) : at.Name.Length;
-        var name = at.Name[..cut];
-        var tmp = target.Parent!.Child($".{name}.{Guid.NewGuid():N}.bctmp").Remote!;
+        var tmp = target.Parent!.Child(AtomicWrite.TempNameFor(at.Name)).Remote!;
         bool renaming = false;
         try
         {
