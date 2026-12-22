@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ByteCommander.Services;
@@ -73,35 +72,35 @@ public sealed class AppSettings
     /// <summary>Збережені SMB-шари (ADR-0024); паролі — в диспетчері облікових даних Windows.</summary>
     public List<Core.Vfs.ShareProfile> Shares { get; set; } = new();
 
-    static string FilePath => Path.Combine(
+    static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    SettingsFile? file;
 
-    public static AppSettings Load()
+    /// <summary>Що сталося під час читання (пошкоджений чи недоступний файл); null — усе гаразд.</summary>
+    [JsonIgnore]
+    public string? LoadProblem { get; private set; }
+
+    /// <summary>Зберегти не вдалося; аргумент — причина. Та сама причина поспіль удруге не повідомляється.</summary>
+    public event Action<string>? SaveFailed;
+    string? lastFailure;
+
+    public static AppSettings Load() => Load(DefaultPath);
+
+    internal static AppSettings Load(string path)
     {
-        try
-        {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
-        }
-        catch
-        {
-            // пошкоджений файл налаштувань — стартуємо з типових
-        }
-        return new AppSettings();
+        var file = new SettingsFile(path);
+        var settings = file.Read(out var problem);
+        settings.file = file;
+        settings.LoadProblem = problem;
+        return settings;
     }
 
     public void Save()
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
-        }
-        catch
-        {
-            // не критично
-        }
+        file ??= new SettingsFile(DefaultPath);
+        var failure = file.Write(this);
+        if (failure != null && failure != lastFailure) SaveFailed?.Invoke(failure);
+        lastFailure = failure;
     }
 }

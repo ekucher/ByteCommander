@@ -1,0 +1,214 @@
+using System.Text.Json;
+using ByteCommander.Core.Vfs;
+using ByteCommander.Services;
+
+namespace ByteCommander.Tests;
+
+/// <summary>settings.json не губиться: атомарний запис, резервна копія, пошкоджений і недоступний файл (F-02).</summary>
+public sealed class SettingsFileTests : IDisposable
+{
+    readonly string dir = Directory.CreateTempSubdirectory("bc-settings-").FullName;
+
+    string File_ => Path.Combine(dir, "settings.json");
+    string Backup => File_ + ".bak";
+    string[] SetAside => Directory.GetFiles(dir, "settings.json.broken-*");
+
+    public void Dispose()
+    {
+        foreach (var f in Directory.GetFiles(dir)) File.SetAttributes(f, FileAttributes.Normal);
+        Directory.Delete(dir, recursive: true);
+    }
+
+    AppSettings WithServers(params string[] names)
+    {
+        var settings = AppSettings.Load(File_);
+        foreach (var name in names) settings.Connections.Add(new() { Name = name, Host = name, User = "u" });
+        settings.Save();
+        return settings;
+    }
+
+    static string[] Servers(AppSettings settings) => settings.Connections.Select(c => c.Name).ToArray();
+
+    [Fact]
+    public void Missing_file_gives_defaults_without_a_problem()
+    {
+        var settings = AppSettings.Load(File_);
+
+        Assert.Null(settings.LoadProblem);
+        Assert.Empty(settings.Connections);
+        Assert.Empty(Directory.GetFiles(dir));
+    }
+
+    [Fact]
+    public void Save_keeps_previous_version_and_leaves_no_temporary_files()
+    {
+        var settings = WithServers("one");
+        settings.Connections.Add(new() { Name = "two", Host = "two" });
+        settings.Save();
+
+        Assert.Equal(["one", "two"], Servers(AppSettings.Load(File_)));
+        Assert.DoesNotContain("two", File.ReadAllText(Backup));
+        Assert.Empty(Directory.GetFiles(dir, "*.bctmp"));
+    }
+
+    [Fact]
+    public void Unchanged_settings_do_not_displace_the_backup()
+    {
+        var settings = WithServers("one");
+        settings.Connections.Add(new() { Name = "two", Host = "two" });
+        settings.Save();
+        var backup = File.ReadAllText(Backup);
+
+        settings.Save();
+
+        Assert.Equal(backup, File.ReadAllText(Backup));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{ \"Connections\": [ { \"Name\": \"o")]
+    [InlineData("\0\0\0\0\0\0\0\0")]
+    public void Broken_file_is_set_aside_and_backup_is_restored(string broken)
+    {
+        WithServers("one").Save();
+        File.Copy(File_, Backup, overwrite: true);
+        File.WriteAllText(File_, broken);
+
+        var settings = AppSettings.Load(File_);
+        settings.Save();
+
+        Assert.Contains("резервної копії", settings.LoadProblem);
+        Assert.Equal(["one"], Servers(settings));
+        Assert.Equal(["one"], Servers(AppSettings.Load(File_)));
+        Assert.Equal(broken, File.ReadAllText(Assert.Single(SetAside)));
+    }
+
+    [Fact]
+    public void Broken_file_without_backup_gives_defaults_but_survives()
+    {
+        File.WriteAllText(File_, "{ зіпсовано");
+
+        var settings = AppSettings.Load(File_);
+        settings.Save();
+
+        Assert.NotNull(settings.LoadProblem);
+        Assert.Equal("{ зіпсовано", File.ReadAllText(Assert.Single(SetAside)));
+        Assert.Null(AppSettings.Load(File_).LoadProblem);
+    }
+
+    [Fact]
+    public void Broken_file_does_not_displace_good_backup()
+    {
+        WithServers("one").Save();
+        File.Copy(File_, Backup, overwrite: true);
+        File.WriteAllText(File_, "{");
+
+        AppSettings.Load(File_).Save();
+
+        Assert.Contains("one", File.ReadAllText(Backup));
+    }
+
+    [Fact]
+    public void Unreadable_field_loses_only_itself()
+    {
+        // Протокол і тема з новішої версії, прапорець у лапках (застереження ADR-0011).
+        File.WriteAllText(File_, """
+            { "Theme": "Neon", "Features": { "AsyncNavigation": "true" }, "Bookmarks": ["C:\\bm"],
+              "Connections": [ { "Name": "ssh", "Protocol": "Sftp", "Host": "a" }, { "Name": "s3", "Protocol": "S3", "Host": "b" } ],
+              "Shares": [ { "Name": "nas", "Path": "\\\\nas\\data" } ] }
+            """);
+
+        var settings = AppSettings.Load(File_);
+
+        Assert.Equal(["ssh"], Servers(settings));
+        Assert.Equal([@"C:\bm"], settings.Bookmarks);
+        Assert.Equal("nas", Assert.Single(settings.Shares).Name);
+        Assert.Contains("Theme", settings.LoadProblem);
+        Assert.Contains("Connections (1 з 2)", settings.LoadProblem);
+        Assert.Contains("S3", File.ReadAllText(Assert.Single(SetAside)));
+    }
+
+    [Fact]
+    public void Comments_trailing_commas_and_nulls_are_accepted()
+    {
+        File.WriteAllText(File_, """
+            { // правлено руками
+              "Left": null, "Right": { "Tabs": null }, "Bookmarks": null, "CommandHistory": null, "ToolbarOrder": null,
+              "Features": null, "Shares": null, "Connections": null, "ShowHidden": true, }
+            """);
+
+        var settings = AppSettings.Load(File_);
+
+        Assert.Null(settings.LoadProblem);
+        Assert.True(settings.ShowHidden);
+        Assert.Empty(settings.Left.Tabs);
+        Assert.Empty(settings.Right.Tabs);
+        Assert.Empty(settings.Bookmarks);
+        Assert.Empty(settings.CommandHistory);
+        Assert.Empty(settings.ToolbarOrder);
+        Assert.Empty(settings.Shares);
+        Assert.NotNull(settings.Features);
+    }
+
+    [Fact]
+    public void Locked_file_is_not_overwritten_with_defaults()
+    {
+        WithServers("one");
+        var before = File.ReadAllText(File_);
+
+        AppSettings settings;
+        using (new FileStream(File_, FileMode.Open, FileAccess.Read, FileShare.None))
+            settings = AppSettings.Load(File_);
+        string? failure = null;
+        settings.SaveFailed += reason => failure = reason;
+        settings.Save();
+
+        Assert.NotNull(settings.LoadProblem);
+        Assert.NotNull(failure);
+        Assert.Equal(before, File.ReadAllText(File_));
+    }
+
+    [Fact]
+    public void Failed_save_is_reported_once_and_keeps_the_file()
+    {
+        var settings = WithServers("one");
+        var before = File.ReadAllText(File_);
+        var failures = new List<string>();
+        settings.SaveFailed += failures.Add;
+        settings.Window = new() { Width = double.PositiveInfinity };
+
+        settings.Save();
+        settings.Save();
+
+        Assert.Single(failures);
+        Assert.Equal(before, File.ReadAllText(File_));
+        Assert.Empty(Directory.GetFiles(dir, "*.bctmp"));
+    }
+
+    [Fact]
+    public void Read_only_file_stays_as_it_is()
+    {
+        var settings = WithServers("one");
+        var before = File.ReadAllText(File_);
+        File.SetAttributes(File_, FileAttributes.ReadOnly);
+        string? failure = null;
+        settings.SaveFailed += reason => failure = reason;
+        settings.ShowHidden = true;
+
+        settings.Save();
+
+        Assert.NotNull(failure);
+        Assert.Equal(before, File.ReadAllText(File_));
+    }
+
+    [Fact]
+    public void Service_members_do_not_get_into_the_file()
+    {
+        WithServers("one");
+        using var document = JsonDocument.Parse(File.ReadAllText(File_));
+
+        Assert.False(document.RootElement.TryGetProperty("LoadProblem", out _));
+        Assert.Equal(["one"], document.RootElement.GetProperty("Connections").EnumerateArray().Select(c => c.GetProperty("Name").GetString()));
+    }
+}
