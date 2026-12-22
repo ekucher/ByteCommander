@@ -139,7 +139,7 @@ public sealed class LocalFileProviderTests : IDisposable
     {
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => provider.ListAsync(temp.At("нема"), None));
         await Assert.ThrowsAsync<FileNotFoundException>(() => provider.DownloadAsync(temp.At("нема"), new MemoryStream(), None));
-        await Assert.ThrowsAsync<FileNotFoundException>(() => provider.OpenReadAsync(temp.At("нема"), None));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => LocalFileProvider.OpenReadAsync(temp.At("нема"), None));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class LocalFileProviderTests : IDisposable
     {
         var path = temp.File("f", "початок і решта");
         var start = new byte[14];
-        await using (var file = await provider.OpenReadAsync(path, None))
+        await using (var file = await LocalFileProvider.OpenReadAsync(path, None))
         {
             await file.ReadExactlyAsync(start);
             Assert.Equal("початок", System.Text.Encoding.UTF8.GetString(start));
@@ -155,7 +155,7 @@ public sealed class LocalFileProviderTests : IDisposable
             await file.ReadExactlyAsync(start);
         }
         Assert.Equal("початок", System.Text.Encoding.UTF8.GetString(start));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provider.OpenReadAsync(path, new CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => LocalFileProvider.OpenReadAsync(path, new CancellationToken(true)));
     }
 
     [Fact]

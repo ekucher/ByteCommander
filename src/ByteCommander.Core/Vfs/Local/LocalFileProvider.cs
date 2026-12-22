@@ -50,7 +50,7 @@ public sealed class LocalFileProvider : IFileReader
     /// Відкриває файл на читання, не заважаючи іншим програмам його писати, перейменовувати чи видаляти. Споживач бере
     /// стільки, скільки йому треба, і сам закриває потік. Поки система відкриває файл, скасування не діє.
     /// </summary>
-    public Task<Stream> OpenReadAsync(string path, CancellationToken ct) => Task.Run<Stream>(() =>
+    public static Task<Stream> OpenReadAsync(string path, CancellationToken ct) => Task.Run<Stream>(() =>
         new FileStream(Exact(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1,
             FileOptions.Asynchronous | FileOptions.SequentialScan), ct);
 
