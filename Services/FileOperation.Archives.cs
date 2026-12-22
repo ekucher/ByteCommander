@@ -61,7 +61,7 @@ public sealed partial class FileOperation
             var crc = new Crc32();
             using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write))
             {
-                Pump(input, output, ct, crc);
+                Pump(input, output, ct, crc, e.Size);
                 // Бібліотека цього не перевіряє: пошкоджені дані замінили б справний файл.
                 if (output.Length != e.Size || (e.Crc != 0 && crc.Value != e.Crc))
                     throw new InvalidDataException("дані в архіві пошкоджені (не збігається контрольна сума)");
@@ -91,7 +91,7 @@ public sealed partial class FileOperation
 
     string? SafeTarget(string root, string relative, string name, bool isDirectory)
     {
-        if (relative.Split('/', '\\').Any(IsReservedName) || EntryTarget(root, relative) is not { } target)
+        if (EntryTarget(root, relative) is not { } target)
         {
             Errors.Add($"{name}: небезпечне ім’я в архіві — пропущено");
             return null;
@@ -109,7 +109,7 @@ public sealed partial class FileOperation
     {
         var stem = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
         return stem is "CON" or "PRN" or "AUX" or "NUL"
-               || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) && char.IsAsciiDigit(stem[3]));
+               || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) && (char.IsAsciiDigit(stem[3]) || stem[3] is '¹' or '²' or '³'));
     }
 
     static IEnumerable<string> Directories(ArchiveIndex index, IReadOnlyList<string> selected, string baseDir)

@@ -237,6 +237,26 @@ public sealed class FileOperationTests(TestWorkspace ws)
     }
 
     [Fact]
+    public void Unpack_DeviceNames_AreSkipped()
+    {
+        var d = ws.Fresh(nameof(Unpack_DeviceNames_AreSkipped));
+        var zip = Path.Combine(d, "dev.zip");
+        var outDir = Path.Combine(d, "out");
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
+            foreach (var name in new[] { "NUL", "sub/com1.log", "LPT¹", "good.txt" })
+            {
+                using var w = new StreamWriter(z.CreateEntry(name).Open());
+                w.Write("x");
+            }
+
+        var op = Op(ConflictChoice.Overwrite);
+        op.Unpack([zip], outDir, default);
+
+        Assert.Equal(3, op.Errors.Count);
+        Assert.Equal(["good.txt"], Directory.GetFiles(outDir, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public void Unpack_ZipSlipEntry_IsSkipped()
     {
         var d = ws.Fresh(nameof(Unpack_ZipSlipEntry_IsSkipped));

@@ -133,6 +133,7 @@ public sealed partial class FileOperation
 
         var root = Path.GetFullPath(destDir).TrimEnd('\\') + "\\";
         Directory.CreateDirectory(root);
+        EnsureFreeSpace(root, st.TotalBytes);
         st.Phase = "Розпакування";
         foreach (var z in zips)
         {
@@ -174,7 +175,7 @@ public sealed partial class FileOperation
                             using (var input = e.Open())
                             using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write))
                             {
-                                Pump(input, output, ct, crc);
+                                Pump(input, output, ct, crc, e.Length);
                                 // .NET сам цього не перевіряє: пошкоджені дані замінили б справний файл.
                                 if (output.Length != e.Length || crc.Value != e.Crc32)
                                     throw new InvalidDataException("дані в архіві пошкоджені (не збігається контрольна сума)");
@@ -197,10 +198,13 @@ public sealed partial class FileOperation
     }
 
     /// <summary>
-    /// Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/> або в іменований потік.
+    /// Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/>, в іменований потік
+    /// або на пристрій (NUL, COM1).
     /// </summary>
     static string? EntryTarget(string root, string name)
     {
+        // Чи перетворить GetFullPath «NUL» на пристрій, залежить від версії Windows, тому перевіряємо самі.
+        if (name.Split('/', '\\').Any(IsReservedName)) return null;
         // Нормалізуємо відносно умовного кореня: так «..» і абсолютні шляхи видно незалежно від виду root.
         const string Probe = @"C:\bytecommander-unpack-root\";
         var full = Path.GetFullPath(Path.Combine(Probe, name));
