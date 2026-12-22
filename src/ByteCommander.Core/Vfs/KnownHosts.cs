@@ -69,6 +69,16 @@ public sealed class KnownHosts(string ownFile, params string[] otherFiles)
     public IReadOnlyList<string> Types(string host, int port) =>
         Lines(HostName(host, port)).Where(l => l.Marker.Length == 0).Select(l => l.Type).Distinct().ToList();
 
+    /// <summary>
+    /// Запитання про ще невідомий ключ. Відомі типи пропонуються серверу першими, тож ключ іншого типу означає,
+    /// що сервер більше не має жодного з відомих ключів: це не схоже на перше підключення, і про це слід попередити.
+    /// </summary>
+    internal string NewKeyQuestion(string host, int port, string shown) =>
+        Types(host, port) is { Count: > 0 } types
+            ? $"УВАГА: сервер показав ключ іншого типу, ніж відомі раніше ({string.Join(", ", types)}). "
+              + $"Можливо, його переналаштовано, а можливо, з’єднання перехоплено:\n{shown}\n\nЗвірте відбиток з адміністратором сервера."
+            : $"Ключ сервера ще невідомий:\n{shown}";
+
     public void Add(string host, int port, byte[] key) =>
         AppendLine(ownFile, $"{HostName(host, port)} {KeyType(key)} {Convert.ToBase64String(key)}");
 

@@ -1,6 +1,4 @@
-using System.Net.Security;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using FluentFTP;
 using FluentFTP.Exceptions;
 
@@ -33,14 +31,8 @@ public sealed class FtpProvider : IFileProvider
         Exception? refused = null;
         client.ValidateCertificate += (_, e) =>
         {
-            var endpoint = $"{profile.Host}:{profile.Port}";
-            var print = Convert.ToHexString(SHA256.HashData(e.Certificate.GetRawCertData()));
-            var entry = $"{endpoint} {print}";
-            e.Accept = e.PolicyErrors == SslPolicyErrors.None || (File.Exists(trustFile) && File.ReadLines(trustFile).Contains(entry));
-            if (e.Accept) return;
-            refused = new RemoteTrustException(
-                $"Сертифікат сервера не пройшов перевірку ({e.PolicyErrors}):\n{endpoint}\n{e.Certificate.Subject}\nSHA256 {print}",
-                () => KnownHosts.AppendLine(trustFile, entry));
+            refused = CertificateTrust.Check(profile.Host, profile.Port, e.Certificate, e.PolicyErrors, trustFile);
+            e.Accept = refused == null;
         };
 
         try

@@ -151,4 +151,14 @@ public sealed class VfsKnownHostsTests : IDisposable
         Assert.Equal(HostKeyStatus.Trusted, hosts.Check("first", 22, A));
         Assert.Equal(HostKeyStatus.Trusted, hosts.Check("second", 22, B));
     }
+
+    [Fact]
+    public void New_key_question_warns_when_server_was_known_with_other_key_type()
+    {
+        var hosts = Hosts(Line("h.test", A));
+
+        Assert.Equal(HostKeyStatus.Unknown, hosts.Check("h.test", 22, Rsa));
+        Assert.Contains("ssh-ed25519", hosts.NewKeyQuestion("h.test", 22, "ssh-rsa SHA256:x"));
+        Assert.DoesNotContain("УВАГА", hosts.NewKeyQuestion("new.test", 22, "ssh-rsa SHA256:x"));
+    }
 }
