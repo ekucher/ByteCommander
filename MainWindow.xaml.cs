@@ -73,6 +73,7 @@ public partial class MainWindow : Window
         UpdateHiddenButton();
         ReorderableColumn.Attach(MiddleColumn, settings.ToolbarOrder, order => { settings.ToolbarOrder = order; settings.Save(); });
         WindowPlacement.Restore(this, settings);
+        settings.SaveFailed += problem => Prompts.Error(this, problem);
     }
 
     // =====================================================================
@@ -81,6 +82,7 @@ public partial class MainWindow : Window
 
     void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        if (settings.LoadProblem is { } problem) Prompts.Error(this, problem);
         buttonBars.ReportLoadProblem();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var sys = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
