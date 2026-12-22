@@ -117,6 +117,29 @@ public sealed class ArchiveExtractTests : IDisposable
     }
 
     [Fact]
+    public void Entry_larger_than_declared_is_stopped_at_declared_size()
+    {
+        // Заявлено 1000 байтів, насправді 8 МіБ: без межі на диск записалося б усе, а помилка з’явилася б аж потім.
+        var zipPath = Out("bomb.zip");
+        using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        using (var s = zip.CreateEntry("a.txt").Open())
+            s.Write(new byte[8 << 20]);
+        var bytes = File.ReadAllBytes(zipPath);
+        int central = bytes.AsSpan().LastIndexOf(new byte[] { 0x50, 0x4B, 1, 2 });
+        BitConverter.GetBytes(1000).CopyTo(bytes, 22);              // розмір у локальному заголовку
+        BitConverter.GetBytes(1000).CopyTo(bytes, central + 24);    // і в центральному каталозі
+        File.WriteAllBytes(zipPath, bytes);
+
+        var state = new ProgressState();
+        var op = new FileOperation(state, (_, _) => ConflictChoice.Overwrite);
+        op.Extract(Session(), zipPath, [], "", Out("bomb"), default);
+
+        Assert.Single(op.Errors);
+        Assert.Empty(Directory.GetFiles(Out("bomb")));
+        Assert.True(state.DoneBytes <= 1000, $"записано {state.DoneBytes} байтів");
+    }
+
+    [Fact]
     public void Panel_lists_archive_like_a_directory()
     {
         var archive = Out("data.mdz");

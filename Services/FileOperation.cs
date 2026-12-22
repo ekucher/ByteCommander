@@ -336,7 +336,8 @@ public sealed partial class FileOperation
         return lost;
     }
 
-    void Pump(Stream input, Stream output, CancellationToken ct, Crc32? crc = null)
+    /// <param name="limit">Скільки байтів дозволено записати: розмір, заявлений в архіві. Більше — «бомба» або пошкодження.</param>
+    void Pump(Stream input, Stream output, CancellationToken ct, Crc32? crc = null, long limit = long.MaxValue)
     {
         var buf = ArrayPool<byte>.Shared.Rent(1 << 20);
         try
@@ -345,6 +346,8 @@ public sealed partial class FileOperation
             while ((n = input.Read(buf, 0, buf.Length)) > 0)
             {
                 ct.ThrowIfCancellationRequested();
+                if (n > limit) throw new InvalidDataException("даних більше, ніж заявлено в архіві — розпакування зупинено");
+                limit -= n;
                 output.Write(buf, 0, n);
                 crc?.Append(buf.AsSpan(0, n));
                 st.DoneBytes += n;

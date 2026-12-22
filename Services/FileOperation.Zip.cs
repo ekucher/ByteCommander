@@ -12,6 +12,7 @@ public sealed partial class FileOperation
         st.Phase = "Підрахунок…";
         var entries = new List<(string full, string rel, bool dir)>();
         var unread = new List<string>();
+        var links = new List<string>();
         foreach (var raw in sources)
         {
             var s = Path.GetFullPath(Exact(raw)).TrimEnd('\\');
@@ -46,6 +47,12 @@ public sealed partial class FileOperation
                 foreach (var d in dirs)
                 {
                     var full = Exact(d.FullName);
+                    // Як і під час копіювання: вкладене посилання може вести на інший диск або назад у цей самий каталог.
+                    if (IsLink(full))
+                    {
+                        links.Add($"{full}: символьне посилання / точку з’єднання пропущено");
+                        continue;
+                    }
                     entries.Add((full, Rel(full) + "/", true));
                     if (depth >= SharedFile.DeepScan.MaxRecursionDepth) unread.Add($"{full}: надто глибока вкладеність");
                     else Walk(new DirectoryInfo(full), depth + 1);
@@ -108,6 +115,7 @@ public sealed partial class FileOperation
                 throw new IOException("Архів не замінено, бо не всі файли вдалося прочитати. Попередній архів залишено.\n\n"
                                       + string.Join("\n", unread.Take(15)));
         });
+        Errors.AddRange(links);
         Errors.AddRange(unread);
     }
 
@@ -133,6 +141,7 @@ public sealed partial class FileOperation
 
         var root = Path.GetFullPath(destDir).TrimEnd('\\') + "\\";
         Directory.CreateDirectory(root);
+        EnsureFreeSpace(root, st.TotalBytes);
         st.Phase = "Розпакування";
         foreach (var z in zips)
         {
@@ -174,7 +183,7 @@ public sealed partial class FileOperation
                             using (var input = e.Open())
                             using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write))
                             {
-                                Pump(input, output, ct, crc);
+                                Pump(input, output, ct, crc, e.Length);
                                 // .NET сам цього не перевіряє: пошкоджені дані замінили б справний файл.
                                 if (output.Length != e.Length || crc.Value != e.Crc32)
                                     throw new InvalidDataException("дані в архіві пошкоджені (не збігається контрольна сума)");
@@ -197,10 +206,13 @@ public sealed partial class FileOperation
     }
 
     /// <summary>
-    /// Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/> або в іменований потік.
+    /// Куди розпакувати запис архіву; null — запис вказує за межі каталогу <paramref name="root"/>, в іменований потік
+    /// або на пристрій (NUL, COM1).
     /// </summary>
     static string? EntryTarget(string root, string name)
     {
+        // Чи перетворить GetFullPath «NUL» на пристрій, залежить від версії Windows, тому перевіряємо самі.
+        if (name.Split('/', '\\').Any(IsReservedName)) return null;
         // Нормалізуємо відносно умовного кореня: так «..» і абсолютні шляхи видно незалежно від виду root.
         const string Probe = @"C:\bytecommander-unpack-root\";
         var full = Path.GetFullPath(Path.Combine(Probe, name));
