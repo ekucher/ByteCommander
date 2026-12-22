@@ -248,6 +248,11 @@ sealed class ButtonBarCommands
     async void Launch(BarButton button, string[]? dropped)
     {
         var panel = active();
+        if (panel.IsNavigating)
+        {
+            toast("Каталог ще відкривається. Esc — скасувати перехід");
+            return;
+        }
         var path = panel.CurrentPath;
         var otherPath = other().CurrentPath;
         var current = panel.CurrentItem is { IsVirtual: false, Name: not ".." } item ? item.Name : null;

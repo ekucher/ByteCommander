@@ -30,16 +30,16 @@ sealed partial class FileCommands
         sweeper.Start();
     }
 
-    NetworkBrowser? network;
+    FolderBrowser? folders;
 
     /// <summary>Спільний для обох панелей; вікно входу належить головному вікну.</summary>
-    NetworkBrowser Network => network ??= new(new NetworkLogon(() => new WindowInteropHelper(owner).Handle,
+    FolderBrowser Folders => folders ??= new(new NetworkLogon(() => new WindowInteropHelper(owner).Handle,
         saved: path => catalog.Shares?.CredentialFor(path)));
 
     public PanelSources PanelSources => new(archives,
         item => _ = item.IsRemote ? OpenFromServer(item, RemoteOpen.Run) : OpenFromArchive(item, view: false), remote, item => TryVerify(item) || TryPreview(item),
         downloaded.OriginOf,
-        Network);
+        Folders);
 
     /// <summary>Обгортає команди: усередині архіву (він лише для читання) замість змін — пояснення.</summary>
     public Dictionary<string, Action> Guard(Dictionary<string, Action> actions)
@@ -61,7 +61,7 @@ sealed partial class FileCommands
             if (active().CurrentItem is not { IsArchiveEntry: true } item) view();
             else if (!item.IsDirectory) _ = OpenFromArchive(item, view: true);
         };
-        return GuardShareList(GuardRemote(actions));
+        return GuardNavigation(GuardShareList(GuardRemote(actions)), () => active().IsNavigating, () => other().IsNavigating, showToast);
     }
 
     /// <summary>Файл з архіву — у тимчасовий каталог, далі перегляд або програма за типом.</summary>

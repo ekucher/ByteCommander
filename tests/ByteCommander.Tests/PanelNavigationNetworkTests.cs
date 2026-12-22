@@ -124,8 +124,8 @@ public sealed class PanelNavigationNetworkTests
     {
         var run = new Run(false, _ =>
         [
-            new NetworkEntry("video", @"\\nas\video", true, ShareType: 0),
-            new NetworkEntry("C$", @"\\nas\C$", true, ShareType: 0x80000000),
+            new DirectoryEntry("video", @"\\nas\video", true, ShareType: 0),
+            new DirectoryEntry("C$", @"\\nas\C$", true, ShareType: 0x80000000),
         ]);
 
         run.Do(n => n.Navigate(@"\\nas"));
@@ -259,20 +259,20 @@ public sealed class PanelNavigationNetworkTests
         Assert.Equal(code, Assert.Throws<Win32Exception>(() =>
             NetworkShares.ReadPages(() => (code, (IReadOnlyList<string>)new string[count]))).NativeErrorCode);
 
-    static IReadOnlyList<NetworkEntry> Folder(params string[] files) =>
-        files.Select(f => new NetworkEntry(f, @"\\nas\video\" + f, false)).ToList();
+    static IReadOnlyList<DirectoryEntry> Folder(params string[] files) =>
+        files.Select(f => new DirectoryEntry(f, @"\\nas\video\" + f, false)).ToList();
 
     sealed class Run
     {
         readonly Queue context = new();
         readonly PanelNavigation nav;
 
-        public Run(bool useModel, Func<string, IReadOnlyList<NetworkEntry>> read, Func<string, int>? connect = null,
+        public Run(bool useModel, Func<string, IReadOnlyList<DirectoryEntry>> read, Func<string, int>? connect = null,
             Func<string, bool>? isFile = null, Func<string, bool>? isNetwork = null)
         {
             var logon = new NetworkLogon(() => IntPtr.Zero, (target, _) => connect!(target), canList: _ => false);
             var session = new ArchiveSession(System.Text.Encoding.UTF8, new NoStore(), (_, _) => null);
-            var sources = new PanelSources(session, _ => { }, Network: new NetworkBrowser(logon, read, isFile ?? (_ => false), isNetwork));
+            var sources = new PanelSources(session, _ => { }, Folders: new FolderBrowser(logon, read, isFile ?? (_ => false), isNetwork));
             nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel }, sources);
         }
 

@@ -18,7 +18,6 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     public ObservableCollection<PanelTab> Tabs { get; } = new();
     public PanelTab ActiveTab { get; private set; } = new();
     public string CurrentPath => ActiveTab.Location;
-    public FileItem? CurrentItem => List.SelectedItem as FileItem;
 
     public event EventHandler? Activated;
     public event EventHandler? PathChanged;
@@ -106,9 +105,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     {
         nav = new PanelNavigation(this, panelOptions, features, this.sources = sources);
         view.SetSort((Enum.IsDefined(state.SortBy) ? state.SortBy : SortKey.Name).ToPanel(), state.SortDesc);
-        foreach (var p in state.Tabs)
-            if (!string.IsNullOrWhiteSpace(p) && (Core.Vfs.VfsPath.IsRemote(p) || Drives.IsNetwork(p) || LocalPaths.DirectoryExists(p) || LocalPaths.InArchive(p)))
-                Tabs.Add(new PanelTab(p));
+        foreach (var p in OpenableTabs(state.Tabs)) Tabs.Add(new PanelTab(p));
         if (Tabs.Count == 0) Tabs.Add(new PanelTab(fallback));
         UpdateHeaders();
         ActivateTab(Tabs[Math.Clamp(state.ActiveTab, 0, Tabs.Count - 1)]);
@@ -128,7 +125,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     Core.Navigation.PanelView<FileItem> IPanelNavigationHost.View { get => view; set => view = value; }
     bool IPanelNavigationHost.HasFocus => IsKeyboardFocusWithin;
-    (string? Name, int Index, bool Focus) IPanelNavigationHost.Cursor => (CurrentItem?.Name, Math.Max(List.SelectedIndex, 0), List.IsKeyboardFocusWithin);
+    (string? Name, int Index, bool Focus) IPanelNavigationHost.Cursor => (Selected?.Name, Math.Max(List.SelectedIndex, 0), List.IsKeyboardFocusWithin);
     void IPanelNavigationHost.ShowError(string message) => Prompts.Error(Owner, message);
 
     /// <summary>Перехід користувача (addHistory) або без запису «назад» (фолбеки). Логіка — у <see cref="PanelNavigation"/>.</summary>
@@ -234,7 +231,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     void ActivateTab(PanelTab tab)
     {
-        if (Tabs.Contains(ActiveTab)) ActiveTab.SelectedName = CurrentItem?.Name;
+        if (Tabs.Contains(ActiveTab)) ActiveTab.SelectedName = Selected?.Name;
         foreach (var t in Tabs) t.IsActive = t == tab;
         ActiveTab = tab;
         nav.OpenTab(tab);
@@ -327,7 +324,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     // =====================================================================
 
     /// <summary>Позначені елементи, а якщо їх немає — елемент під курсором.</summary>
-    public List<FileItem> GetTargets() => Platform.Windows.UncPath.ServerOf(CurrentPath) != null ? [] : view.Targets(CurrentItem).ToList();
+    public List<FileItem> GetTargets() => IsNavigating || Platform.Windows.UncPath.ServerOf(CurrentPath) != null ? [] : view.Targets(CurrentItem).ToList();
 
     void ToggleMark(FileItem? it)
     {
@@ -372,7 +369,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     {
         view.ToggleSort(key.ToPanel());
         UpdateHeaders();
-        Apply(CurrentItem?.Name, List.IsKeyboardFocusWithin);
+        Apply(Selected?.Name, List.IsKeyboardFocusWithin);
     }
 
     void UpdateHeaders()
@@ -418,7 +415,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     {
         Filter.Reset();
         view.SetFilter("");
-        Apply(CurrentItem?.Name, false);
+        Apply(Selected?.Name, false);
         UpdateStatus();
         FocusList();
     }
@@ -426,7 +423,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     void FilterChanged(string text)
     {
         view.SetFilter(text);
-        Apply(CurrentItem?.Name, false);
+        Apply(Selected?.Name, false);
         UpdateStatus();
     }
 
@@ -533,7 +530,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
     // Миша, контекстне меню, drag & drop
     // =====================================================================
 
-    static FileItem? ItemFromEvent(RoutedEventArgs e) =>
+    FileItem? ItemFromEvent(RoutedEventArgs e) => IsNavigating ? null :
         UiKit.FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject)?.DataContext as FileItem;
 
     void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -572,7 +569,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     void List_PreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || dragItem == null || dragItem.IsParent || dragItem.IsVirtual || Platform.Windows.UncPath.ServerOf(CurrentPath) != null) return;
+        if (e.LeftButton != MouseButtonState.Pressed || IsNavigating || dragItem == null || dragItem.IsParent || dragItem.IsVirtual || Platform.Windows.UncPath.ServerOf(CurrentPath) != null) return;
         var p = e.GetPosition(List);
         if (Math.Abs(p.X - dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
             Math.Abs(p.Y - dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
@@ -640,7 +637,7 @@ public partial class FilePanel : UserControl, IPanelNavigationHost, IDisposable
 
     string? DropTargetDir(DragEventArgs e)
     {
-        if (Platform.Windows.UncPath.ServerOf(CurrentPath) != null || LocalPaths.InArchive(CurrentPath)) return null; // архів і список шар — лише для читання
+        if (IsNavigating || Platform.Windows.UncPath.ServerOf(CurrentPath) != null || LocalPaths.InArchive(CurrentPath)) return null; // архів і список шар — лише для читання
         var it = ItemFromEvent(e);
         if (it is { IsDirectory: true }) return it.FullPath;
         if (e.Data.GetDataPresent(DragSourceFormat) && e.Data.GetData(DragSourceFormat) is string id && id == dragId) return null; // на порожнє місце своєї ж панелі — нічого

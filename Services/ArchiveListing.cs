@@ -6,12 +6,20 @@ namespace ByteCommander.Services;
 /// <summary>Каталог усередині архіву як список панелі.</summary>
 static class ArchiveListing
 {
-    public static List<FileItem> Load(ArchiveSession archives, string archive, string inner)
+    /// <summary>
+    /// Знаходить каталог в архіві (чекає диск, тож не в UI-потоці). Повернута функція будує записи з пам’яті;
+    /// її викликають в UI-потоці, бо вона бере іконки.
+    /// </summary>
+    /// <exception cref="DirectoryNotFoundException">Такого каталогу в архіві немає.</exception>
+    public static Func<List<FileItem>> Read(ArchiveSession archives, string archive, string inner)
     {
         var index = archives.Open(archive);
         var entries = index.List(inner) ?? throw new DirectoryNotFoundException("Такого каталогу в архіві немає.");
-        var current = inner.Length == 0 ? archive : Path.Combine(archive, inner.Replace('/', '\\'));
+        return () => Items(index, entries, inner.Length == 0 ? archive : Path.Combine(archive, inner.Replace('/', '\\')));
+    }
 
+    static List<FileItem> Items(ArchiveIndex index, IReadOnlyCollection<ArchiveEntry> entries, string current)
+    {
         var result = new List<FileItem>
         {
             new() { Name = "..", FullPath = Path.GetDirectoryName(current)!, IsDirectory = true, IsParent = true, Icon = ShellIcons.Get("", true) },

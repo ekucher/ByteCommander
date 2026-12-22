@@ -65,12 +65,12 @@ public sealed class NavigationHistory
 
     /// <summary>
     /// Каталог, до якого привели б <paramref name="steps"/> кроків назад (1 — найближчий); null, якщо стільки немає.
-    /// Стеки не змінює: <see cref="PanelModel{T}"/> спершу завантажує ціль і лише після успіху робить кроки.
+    /// Стеки не змінює: викликач спершу завантажує ціль і лише після успіху робить кроки.
     /// </summary>
-    internal string? PeekBack(int steps) => Peek(back, steps);
+    public string? PeekBack(int steps) => Peek(back, steps);
 
     /// <summary>Симетрично до <see cref="PeekBack"/> для «вперед».</summary>
-    internal string? PeekForward(int steps) => Peek(forward, steps);
+    public string? PeekForward(int steps) => Peek(forward, steps);
 
     /// <summary>
     /// Безповоротно відкидає запис на відстані <paramref name="offset"/> (від'ємне — «назад», додатне — «вперед»),

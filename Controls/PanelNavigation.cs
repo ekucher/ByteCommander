@@ -5,34 +5,30 @@ using ByteCommander.Models;
 namespace ByteCommander.Controls;
 
 /// <summary>
-/// Навігація файлової панелі: перехід, оновлення, назад/вперед, відкриття вкладки. Шлях обирає прапорець
-/// <see cref="FeatureFlags.AsyncNavigation"/>, прочитаний при старті.
+/// Навігація файлової панелі: перехід, оновлення, назад/вперед, відкриття вкладки. Вміст будь-якого каталогу спершу
+/// читається поза UI-потоком (<c>PanelNavigation.Fetch.cs</c>), а показується з пам’яті. Локальний диск, що відповів за
+/// <c>patience</c>, показується в тому самому виклику; повільніший, сервер і мережа — пізніше, зі скасуванням (Esc).
 /// <para>
-/// Вимкнено (типово) — попередній синхронний код <c>FilePanel</c> без змін поведінки, зібраний в одному місці
-/// (позначено «Синхронний шлях»): історія — <see cref="PanelTab.History"/>, публічні методи панелі дають результат
-/// синхронно. Через <see cref="PanelModel{TEntry}"/> цей шлях іти не може: модель застосовує результат лише в
-/// продовженні через чергу диспетчера, навіть коли завантажувач уже завершений (тест
-/// <c>PanelModelTests.CompletedLoader_StillAppliesOnlyViaPostedContinuation</c>). Шлях видаляється разом із прапорцем.
-/// </para>
-/// <para>
-/// Увімкнено — <see cref="PanelModel{TEntry}"/> на кожну вкладку (історія — всередині моделі), завантажувач поки
-/// синхронний (<c>Task.FromResult</c>; справжня асинхронність — G4-6). Результат показується на наступному кроці
-/// диспетчера; фолбеки й діалоги — тут, за <see cref="NavigationResult"/>.
+/// Показ обирає прапорець <see cref="FeatureFlags.AsyncNavigation"/>, прочитаний при старті. Вимкнено (типово) — історія в
+/// <see cref="PanelTab.History"/>, результат показується одразу після читання. Увімкнено — <see cref="PanelModel{TEntry}"/> на
+/// кожну вкладку (історія — всередині моделі), результат показується на наступному кроці диспетчера: модель застосовує
+/// його лише в продовженні через чергу, навіть коли завантажувач уже завершений (тест
+/// <c>PanelModelTests.CompletedLoader_StillAppliesOnlyViaPostedContinuation</c>).
 /// </para>
 /// Показ каталогу (фільтр, швидкий пошук, watcher, курсор, фокус, смуга шляху, статус) — у панелі
 /// (<see cref="IPanelNavigationHost"/>), спільний для обох шляхів.
 /// </summary>
-sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, PanelSources? sources = null) : IDisposable
+/// <param name="patience">Скільки UI-потік чекає на локальний диск, перш ніж показати «Завантаження…».</param>
+sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions options, FeatureFlags features, PanelSources? sources = null,
+    TimeSpan? patience = null) : IDisposable
 {
-    /// <summary>Скасовує незавершений перехід на сервер і звільняє його токен.</summary>
+    /// <summary>Скасовує незавершене читання і звільняє його токен.</summary>
     public void Dispose()
     {
         pending?.Cancel();
         pending?.Dispose();
         pending = null;
     }
-
-    const string TimeoutMessage = "каталог не відповідає (час очікування вичерпано).";
 
     readonly bool useModel = features.AsyncNavigation;
     readonly ConditionalWeakTable<PanelTab, TabModel> models = new();
@@ -43,62 +39,37 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>Перехід користувача (addHistory) або без запису «назад» (фолбеки); поточний каталог історії оновлюється в обох випадках.</summary>
+    /// <returns>false — перехід уже не вдався; true — каталог показано або він ще читається.</returns>
     public bool Navigate(string path, string? selectName = null, bool addHistory = true)
     {
         CancelPending();
-        return IsDeferred(path) ? NavigateDeferred(path, selectName, addHistory) : NavigateNow(path, selectName, addHistory);
+        bool ok = true;
+        Fetch(path, navigation: true, ct => FetchListing(path, interactive: true, ct),
+            content => ShowLoaded(content.Path, selectName, addHistory),
+            ex =>
+            {
+                ok = false;
+                ShowError(path, ex.Message);
+            });
+        return ok;
     }
 
-    bool NavigateNow(string path, string? selectName, bool addHistory)
+    /// <summary>Перехід у щойно прочитаний каталог.</summary>
+    void ShowLoaded(string full, string? selectName, bool addHistory)
     {
-        if (useModel) return NavigateModel(panel.ActiveTab, path, selectName, addHistory ? HistoryMode.Record : HistoryMode.Replace);
-        return NavigateCore(path, selectName, addHistory ? panel.ActiveTab.History.Visit : panel.ActiveTab.History.Replace);
+        if (useModel) NavigateModel(panel.ActiveTab, full, selectName, addHistory ? HistoryMode.Record : HistoryMode.Replace);
+        else NavigateCore(full, selectName, addHistory ? panel.ActiveTab.History.Visit : panel.ActiveTab.History.Replace);
     }
 
-    /// <param name="select">Ім’я, на яке поставити курсор після оновлення (щойно створений запис).</param>
-    public void Refresh(string? select = null)
-    {
-        if (RefreshDeferred(select)) return;
-        if (displayedPath.Length == 0) return;
-        if (useModel) RefreshModel(panel.ActiveTab, select);
-        else RefreshCore(select);
-    }
+    public void Back() => Step(-1);
 
-    public void Back()
-    {
-        CancelPending();
-        if (useModel) StepModel(panel.ActiveTab, -1);
-        else Step(panel.ActiveTab.History.Back);
-    }
+    public void Forward() => Step(+1);
 
-    public void Forward()
+    void Step(int direction)
     {
         CancelPending();
-        if (useModel) StepModel(panel.ActiveTab, +1);
-        else Step(panel.ActiveTab.History.Forward);
-    }
-
-    /// <summary>Відкриття вкладки: її каталог без запису «назад»; не вдалося — профіль користувача.</summary>
-    public void OpenTab(PanelTab tab)
-    {
-        CancelPending();
-        if (IsDeferred(tab.Location))
-        {
-            OpenDeferredTab(tab);
-            return;
-        }
-        OpenLoadedTab(tab);
-    }
-
-    void OpenLoadedTab(PanelTab tab)
-    {
-        if (useModel)
-        {
-            NavigateModel(tab, tab.Location, tab.SelectedName, HistoryMode.Replace, fallbackToProfile: true);
-            return;
-        }
-        if (!NavigateNow(tab.Location, tab.SelectedName, addHistory: false))
-            Navigate(Profile, null, false);
+        if (useModel) StepModel(panel.ActiveTab, direction);
+        else StepCore(direction);
     }
 
     void Show(string full, List<FileItem> list, string? selectName, bool focus)
@@ -109,143 +80,130 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
         panel.ShowDirectory(full, list, selectName, focus, changed);
     }
 
-    /// <summary>Каталог зник — піднімаємось до найближчого існуючого (без запису «назад»).</summary>
-    void FallBackToExistingParent()
-    {
-        string? p = LocalPaths.NearestExistingDirectory(displayedPath);
-        Navigate(p ?? Profile, null, false);
-    }
-
     void ShowError(string path, string message) => panel.ShowError($"Не вдалося відкрити «{path}»:\n{message}");
 
     // =====================================================================
-    // Синхронний шлях (прапорець вимкнено): попередній код FilePanel
+    // Прапорець вимкнено: історія у вкладці
     // =====================================================================
 
-    /// <param name="recordHistory">Викликається після успішного завантаження; null — історією керує викликач (крок назад/вперед).</param>
-    bool NavigateCore(string path, string? selectName, Action<string>? recordHistory)
+    /// <param name="recordHistory">Викликається після успішного завантаження.</param>
+    void NavigateCore(string full, string? selectName, Action<string> recordHistory)
     {
-        string full;
-        List<FileItem> list;
-        try
-        {
-            full = ExactPath.NormalizeDir(path);
-            list = Load(full);
-        }
-        catch (Exception ex)
-        {
-            ShowError(path, ex.Message);
-            return false;
-        }
-
+        var list = Load(full);
         bool focus = panel.HasFocus;
-        recordHistory?.Invoke(full);
+        recordHistory(full);
         Show(full, list, selectName, focus);
-        return true;
     }
 
-    void RefreshCore(string? select = null)
+    void RefreshCore(string? select)
     {
         var (curName, curIdx, focus) = panel.Cursor;
+        panel.ShowRefreshed(Load(displayedPath), select ?? curName, focus, curIdx, carryMarks: true);
+        RefreshAgain();
+    }
 
-        List<FileItem> list;
-        try
+    /// <summary>
+    /// Крок історією. Каталог сервера, що вже в пам’яті, показується одразу й перечитується; решта спершу читається.
+    /// Мертвий запис: діалог і спроба наступного; з історії такі записи прибираються разом з успішним кроком або коли інших немає.
+    /// </summary>
+    /// <param name="dead">Скільки найближчих записів уже не відкрилося.</param>
+    void StepCore(int direction, int dead = 0)
+    {
+        var tab = panel.ActiveTab;
+        var history = tab.History;
+        string? Commit(Func<string, bool> open) => direction < 0 ? history.Back(open) : history.Forward(open);
+
+        if ((direction < 0 ? history.PeekBack(dead + 1) : history.PeekForward(dead + 1)) is not { } target)
         {
-            list = Load(displayedPath);
-        }
-        catch
-        {
-            // Помилку не показуємо: це оновлення, а не дія користувача; фолбек сам повідомить, якщо не вдасться.
-            FallBackToExistingParent();
+            Commit(static _ => false);
             return;
         }
-        panel.ShowRefreshed(list, select ?? curName, focus, curIdx, carryMarks: true);
-    }
 
-    void HistoryStep(Func<Func<string, bool>, string?> step)
-    {
-        if (step(StepTo) != null) panel.ActiveTab.History.Replace(panel.ActiveTab.Location);
-    }
+        void ShowTarget(string full) => NavigateCore(full, CameFrom(tab.Location, full), _ =>
+        {
+            int skip = dead;
+            Commit(_ => skip-- == 0);
+            history.Replace(full);
+        });
 
-    bool StepTo(string target) => NavigateCore(target, CameFrom(panel.ActiveTab.Location, target), null);
+        if (InMemory(target))
+        {
+            ShowTarget(target);
+            Refresh();
+            return;
+        }
+        Fetch(target, navigation: true, ct => FetchListing(target, interactive: true, ct),
+            content => ShowTarget(content.Path),
+            ex =>
+            {
+                ShowError(target, ex.Message);
+                // Поки діалог був відкритий, панель могла піти в інше місце.
+                if (tab == panel.ActiveTab && !IsNavigating) StepCore(direction, dead + 1);
+            });
+    }
 
     /// <summary>Якщо ціль — батько поточного каталогу, курсор ставимо на каталог, з якого вийшли.</summary>
     static string? CameFrom(string cur, string target) =>
         ExactPath.ParentOf(cur) is { } parent && ExactPath.PathEquals(parent, target) ? ExactPath.Segments(cur)[^1].Name : null;
 
     // =====================================================================
-    // Шлях через PanelModel (прапорець увімкнено)
+    // Прапорець увімкнено: PanelModel
     // =====================================================================
     // Точки входу — async void: як і в синхронному коді, непередбачений виняток показу йде в
     // Application.DispatcherUnhandledException, а не губиться в непоміченій задачі.
 
-    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(Load));
+    TabModel ModelOf(PanelTab tab) => models.GetValue(tab, _ => new TabModel(LoadForModel));
 
-    bool NavigateModel(PanelTab tab, string path, string? selectName, HistoryMode mode, bool fallbackToProfile = false)
-    {
-        NavigateModelAsync(tab, path, selectName, mode, fallbackToProfile);
-        return true;
-    }
-
-    async void NavigateModelAsync(PanelTab tab, string path, string? selectName, HistoryMode mode, bool fallbackToProfile)
+    async void NavigateModel(PanelTab tab, string path, string? selectName, HistoryMode mode)
     {
         var s = ModelOf(tab);
-        NavigationResult r;
-        try
-        {
-            r = await s.Model.NavigateAsync(path, selectName, mode);
-        }
-        catch (ArgumentException ex)
-        {
-            // Порожній шлях: синхронний код показував діалог (помилка нормалізації), а не падав.
-            r = NavigationResult.Failed(ex);
-        }
-
-        switch (r.Status)
-        {
-            case NavigationStatus.Loaded:
-                ShowModel(tab, s, selectName);
-                break;
-            case NavigationStatus.Failed or NavigationStatus.TimedOut:
-                ShowError(path, r.Error?.Message ?? TimeoutMessage);
-                if (fallbackToProfile) NavigateModel(tab, Profile, null, HistoryMode.Replace);
-                break;
-        }
+        var r = await s.Model.NavigateAsync(path, selectName, mode);
+        if (r.Status == NavigationStatus.Loaded) ShowModel(tab, s, selectName);
+        else if (r.Status == NavigationStatus.Failed) ShowError(path, r.Error!.Message);
     }
 
-    async void RefreshModel(PanelTab tab, string? select = null)
+    async void RefreshModel(PanelTab tab, string? select)
     {
         var s = ModelOf(tab);
-        // Незавершений перехід і так принесе свіжий вміст і сам його покаже.
-        if (s.Model.IsLoading) return;
+        // Щойно прочитаний перехід ще застосовується й сам покаже свіжий вміст.
+        if (s.Model.IsLoading || s.Model.CurrentPath != displayedPath) return;
         var r = await s.Model.RefreshAsync();
 
-        if (r.Status == NavigationStatus.Loaded && tab == panel.ActiveTab)
-        {
-            UseViewOf(s);
-            // Позначки вже переніс PanelModel; курсор, фокус і розміри каталогів — як у синхронному Refresh.
-            var (curName, curIdx, focus) = panel.Cursor;
-            panel.ShowRefreshed(s.Applied(), select ?? curName, focus, curIdx, carryMarks: false);
-        }
-        else if (r.Status is NavigationStatus.Failed or NavigationStatus.TimedOut && tab == panel.ActiveTab)
-            FallBackToExistingParent();
+        if (r.Status != NavigationStatus.Loaded || tab != panel.ActiveTab) return;
+        UseViewOf(s);
+        // Позначки вже переніс PanelModel; курсор, фокус і розміри каталогів — як у RefreshCore.
+        var (curName, curIdx, focus) = panel.Cursor;
+        panel.ShowRefreshed(s.Applied(), select ?? curName, focus, curIdx, carryMarks: false);
+        RefreshAgain();
     }
 
+    /// <summary>
+    /// Крок історією моделі. Ціль відома лише їй, тож читання запускає її завантажувач (<see cref="LoadForModel"/>),
+    /// а скасування (Esc, новий перехід) — спільне з іншими переходами.
+    /// </summary>
     async void StepModel(PanelTab tab, int direction)
     {
         var s = ModelOf(tab);
-        // Мертвий запис історії: діалог на кожен, як у синхронному HistoryStep; модель відкидає його й пробує наступний.
+        var request = pending = new CancellationTokenSource();
+        pendingNavigation = true;
+        // Мертвий запис історії: діалог на кожен; модель відкидає його й пробує наступний.
         Action<string, Exception> onDead = (path, ex) => ShowError(path, ex.Message);
-        var r = await (direction < 0 ? s.Model.BackAsync(onDead) : s.Model.ForwardAsync(onDead));
-
-        if (r.Status == NavigationStatus.Loaded)
+        var status = NavigationStatus.Superseded;
+        try
         {
-            ShowModel(tab, s, tab == panel.ActiveTab ? CameFrom(panel.ActiveTab.Location, s.Model.CurrentPath!) : null);
-            // Каталог сервера з історії показано з пам’яті — перечитуємо.
-            if (tab == panel.ActiveTab && IsServer(displayedPath)) RefreshDeferred();
+            status = (await (direction < 0 ? s.Model.BackAsync(onDead, request.Token) : s.Model.ForwardAsync(onDead, request.Token))).Status;
         }
-        else if (r.Status == NavigationStatus.TimedOut)
-            panel.ShowError("Не вдалося перейти історією:\n" + TimeoutMessage);
+        catch (OperationCanceledException)
+        {
+            // Esc або новий перехід: панель лишається там, де була.
+        }
+        if (pending != request) return;
+        pending = null;
+        panel.ShowStatus("", clear: false);
+        if (status != NavigationStatus.Loaded) return;
+        ShowModel(tab, s, CameFrom(tab.Location, s.Model.CurrentPath!));
+        // Каталог сервера з історії показано з пам’яті — перечитуємо.
+        if (IsServer(displayedPath)) Refresh();
     }
 
     /// <summary>Застосований моделлю каталог — у вкладку; показ — лише якщо вкладка досі активна.</summary>
@@ -278,39 +236,30 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
     /// <summary>Модель вкладки й останній вміст, який повернув її завантажувач.</summary>
     sealed class TabModel
     {
-        readonly Func<string, List<FileItem>> load;
+        readonly Func<string, CancellationToken, Task<List<FileItem>>> load;
         Listing<FileItem>? loaded;
 
-        public TabModel(Func<string, List<FileItem>> load)
+        public TabModel(Func<string, CancellationToken, Task<List<FileItem>>> load)
         {
             this.load = load;
-            Model = new PanelModel<FileItem>(Load, ExactPath.ParentOf, new NaturalNameComparer());
+            // Без таймауту: скільки чекати на диск чи мережу, вирішує користувач (Esc).
+            Model = new PanelModel<FileItem>(Load, ExactPath.ParentOf, new NaturalNameComparer(), Timeout.InfiniteTimeSpan);
         }
 
         public PanelModel<FileItem> Model { get; }
 
-        /// <summary>
-        /// Повний (без фільтра) список застосованого каталогу — для перенесення розмірів каталогів при оновленні.
-        /// Завантажувач синхронний, тож останній успішний виклик — саме застосований; з асинхронним (G4-6) це треба переглянути.
-        /// </summary>
+        /// <summary>Повний (без фільтра) список застосованого каталогу — для перенесення розмірів каталогів при оновленні.</summary>
         public List<FileItem> Applied() =>
             loaded is { Items: List<FileItem> items } l && string.Equals(l.Path, Model.CurrentPath, StringComparison.OrdinalIgnoreCase)
                 ? items
                 : Model.View.Items.ToList();
 
-        // Те саме синхронне завантаження в UI-потоці, що й без прапорця; справжній асинхронний завантажувач — G4-6.
-        Task<Listing<FileItem>> Load(string path, CancellationToken _)
+        async Task<Listing<FileItem>> Load(string path, CancellationToken ct)
         {
-            try
-            {
-                var full = ExactPath.NormalizeDir(path);
-                loaded = new Listing<FileItem>(full, load(full));
-                return Task.FromResult(loaded);
-            }
-            catch (Exception ex)
-            {
-                return Task.FromException<Listing<FileItem>>(ex);
-            }
+            var listing = new Listing<FileItem>(path, await load(path, ct));
+            // Покинутий запит не повинен замінити вміст застосованого.
+            if (!ct.IsCancellationRequested) loaded = listing;
+            return listing;
         }
     }
 }
@@ -341,6 +290,6 @@ interface IPanelNavigationHost
 
     void ShowError(string message);
 
-    /// <summary>Стан з’єднання із сервером; <paramref name="clear"/> — прибрати вміст попереднього каталогу.</summary>
+    /// <summary>Стан читання каталогу; <paramref name="clear"/> — прибрати вміст попереднього каталогу.</summary>
     void ShowStatus(string message, bool clear) { }
 }
