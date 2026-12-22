@@ -186,14 +186,15 @@ public abstract class SearchTraversalTests(SearchRunner engine) : IDisposable
     }
 
     /// <summary>Посилання на власного предка обмежує лише глибина: той самий файл знаходиться на кожному рівні.</summary>
-    [Fact]
+    [Trait("os", "windows")]
+    [WindowsFact]
     public async Task Link_to_an_ancestor_ends_at_the_depth_limit()
     {
         temp.File("f");
         LocalTemp.LinkDirectory(temp.Root, temp.At("loop"));
         int seen = 0;
-        Assert.Equal(65, (await Run(Query(mask: "f"), n => seen = n)).Count);
-        Assert.Equal(130, seen);
+        Assert.Equal(engine.LoopLevels, (await Run(Query(mask: "f"), n => seen = n)).Count);
+        Assert.Equal(engine.LoopLevels * 2, seen);
     }
 
     [Trait("os", "windows")]

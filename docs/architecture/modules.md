@@ -141,8 +141,8 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Обхід дерева, фільтри (маски, текст; пізніше дати, розмір, regex), потокові результати. |
 | Звідки | `SearchWindow.Worker`, `SearchWindow.FileContains` |
-| Є в коді (G2a, `Core/Search`) | `SearchEngine` (конструктор: `exactPath`, `openShared`, `legacyEncodings`), `SearchQuery`, `SearchHit`; `Search(query, Action<int> scanned, ct) → IEnumerable<SearchHit>`, `FileContains`. **Проміжний синхронний API**: контракт `ISearchEngine`/`IAsyncEnumerable` нижче — на G5. Підключено в `SearchWindow` (`engine = new SearchEngine(...)`, CONFIRMED). |
-| Публічний API | `ISearchEngine.SearchAsync(root, SearchQuery, ct) → IAsyncEnumerable<SearchHit>` |
+| Є в коді (`Core/Search`) | `SearchEngine(legacyEncodings)`: `SearchAsync(FileSource, SearchQuery, Action<SearchProgress>, ct) → IAsyncEnumerable<SearchHit>`, `FileContainsAsync`. Дерево й вміст читає через `FileSource` (ADR-0028); обхід вшир у порядку джерела, до 64 рівнів, у посилання на каталоги заходить. Споживач — `SearchWindow`. Синхронні `Search`, `FileContains` і конструктор із делегатами застосунком не використовуються й підлягають вилученню. |
+| Публічний API | `SearchEngine.SearchAsync`, `FileContainsAsync`; інтерфейсу немає, доки реалізація одна |
 | Залежності | Common, Vfs, Text |
 | Обмеження | ліміт розміру файла для пошуку вмісту (зараз 256 МБ) — параметр запиту |
 | Безпека | пропускати файли-заглушки хмарних сховищ (F-13) за замовчуванням; не слідувати symlink-циклам |
