@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
-using ByteCommander.Compare;
+using ByteCommander.Core.Compare;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Core.Common;
 using ByteCommander.Services;
@@ -123,14 +123,14 @@ public sealed class ExactNameAndIntegrityTests(TestWorkspace ws)
     }
 
     [Fact]
-    public void FolderCompare_ComparesOddFilesThemselves()
+    public async Task FolderCompare_ComparesOddFilesThemselves()
     {
         var (d, src, _) = Pair("odd-cmp", "a.");
         var dst = Path.Combine(d, "dst");
         File.WriteAllText(Path.Combine(dst, "a"), "NEIGHBOUR");
         File.WriteAllText(Raw(Path.Combine(dst, "a.")), "XXX");
 
-        var root = FolderComparer.Compare(src, dst, new(true));
+        var root = await LocalCompare.RunAsync(src, dst, new(true));
 
         Assert.Equal(EntryStatus.Same, root.Children.Single(c => c.Name == "a").Status);
         Assert.Equal(EntryStatus.Different, root.Children.Single(c => c.Name == "a.").Status);

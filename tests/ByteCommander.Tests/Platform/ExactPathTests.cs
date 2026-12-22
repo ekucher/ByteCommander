@@ -80,6 +80,12 @@ public sealed class ExactPathTests
         Assert.Equal(plain, ExactPath.Plain(path));
     }
 
+    [Theory]
+    [InlineData(@"Access to the path '\\?\C:\a.\b' is denied.", @"Access to the path 'C:\a.\b' is denied.")]
+    [InlineData(@"'\\?\UNC\srv\sh\x'; '\\?\D:\y'", @"'\\srv\sh\x'; 'D:\y'")]
+    [InlineData("Диск не готовий.", "Диск не готовий.")]
+    public void PlainMessage_NamesPathsWithoutThePrefix(string message, string shown) => Assert.Equal(shown, ExactPath.PlainMessage(message));
+
     public static TheoryData<string, bool, string, string> LongPaths()
     {
         var long1 = @"C:\" + R('d', 120) + @"\" + R('e', 120) + @"\" + R('f', 120) + ".";

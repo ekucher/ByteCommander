@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using ByteCommander.Compare;
+using ByteCommander.Core.Compare;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 using static ByteCommander.Tests.TestWorkspace;
@@ -109,7 +110,7 @@ public sealed class Stage0RegressionTests(TestWorkspace ws)
     [InlineData(true, true)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public void FolderCompare_InaccessibleDirectory_IsDifferentWithError(bool denyLeft, bool denyRight)
+    public async Task FolderCompare_InaccessibleDirectory_IsDifferentWithError(bool denyLeft, bool denyRight)
     {
         var d = ws.Fresh($"cmp-denied-{denyLeft}-{denyRight}");
         var closed = new List<(DirectoryInfo dir, FileSystemAccessRule rule)>();
@@ -131,7 +132,7 @@ public sealed class Stage0RegressionTests(TestWorkspace ws)
 
         FolderEntry root;
         Change(true);
-        try { root = FolderComparer.Compare(Path.Combine(d, "l"), Path.Combine(d, "r"), new(true)); }
+        try { root = await LocalCompare.RunAsync(Path.Combine(d, "l"), Path.Combine(d, "r"), new(true)); }
         finally { Change(false); }
 
         var entry = Assert.Single(root.Children);
