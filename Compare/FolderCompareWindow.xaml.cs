@@ -68,7 +68,9 @@ public sealed class FolderRow : INotifyPropertyChanged
 
     static string Size(VfsEntry? f) => f == null ? "" : f.IsDirectory ? "<DIR>" : SizeFormat.FormatSize(f.Size);
 
-    static string Date(VfsEntry? f) => f == null ? "" : f.ModifiedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+    /// <summary>Невідомий час показується початком відліку Windows — так його завжди віддавала файлова система.</summary>
+    static string Date(VfsEntry? f) => f == null ? ""
+        : (f.ModifiedUtc == default ? DateTime.FromFileTimeUtc(0) : f.ModifiedUtc).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 }
 
 /// <summary>
@@ -77,15 +79,17 @@ public sealed class FolderRow : INotifyPropertyChanged
 /// </summary>
 public partial class FolderCompareWindow : Window
 {
-    readonly FileSource source = new FileSources().Local;
+    readonly FileSource source;
     readonly TransferPreferences transfer;
     FolderEntry? root;
     readonly Dictionary<string, bool> expanded = new(StringComparer.OrdinalIgnoreCase);
     List<FolderRow> rows = new();
     CancellationTokenSource? scanCts;
+    int requests;
 
-    public FolderCompareWindow(string left, string right, TransferPreferences transfer)
+    public FolderCompareWindow(string left, string right, FileSource source, TransferPreferences transfer)
     {
+        this.source = source;
         this.transfer = transfer;
         InitializeComponent();
         UiKit.ApplyWindowTheme(this);
@@ -122,9 +126,12 @@ public partial class FolderCompareWindow : Window
             StatusText.Text = "Некоректний шлях: " + ex.Message;
             return;
         }
-        if (!Directory.Exists(l) || !Directory.Exists(r))
+        int request = ++requests;
+        var missing = !await IsFolderAsync(source, l) ? l : !await IsFolderAsync(source, r) ? r : null;
+        if (request != requests) return;   // поки перевіряли, порівняння запустили знову або вікно закрили
+        if (missing != null)
         {
-            StatusText.Text = $"Каталог не існує: {(Directory.Exists(l) ? r : l)}";
+            StatusText.Text = $"Каталог не існує: {missing}";
             return;
         }
 
@@ -155,6 +162,22 @@ public partial class FolderCompareWindow : Window
         finally
         {
             progressTimer.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Чи є такий каталог. Як і <see cref="System.IO.Directory.Exists(string)"/>, не розрізняє «немає», «немає доступу» й «це не шлях
+    /// цього джерела» (сервер без шари, sftp://): користувач бачить те саме повідомлення.
+    /// </summary>
+    internal static async Task<bool> IsFolderAsync(FileSource source, string path)
+    {
+        try
+        {
+            return await source.StatAsync(path, CancellationToken.None) is { IsDirectory: true };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
         }
     }
 
@@ -314,7 +337,11 @@ public partial class FolderCompareWindow : Window
         });
     }
 
-    void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e) => scanCts?.Cancel();
+    void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        requests++;
+        scanCts?.Cancel();
+    }
 
     async void Compare_Click(object sender, RoutedEventArgs e) => await CompareAsync();
     async void ByContent_Click(object sender, RoutedEventArgs e) => await CompareAsync();

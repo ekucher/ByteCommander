@@ -2,7 +2,9 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using ByteCommander.Compare;
 using ByteCommander.Core.Compare;
+using ByteCommander.Core.Vfs;
 using ByteCommander.Platform.Windows;
+using ByteCommander.Services;
 
 namespace ByteCommander.Tests;
 
@@ -26,7 +28,7 @@ public sealed class FolderCompareBehaviourTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var link in new DirectoryInfo(dir).EnumerateDirectories("*", SearchOption.AllDirectories)
+        foreach (var link in new DirectoryInfo(Raw(dir)).EnumerateDirectories("*", SharedFile.DeepScan)
                      .Where(d => d.Attributes.HasFlag(FileAttributes.ReparsePoint)).ToList())
             link.Delete();
         Directory.Delete(Raw(dir), true);
@@ -330,5 +332,36 @@ public sealed class FolderCompareBehaviourTests : IDisposable
         Assert.Equal([("<DIR>", Noon.AddMonths(6).ToLocalTime().ToString("dd.MM.yyyy HH:mm"), "", ""),
                 ("5 Б", Noon.ToLocalTime().ToString("dd.MM.yyyy HH:mm"), "", "")],
             rows.Select(r => (r.LeftSize, r.LeftDate, r.RightSize, r.RightDate)));
+    }
+
+    /// <summary>Джерело віддає невідомий час (нульовий у Windows) як <c>default</c>, а в рядку, як і раніше, 1601 рік.</summary>
+    [Fact]
+    public void Row_shows_unknown_time_as_the_start_of_the_windows_epoch()
+    {
+        var entry = new FolderEntry { Name = "f", RelativePath = "f", Left = new VfsEntry("f", false, 0, default, false) };
+        Assert.Equal(DateTime.FromFileTimeUtc(0).ToLocalTime().ToString("dd.MM.yyyy HH:mm"), new FolderRow { Entry = entry }.LeftDate);
+    }
+
+    /// <summary>Перевірка коренів у вікні: відповідь та сама, що й у <see cref="Directory.Exists(string)"/>, і так само без винятків.</summary>
+    [Fact]
+    public async Task Window_accepts_the_same_folders_as_before()
+    {
+        Put(left, "file");
+        Put(left, @"odd.\f");
+        TestWorkspace.CreateJunction(left + @"\link", right);
+        var gone = Directory.CreateDirectory(Path.Combine(dir, "gone"));
+        TestWorkspace.CreateJunction(left + @"\broken", gone.FullName);
+        gone.Delete();
+
+        string[] folders = [left, Path.GetPathRoot(left)!, left + @"\link", left + @"\broken", Raw(left + @"\odd.")];
+        string[] others = [left + @"\file", left + @"\none", left + @"\none\deep", left + @"\a?b", left + @"\file:x", @"\\localhost", "sftp://host/dir", @"\\.\NUL"];
+        var source = new FileSources().Local;
+        foreach (var path in folders.Concat(others))
+        {
+            Assert.Equal((path, folders.Contains(path)), (path, Directory.Exists(path)));
+            Assert.Equal((path, folders.Contains(path)), (path, await FolderCompareWindow.IsFolderAsync(source, path)));
+        }
+
+        using (new Closed(left)) Assert.True(await FolderCompareWindow.IsFolderAsync(source, left));
     }
 }
