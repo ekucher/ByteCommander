@@ -38,14 +38,15 @@ public sealed partial class FileOperation
                 TryEntry(dir, () => Directory.CreateDirectory(target));
 
         if (files.Count == 0) return;
+        var mark = ZoneMark.Read(archive);
         archives.Read(archive, password, Wanted, (e, input) =>
         {
-            ExtractEntry(archive, e, input, root, newName ?? Relative(e.Path), ct);
+            ExtractEntry(archive, mark, e, input, root, newName ?? Relative(e.Path), ct);
             return true;
         }, ct);
     }
 
-    void ExtractEntry(string archive, ArchiveEntry e, Stream input, string root, string relative, CancellationToken ct)
+    void ExtractEntry(string archive, byte[]? mark, ArchiveEntry e, Stream input, string root, string relative, CancellationToken ct)
     {
         st.Current = e.Path;
         if (e.IsLink)
@@ -66,6 +67,7 @@ public sealed partial class FileOperation
                 if (output.Length != e.Size || (e.Crc != 0 && crc.Value != e.Crc))
                     throw new InvalidDataException("дані в архіві пошкоджені (не збігається контрольна сума)");
             }
+            ZoneMark.Apply(mark, tmp);   // до часу: запис потоку змінює дату файлу
             if (e.Modified.Year >= 1980) File.SetLastWriteTime(tmp, e.Modified);
         }));
         st.DoneFiles++; // пропущені через конфлікт уже враховані в SkipProgress

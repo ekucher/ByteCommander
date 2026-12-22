@@ -139,6 +139,37 @@ public sealed class ArchiveExtractTests : IDisposable
         Assert.True(state.DoneBytes <= 1000, $"записано {state.DoneBytes} байтів");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Files_inherit_mark_of_the_web_from_archive(bool marked)
+    {
+        const string Zone = ":Zone.Identifier", Mark = "[ZoneTransfer]\r\nZoneId=3\r\n";
+        var zipPath = Out("web.zip");
+        var written = new DateTime(2024, 5, 6, 7, 8, 10);
+        using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            var entry = zip.CreateEntry("sub/setup.exe");
+            entry.LastWriteTime = written;
+            using var s = entry.Open();
+            s.Write("MZ"u8);
+        }
+        if (marked) File.WriteAllText(zipPath + Zone, Mark);
+
+        var extract = Op(ConflictChoice.Cancel);
+        extract.Extract(Session(), zipPath, [], "", Out("web1"), default);
+        var unpack = Op(ConflictChoice.Cancel);
+        unpack.Unpack([zipPath], Out("web2"), default);
+
+        Assert.Empty(extract.Errors.Concat(unpack.Errors));
+        foreach (var file in new[] { Out(@"web1\sub\setup.exe"), Out(@"web2\sub\setup.exe") })
+        {
+            Assert.Equal(marked, File.Exists(file + Zone));
+            if (marked) Assert.Equal(Mark, File.ReadAllText(file + Zone));
+            Assert.Equal(written, File.GetLastWriteTime(file));
+        }
+    }
+
     [Fact]
     public void Panel_lists_archive_like_a_directory()
     {
