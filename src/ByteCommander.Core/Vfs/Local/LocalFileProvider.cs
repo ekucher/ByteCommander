@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace ByteCommander.Core.Vfs.Local;
 
 /// <summary>
@@ -15,14 +17,14 @@ public sealed class LocalFileProvider : IFileReader
     // IgnoreInaccessible приховав би відмову в доступі до самого каталогу.
     static readonly EnumerationOptions Everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
-    /// <summary>Вміст каталогу. Скасування відпускає чекання одразу, навіть якщо диск чи сервер не відповідає.</summary>
+    /// <summary>Вміст каталогу в порядку файлової системи. Скасування відпускає чекання одразу, навіть якщо диск чи сервер не відповідає.</summary>
     public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => Task.Run<IReadOnlyList<VfsEntry>>(() =>
     {
         var result = new List<VfsEntry>();
-        foreach (var info in new DirectoryInfo(Exact(path)).EnumerateFileSystemInfos("*", Everything))
+        foreach (var entry in new FileSystemEnumerable<VfsEntry>(Exact(path), Describe, Everything))
         {
             ct.ThrowIfCancellationRequested();
-            result.Add(Describe(info));
+            result.Add(entry);
         }
         return result;
     }, ct).WaitAsync(ct);
@@ -35,7 +37,8 @@ public sealed class LocalFileProvider : IFileReader
             var exact = Exact(path);
             // Саме GetAttributes: FileInfo.Exists не відрізняє «немає» від «немає доступу» чи «диск не готовий».
             bool isDirectory = (File.GetAttributes(exact) & FileAttributes.Directory) != 0;
-            return Describe(isDirectory ? new DirectoryInfo(exact) : new FileInfo(exact)) with { Name = Path.GetFileName(exact) };
+            FileSystemInfo info = isDirectory ? new DirectoryInfo(exact) : new FileInfo(exact);
+            return Describe(Path.GetFileName(exact), info.Attributes, info is FileInfo file ? file.Length : 0, info.LastWriteTimeUtc, info);
         }
         catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException || ex.HResult == InvalidName)
         {
@@ -44,14 +47,20 @@ public sealed class LocalFileProvider : IFileReader
     }, ct).WaitAsync(ct);
 
     /// <summary>
-    /// Читає файл, не заважаючи іншим програмам його писати, перейменовувати чи видаляти. Скасування діє між
-    /// відкриттям і читаннями: поки система відкриває файл, перервати її не можна. Виняток із <paramref name="destination"/>
+    /// Відкриває файл на читання, не заважаючи іншим програмам його писати, перейменовувати чи видаляти. Споживач бере
+    /// стільки, скільки йому треба, і сам закриває потік. Поки система відкриває файл, скасування не діє.
+    /// </summary>
+    public Task<Stream> OpenReadAsync(string path, CancellationToken ct) => Task.Run<Stream>(() =>
+        new FileStream(Exact(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1,
+            FileOptions.Asynchronous | FileOptions.SequentialScan), ct);
+
+    /// <summary>
+    /// Передає весь файл; спільний доступ — як у <see cref="OpenReadAsync"/>. Виняток із <paramref name="destination"/>
     /// припиняє читання й доходить до викликача без змін: так споживач зупиняється на збігу чи межі розміру.
     /// </summary>
     public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => Task.Run(async () =>
     {
-        var file = new FileStream(Exact(path), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var file = await OpenReadAsync(path, ct).ConfigureAwait(false);
         await using (file.ConfigureAwait(false))
             await file.CopyToAsync(destination, ct).ConfigureAwait(false);
     }, ct);
@@ -60,10 +69,14 @@ public sealed class LocalFileProvider : IFileReader
     /// Вид посилання система зберігає в ньому самому, тож ціль не опитується: вона може бути на недоступному сервері.
     /// Тому розмір і час — самого посилання.
     /// </summary>
-    static VfsEntry Describe(FileSystemInfo info) =>
-        new(info.Name, (info.Attributes & FileAttributes.Directory) != 0, info is FileInfo file ? file.Length : 0,
-            KnownTime(info.LastWriteTimeUtc), IsLink(info))
-        { Attributes = info.Attributes };
+    static VfsEntry Describe(string name, FileAttributes attributes, long size, DateTime utc, FileSystemInfo? reparsePoint) =>
+        new(name, (attributes & FileAttributes.Directory) != 0, size, KnownTime(utc), reparsePoint != null && IsLink(reparsePoint))
+        { Attributes = attributes };
+
+    /// <summary>Усе потрібне вже є в самому переліку; <see cref="FileSystemInfo"/> створюється лише для точок повторного аналізу.</summary>
+    static VfsEntry Describe(ref FileSystemEntry entry) =>
+        Describe(entry.FileName.ToString(), entry.Attributes, entry.IsDirectory ? 0 : entry.Length, entry.LastWriteTimeUtc.UtcDateTime,
+            (entry.Attributes & FileAttributes.ReparsePoint) != 0 ? entry.ToFileSystemInfo() : null);
 
     /// <summary>Нульовий час Windows (1601 рік) означає, що файлова система його не знає.</summary>
     internal static DateTime KnownTime(DateTime utc) => utc == DateTime.FromFileTimeUtc(0) ? default : utc;

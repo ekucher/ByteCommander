@@ -135,6 +135,30 @@ public sealed class LocalFileProviderTests : IDisposable
         Assert.ThrowsAsync<ArgumentException>(() => provider.ListAsync(temp.Root + "/" + segment + "/x", None));
 
     [Fact]
+    public async Task Missing_and_unreadable_are_told_apart()
+    {
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => provider.ListAsync(temp.At("нема"), None));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => provider.DownloadAsync(temp.At("нема"), new MemoryStream(), None));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => provider.OpenReadAsync(temp.At("нема"), None));
+    }
+
+    [Fact]
+    public async Task Open_file_is_read_on_demand()
+    {
+        var path = temp.File("f", "початок і решта");
+        var start = new byte[14];
+        await using (var file = await provider.OpenReadAsync(path, None))
+        {
+            await file.ReadExactlyAsync(start);
+            Assert.Equal("початок", System.Text.Encoding.UTF8.GetString(start));
+            file.Position = 0; // друге читання в іншому кодуванні не потребує нового відкриття
+            await file.ReadExactlyAsync(start);
+        }
+        Assert.Equal("початок", System.Text.Encoding.UTF8.GetString(start));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provider.OpenReadAsync(path, new CancellationToken(true)));
+    }
+
+    [Fact]
     public async Task Listing_a_file_is_an_error() =>
         await Assert.ThrowsAnyAsync<IOException>(() => provider.ListAsync(temp.File("f"), None));
 

@@ -82,7 +82,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | contract-набір + наявні інтеграційні тести `FileOperationTests`, `ReviewFixTests`, міжтомні через `subst` (лише Windows, `[Trait("os","windows")]`) |
 | Версіонування | разом із Core |
 
-**Реалізовано (ADR-28):** `LocalFileProvider : IFileReader` — лише читання: перелік, відомості з атрибутами Windows, вміст. Шлях — повний у записі
+**Реалізовано (ADR-28):** `LocalFileProvider : IFileReader` — лише читання: перелік, відомості з атрибутами Windows, вміст (цілком або потоком `OpenReadAsync`). Шлях — повний у записі
 системи, береться дослівно (кінцеві крапки, `\\?\`, UNC); посилання позначаються й не розкриваються; немає доступу — `UnauthorizedAccessException`.
 Споживачів ще не переведено (B2, C1, C3). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
 
