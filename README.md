@@ -150,7 +150,8 @@ CI на GitHub Actions (`windows-latest`) збирає застосунок, п�
 | `Services/PartialFile.cs` | Недопереданий файл: продовження з того самого місця |
 | `Dialogs/TransferOptionsBar.cs` | Потоки, швидкість і збереження недопереданого в діалозі та вікні прогресу |
 | `Services/ShellContextMenu.cs` | Нативне контекстне меню Провідника (COM `IContextMenu`) |
-| `Services/NativeMethods.cs`, `ShellIcons.cs` | WinAPI: іконки, кошик, властивості, темний заголовок |
+| `Services/NativeMethods.cs` | WinAPI: кошик, властивості, темний заголовок |
+| `Services/ShellIcons.cs`, `Platform/Windows/SmallIcons.cs`, `OwnIcon.cs` | Іконки: загальні за розширенням і власні (.exe, .lnk…), що довантажуються у фоні |
 | `Platform/Windows/NetworkShares.cs`, `UncPath.cs` | SMB-шари через клієнт Windows: список шар, вхід, підключення диска; розбір UNC-шляхів |
 | `Dialogs/` | Вікно переглядача/редактора, пошук, палітра команд, прогрес, прості діалоги |
 | `Compare/` | Порівняння: алгоритм різниці (`TextDiff`), порівняння каталогів (`FolderComparer`) і їхні вікна |

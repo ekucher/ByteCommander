@@ -33,12 +33,7 @@ public static class Drives
     /// Чи лежить шлях за мережею: UNC або буква підключеного мережевого диска. Тип диска відомий системі,
     /// тож недоступний сервер відповіді не затримує.
     /// </summary>
-    public static bool IsNetwork(string path)
-    {
-        var plain = ExactPath.Plain(path);
-        if (UncPath.IsUnc(plain)) return true;
-        return plain is [var letter, ':', ..] && char.IsAsciiLetter(letter) && new DriveInfo(plain[..2]).DriveType == DriveType.Network;
-    }
+    public static bool IsNetwork(string path) => NetworkPath.IsNetwork(path);
 
     /// <summary>Корені всіх дисків системи («C:\»…), без опитування стану тому.</summary>
     public static IReadOnlyList<string> Roots() => DriveInfo.GetDrives().Select(d => d.Name).ToList();
