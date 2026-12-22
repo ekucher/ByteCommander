@@ -135,6 +135,27 @@ public sealed class NavigationHistoryTests
     }
 
     [Fact]
+    public void Peek_FindsTheTargetWithoutMoving()
+    {
+        var h = new NavigationHistory();
+        h.Visit(@"C:\a");
+        h.Visit(@"C:\b");
+        h.Visit(@"C:\c");
+
+        Assert.Equal(@"C:\b", h.PeekBack(1));
+        Assert.Equal(@"C:\a", h.PeekBack(2));
+        Assert.Null(h.PeekBack(3));
+        Assert.Null(h.PeekBack(0));
+        Assert.Null(h.PeekForward(1));
+        Assert.Equal(@"C:\c", h.Current);
+
+        h.Back(Always);
+        h.Back(Always);
+        Assert.Equal(@"C:\b", h.PeekForward(1));
+        Assert.Equal(@"C:\c", h.PeekForward(2));
+    }
+
+    [Fact]
     public void Back_SkipsFailedNavigationAndDropsIt()
     {
         var h = new NavigationHistory();

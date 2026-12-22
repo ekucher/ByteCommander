@@ -10,7 +10,7 @@ namespace ByteCommander.Tests;
 /// перехід зі скасуванням, якщо ні. Диск підроблено; «завислий» стоїть на сигналі, а не на затримці.
 /// </summary>
 [Collection(nameof(NetworkTestsRunAlone))]
-public sealed class PanelNavigationLocalTests
+public sealed partial class PanelNavigationLocalTests
 {
     /// <summary>Швидкий диск: межа з великим запасом, щоб завантажений CI не робив його повільним.</summary>
     static readonly TimeSpan Patient = TimeSpan.FromSeconds(30);
@@ -783,7 +783,8 @@ public sealed class PanelNavigationLocalTests
                 throw new IOException("диск зайнятий");
             }
             if (removed is { } gone && path.Contains(gone, StringComparison.Ordinal)) throw new DirectoryNotFoundException("Каталог не існує.");
-            return Files.Select(f => new DirectoryEntry(f, path + "\\" + f, false)).ToList();
+            return Files.Select(f => new DirectoryEntry(f, path + "\\" + f, false,
+                Attributes: f.EndsWith(".sys", StringComparison.Ordinal) ? FileAttributes.Hidden : FileAttributes.Normal)).ToList();
         }
 
         public bool IsFile(string path)
@@ -811,11 +812,11 @@ public sealed class PanelNavigationLocalTests
         readonly PanelNavigation nav;
 
         /// <param name="patience">Типово нуль: диск, що стоїть на сигналі, завжди «повільний».</param>
-        public Run(bool useModel, Disk disk, TimeSpan? patience = null)
+        public Run(bool useModel, Disk disk, TimeSpan? patience = null, PanelOptions? options = null)
         {
             var session = new Core.Archives.ArchiveSession(System.Text.Encoding.UTF8, new NoStore(), (_, _) => null);
             var folders = new FolderBrowser(read: disk.Read, isFile: disk.IsFile, isNetwork: _ => false);
-            nav = new PanelNavigation(Panel, new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel },
+            nav = new PanelNavigation(Panel, options ?? new PanelOptions(), new FeatureFlags { AsyncNavigation = useModel },
                 new PanelSources(session, _ => { }, Folders: folders), patience ?? TimeSpan.Zero);
         }
 
@@ -889,7 +890,7 @@ public sealed class PanelNavigationLocalTests
         public List<string> Errors { get; } = new();
         public List<string> Statuses { get; } = new();
         public string Status => Statuses.LastOrDefault() ?? "";
-        public string? Selected { get; private set; }
+        public string? Selected { get; set; }
         public bool Cleared { get; private set; }
         public PanelTab ActiveTab { get; set; } = new();
         public bool HasFocus => false;
