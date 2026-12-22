@@ -69,7 +69,7 @@ sealed partial class FileCommands
     {
         if (!LocalPaths.TrySplitArchive(item.FullPath, out var archive, out var inner)) return;
         if (!view && LaunchPolicy.NeedsConfirmation(item.Name)
-            && !Prompts.Confirm(owner, "Запуск з архіву", $"Запустити «{item.Name}» з архіву?\nФайли з чужих архівів можуть бути небезпечними.", "Запустити"))
+            && !Prompts.Confirm(owner, "Запуск з архіву", $"Запустити «{item.Name}» з архіву?\nФайли з чужих архівів можуть бути небезпечними.", "Запустити", dangerous: true))
             return;
         try
         {

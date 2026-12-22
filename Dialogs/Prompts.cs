@@ -93,6 +93,9 @@ public static class Prompts
 
     public static void Error(Window? owner, string message) => Ask(owner, "Помилка", message, new[] { "OK" }, 0, 0);
 
-    public static bool Confirm(Window? owner, string title, string message, string yes) =>
-        Ask(owner, title, message, new[] { yes, "Скасувати" }, 0, 1) == 0;
+    /// <param name="dangerous">
+    /// Незворотна чи небезпечна дія: типова кнопка — «Скасувати», тож випадковий Enter нічого не видалить і не запустить.
+    /// </param>
+    public static bool Confirm(Window? owner, string title, string message, string yes, bool dangerous = false) =>
+        Ask(owner, title, message, new[] { yes, "Скасувати" }, dangerous ? 1 : 0, 1) == 0;
 }

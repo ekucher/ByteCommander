@@ -140,7 +140,7 @@ sealed class NextcloudForm : IDisposable
             }
             catch (RemoteTrustException ex) when (attempt <= 2)
             {
-                if (!Prompts.Confirm(window, "Перевірка сервера", ex.Message + "\n\nДовіряти й запам’ятати?", "Довіряти"))
+                if (!Prompts.Confirm(window, "Перевірка сервера", ex.Message + "\n\nДовіряти й запам’ятати?", "Довіряти", dangerous: true))
                     throw new OperationCanceledException();
                 ex.Accept();
             }
