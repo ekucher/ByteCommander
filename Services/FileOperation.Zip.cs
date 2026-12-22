@@ -12,6 +12,7 @@ public sealed partial class FileOperation
         st.Phase = "Підрахунок…";
         var entries = new List<(string full, string rel, bool dir)>();
         var unread = new List<string>();
+        var links = new List<string>();
         foreach (var raw in sources)
         {
             var s = Path.GetFullPath(Exact(raw)).TrimEnd('\\');
@@ -46,6 +47,12 @@ public sealed partial class FileOperation
                 foreach (var d in dirs)
                 {
                     var full = Exact(d.FullName);
+                    // Як і під час копіювання: вкладене посилання може вести на інший диск або назад у цей самий каталог.
+                    if (IsLink(full))
+                    {
+                        links.Add($"{full}: символьне посилання / точку з’єднання пропущено");
+                        continue;
+                    }
                     entries.Add((full, Rel(full) + "/", true));
                     if (depth >= SharedFile.DeepScan.MaxRecursionDepth) unread.Add($"{full}: надто глибока вкладеність");
                     else Walk(new DirectoryInfo(full), depth + 1);
@@ -108,6 +115,7 @@ public sealed partial class FileOperation
                 throw new IOException("Архів не замінено, бо не всі файли вдалося прочитати. Попередній архів залишено.\n\n"
                                       + string.Join("\n", unread.Take(15)));
         });
+        Errors.AddRange(links);
         Errors.AddRange(unread);
     }
 
