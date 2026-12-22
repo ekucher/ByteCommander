@@ -70,11 +70,18 @@ sealed partial class PanelNavigation(IPanelNavigationHost panel, PanelOptions op
 
     /// <summary>
     /// Крок історією. Поки попередній крок ще читається, кроки накопичуються: два «Назад» поспіль — два каталоги,
-    /// «Назад» і «Вперед» — лишитися на місці.
+    /// «Назад» і «Вперед» — лишитися на місці. Під час іншого переходу показаний каталог і є «попереднім», тож «Назад»
+    /// лише скасовує його.
     /// </summary>
     void Step(int direction)
     {
-        int waiting = IsNavigating && !pending!.IsCancellationRequested ? pendingSteps : 0;
+        bool navigating = IsNavigating && !pending!.IsCancellationRequested;
+        if (navigating && pendingSteps == 0)
+        {
+            if (direction < 0) CancelNavigation();
+            return;
+        }
+        int waiting = navigating ? pendingSteps : 0;
         int offset = waiting + direction;
         if (offset == 0)
         {

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using ByteCommander.Core.Git;
+using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Models;
 
@@ -19,7 +20,26 @@ public sealed class FileItem : INotifyPropertyChanged, Core.Navigation.IPanelEnt
     public long Size { get; init; }
     public DateTime Modified { get; init; }
     public FileAttributes Attributes { get; init; }
-    public ImageSource? Icon { get; init; }
+
+    readonly ImageSource? icon;
+    OwnIcon? ownIcon;
+
+    /// <summary>
+    /// Іконка рядка: спершу задана загальна, а для .exe, .lnk тощо — власна, щойно завантажиться. Її замовляє перше
+    /// звернення, тобто показ рядка на екрані.
+    /// </summary>
+    public ImageSource? Icon
+    {
+        get
+        {
+            if (IsDirectory || IsVirtual || !SmallIcons.IsPerFile(Path.GetExtension(Name))) return icon;
+            ownIcon ??= new OwnIcon(FullPath, () => Raise(nameof(Icon)), IconLoader);
+            return ownIcon.Image ?? icon;
+        }
+        init => icon = value;
+    }
+
+    internal OwnIconLoader IconLoader { get; init; } = OwnIconLoader.Shared;
 
     bool isMarked;
     long? dirSize;

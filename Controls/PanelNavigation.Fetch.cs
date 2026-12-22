@@ -29,6 +29,8 @@ sealed partial class PanelNavigation
     /// перехід перервав оновлення. Вдалий перехід робить це зайвим.
     /// </summary>
     bool refreshQueued;
+    /// <summary>Під час переходу оновити просила команда: її файли могли з’явитися в новому каталозі вже після його читання.</summary>
+    bool refreshTarget;
     string? queuedSelect;
     /// <summary>Куди поставить курсор оновлення, що триває.</summary>
     string? refreshSelect;
@@ -191,10 +193,15 @@ sealed partial class PanelNavigation
 
     void StartRefresh(string? select, bool background)
     {
-        if (displayedPath.Length == 0) return;
+        if (displayedPath.Length == 0)
+        {
+            refreshTarget |= IsNavigating && !background;
+            return;
+        }
         if (IsNavigating || (background && pending != null))
         {
             refreshQueued = true;
+            refreshTarget |= !background;
             queuedSelect = select ?? queuedSelect;
             return;
         }
@@ -215,7 +222,7 @@ sealed partial class PanelNavigation
             background: background);
     }
 
-    void DropQueuedRefresh() => (refreshQueued, queuedSelect) = (false, null);
+    void DropQueuedRefresh() => (refreshQueued, refreshTarget, queuedSelect) = (false, false, null);
 
     /// <summary>Читання закінчилося, а оновлення, про яке просили тим часом, досі потрібне.</summary>
     void ResumeRefresh()
@@ -316,6 +323,7 @@ sealed partial class PanelNavigation
             panel.ShowStatus("", clear: false);
             if (problem == null)
             {
+                bool stale = navigation && refreshTarget;
                 if (navigation) DropQueuedRefresh();
                 ready = work.GetAwaiter().GetResult();
                 try
@@ -326,6 +334,7 @@ sealed partial class PanelNavigation
                 {
                     ready = null;
                 }
+                if (stale) panel.ScheduleRefresh();
             }
             else if (problem is not OperationCanceledException) failed(problem);
             else if (!navigation)

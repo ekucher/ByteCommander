@@ -41,6 +41,8 @@ public partial class MainWindow
                 break;
             case Key.Escape:
                 e.Handled = true;
+                // Відмова під час переходу радить Esc і лишає команду в полі: вона ще знадобиться.
+                if (active.CancelNavigation()) break;
                 if (CommandLine.Text.Length > 0) CommandLine.Text = "";
                 else active.FocusList();
                 break;
