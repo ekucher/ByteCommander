@@ -28,6 +28,8 @@
     <None Remove="src\**" />
     <Page Remove="src\**" />
     <InternalsVisibleTo Include="ByteCommander.Tests" />
+    <!-- «Що нового» у вікні «Про програму». -->
+    <EmbeddedResource Include="CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>
 
   <ItemGroup>
