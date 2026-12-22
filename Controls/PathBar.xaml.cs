@@ -37,13 +37,13 @@ public partial class PathBar : UserControl
         if (Core.Vfs.VfsPath.IsRemote(path))
         {
             DriveText.Text = Core.Vfs.VfsPath.Label(Core.Vfs.VfsPath.Parse(path).Protocol);
-            DriveIcon.Source = null;
+            DriveImage.Clear(DriveIcon);
         }
         else
         {
             var root = Path.GetPathRoot(ExactPath.Plain(path)) ?? path;
             DriveText.Text = root.TrimEnd('\\');
-            DriveIcon.Source = Drives.IsNetwork(path) ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root);
+            DriveImage.Show(DriveIcon, root, Drives.TypeOf(path));
         }
 
         CrumbPanel.Children.Clear();
@@ -170,16 +170,9 @@ public partial class PathBar : UserControl
         foreach (var d in Drives.List())
         {
             var root = d.Root;
-            var mi = new MenuItem
-            {
-                Header = DriveHeader(root, Drives.TypeName(d.Type)),
-                Icon = new Image
-                {
-                    Source = d.Type == DriveType.Network ? ShellIcons.GetNetworkDrive() : ShellIcons.GetDrive(root),
-                    Width = 16,
-                    Height = 16,
-                },
-            };
+            var icon = new Image { Width = 16, Height = 16 };
+            DriveImage.Show(icon, root, d.Type);
+            var mi = new MenuItem { Header = DriveHeader(root, Drives.TypeName(d.Type)), Icon = icon };
             mi.Click += (_, _) =>
             {
                 NavigateRequested?.Invoke(root, null);
@@ -221,7 +214,7 @@ public partial class PathBar : UserControl
             Header = UiKit.EscapeAccess(connection.Name),
             InputGestureText = connection.Location,
             Icon = connection.IsShare
-                ? new Image { Source = ShellIcons.GetNetworkDrive(), Width = 16, Height = 16 }
+                ? new Image { Source = ShellIcons.GetDrive(DriveType.Network), Width = 16, Height = 16 }
                 : UiKit.Glyph("\uE968"),
         };
         item.Click += (_, _) =>

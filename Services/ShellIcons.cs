@@ -23,8 +23,6 @@ public static class ShellIcons
         return Cache.GetOrAdd(ext.Length == 0 ? "<noext>" : ext, _ => SmallIcons.OfExtension(ext));
     }
 
-    public static ImageSource? GetDrive(string root) => Cache.GetOrAdd("drive:" + root, _ => SmallIcons.OfPath(root));
-
-    /// <summary>Стандартна іконка мережевого диска: не звертається до диска, тож не чекає офлайн-шару.</summary>
-    public static ImageSource? GetNetworkDrive() => Cache.GetOrAdd("<netdrive>", _ => SmallIcons.ToImage(StockIcons.NetworkDrive()));
+    /// <summary>Стандартна іконка диска за типом: не звертається до диска, тож не чекає сплячого носія чи офлайн-шари.</summary>
+    public static ImageSource? GetDrive(DriveType type) => Cache.GetOrAdd($"<drive:{type}>", _ => SmallIcons.ToImage(StockIcons.Drive(type)));
 }

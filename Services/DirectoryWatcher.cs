@@ -8,13 +8,13 @@ namespace ByteCommander.Services;
 /// Шляхи, що не підтримують спостереження (мережеві/віртуальні) або не існують, мовчки ігноруються.
 /// </summary>
 /// <param name="open">Відкриває каталог і викликає передану дію на кожну зміну; типово — <see cref="FileSystemWatcher"/>.</param>
-public sealed class DirectoryWatcher(bool recursive = false, Func<string, Action, IDisposable>? open = null) : IDisposable
+/// <param name="slowOpen">Після довшого відкриття зміни вважаються можливими й без перевірки; типово 1 с.</param>
+public sealed class DirectoryWatcher(bool recursive = false, Func<string, Action, IDisposable>? open = null, TimeSpan? slowOpen = null) : IDisposable
 {
     /// <summary>Запас на грубий годинник файлової системи (FAT — 2 с).</summary>
     static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(2);
-    /// <summary>Після такого довгого відкриття зміни вважаємо можливими й без перевірки.</summary>
-    static readonly TimeSpan SlowOpen = TimeSpan.FromSeconds(1);
 
+    readonly TimeSpan slowOpen = slowOpen ?? TimeSpan.FromSeconds(1);
     readonly Func<string, Action, IDisposable> open = open ?? ((path, changed) => Open(path, changed, recursive));
     Session? current;
 
@@ -49,7 +49,7 @@ public sealed class DirectoryWatcher(bool recursive = false, Func<string, Action
         try
         {
             session.Attach(open(path, () => Raise(session)));
-            if (recursive || elapsed.Elapsed > SlowOpen || ChangedSince(path, since - ClockTolerance)) Raise(session);
+            if (recursive || elapsed.Elapsed > slowOpen || ChangedSince(path, since)) Raise(session);
         }
         catch
         {
@@ -64,11 +64,17 @@ public sealed class DirectoryWatcher(bool recursive = false, Func<string, Action
         if (IsCurrent(session)) Changed?.Invoke();
     }
 
-    /// <summary>Чи створювали, видаляли або записували щось у самому каталозі після <paramref name="since"/>.</summary>
-    static bool ChangedSince(string path, DateTime since)
+    /// <summary>
+    /// Чи створювали, видаляли або записували щось у самому каталозі після <paramref name="since"/>. Дати з майбутнього
+    /// не враховуються. За мережею записи не перелічуються: видно лише створення й видалення.
+    /// </summary>
+    internal static bool ChangedSince(string path, DateTime since)
     {
+        DateTime from = since - ClockTolerance, to = DateTime.UtcNow + ClockTolerance;
+        bool Recent(FileSystemInfo e) => e.LastWriteTimeUtc is var time && time >= from && time <= to;
+
         var directory = new DirectoryInfo(path);
-        return directory.LastWriteTimeUtc >= since || directory.EnumerateFileSystemInfos().Any(e => e.LastWriteTimeUtc >= since);
+        return Recent(directory) || (!NetworkPath.IsNetwork(path) && directory.EnumerateFileSystemInfos().Any(Recent));
     }
 
     static FileSystemWatcher Open(string path, Action changed, bool recursive)

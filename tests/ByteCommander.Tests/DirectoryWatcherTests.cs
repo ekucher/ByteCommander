@@ -7,7 +7,12 @@ public sealed class DirectoryWatcherTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "bc-watch-" + Guid.NewGuid().ToString("N"));
 
-    public DirectoryWatcherTests() => Directory.CreateDirectory(dir);
+    public DirectoryWatcherTests()
+    {
+        Directory.CreateDirectory(dir);
+        // Щойно створений каталог дав би стартову подію ще до дій тесту.
+        Directory.SetLastWriteTimeUtc(dir, DateTime.UtcNow.AddDays(-1));
+    }
 
     public void Dispose()
     {
@@ -90,7 +95,8 @@ public sealed class DirectoryWatcherTests : IDisposable
         {
             var handle = new Handle(raise);
             Slot(path).SetResult(handle);
-            handle.Release.Wait(Limit);
+            // Watch, що чекає відкриття, не дав би тесту дійти до Release: тоді каталог не відкриється й тест упаде.
+            if (!handle.Release.Wait(Limit)) throw new TimeoutException("Відкриття каталогу не відпустили.");
             return handle;
         }
 
@@ -161,10 +167,9 @@ public sealed class DirectoryWatcherTests : IDisposable
     public void RealWatcher_KeepsReporting_AfterTheStartNotification(bool recursive)
     {
         var target = recursive ? Directory.CreateDirectory(Path.Combine(dir, "sub")).FullName : dir;
-        // Час «з майбутнього»: каталог напевно вважається зміненим під час запуску, тож початок спостереження видно за подією.
-        Directory.SetLastWriteTimeUtc(dir, DateTime.UtcNow.AddHours(1));
         using var raised = new AutoResetEvent(false);
-        using var w = new DirectoryWatcher(recursive);
+        // Нульовий поріг: стартова подія надходить завжди, тож за нею видно, що спостереження вже почалося.
+        using var w = new DirectoryWatcher(recursive, slowOpen: TimeSpan.Zero);
         w.Changed += () => raised.Set();
         w.Watch(dir);
         Assert.True(raised.WaitOne(Limit));
@@ -172,6 +177,43 @@ public sealed class DirectoryWatcherTests : IDisposable
         File.WriteAllText(Path.Combine(target, "a.txt"), "x");
 
         Assert.True(raised.WaitOne(Limit));
+    }
+
+    [Fact]
+    public async Task SlowOpen_IsReported_EvenWhenNothingLooksChanged()
+    {
+        var folder = OldFolder("slow");
+        Assert.False(DirectoryWatcher.ChangedSince(folder, DateTime.UtcNow));
+        var fake = new FakeOpen();
+        using var raised = new ManualResetEventSlim();
+        using var w = new DirectoryWatcher(open: fake.Open, slowOpen: TimeSpan.Zero);
+        w.Changed += raised.Set;
+
+        w.Watch(folder);
+        var opening = await fake.Opened(folder);
+        Assert.False(raised.IsSet);
+        opening.Release.Set();
+
+        Assert.True(raised.Wait(Limit));
+    }
+
+    [Theory]
+    [InlineData(-24, false)]
+    [InlineData(0, true)]
+    [InlineData(24, false)]
+    public void ChangedSince_CountsRecentTimes_OfTheFolderAndItsEntries_ButNotFutureOnes(int hours, bool expected)
+    {
+        var now = DateTime.UtcNow;
+        var self = OldFolder("self");
+        Directory.SetLastWriteTimeUtc(self, now.AddHours(hours));
+        var parent = OldFolder("parent");
+        var file = Path.Combine(parent, "a.txt");
+        File.WriteAllText(file, "x");
+        File.SetLastWriteTimeUtc(file, now.AddHours(hours));
+        Directory.SetLastWriteTimeUtc(parent, now.AddDays(-1));
+
+        Assert.Equal(expected, DirectoryWatcher.ChangedSince(self, now));
+        Assert.Equal(expected, DirectoryWatcher.ChangedSince(parent, now));
     }
 
     [Fact]

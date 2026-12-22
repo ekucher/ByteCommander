@@ -48,6 +48,8 @@ public sealed class OwnIcon(string path, Action changed, OwnIconLoader loader)
 public sealed class OwnIconLoader(Func<string, ImageSource?> load, int queueLimit = 500, int cacheLimit = 1000)
 {
     /// <summary>Спільний завантажувач застосунку. Файли за мережею не читає: для них лишається загальна іконка.</summary>
+    // Свідомо статичний стан (черга, кеш, потік): перенесений борг AV-07 з ShellIcons.Cache. Рядки списку (FileItem)
+    // створюються без контейнера, а потік і кеш мають бути одні на всі панелі. Увесь стан — під gate.
     public static readonly OwnIconLoader Shared = new(path => NetworkPath.IsNetwork(path) ? null : SmallIcons.OfPath(path));
 
     readonly object gate = new();

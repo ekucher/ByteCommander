@@ -35,6 +35,12 @@ public static class Drives
     /// </summary>
     public static bool IsNetwork(string path) => NetworkPath.IsNetwork(path);
 
+    /// <summary>Тип диска, на якому лежить шлях; відомий системі, тож носій чи сервер не опитується.</summary>
+    public static DriveType TypeOf(string path) =>
+        IsNetwork(path) ? DriveType.Network
+        : ExactPath.Plain(path) is [var letter, ':', ..] plain && char.IsAsciiLetter(letter) ? new DriveInfo(plain[..2]).DriveType
+        : DriveType.Unknown;
+
     /// <summary>Корені всіх дисків системи («C:\»…), без опитування стану тому.</summary>
     public static IReadOnlyList<string> Roots() => DriveInfo.GetDrives().Select(d => d.Name).ToList();
 
