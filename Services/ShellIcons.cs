@@ -10,7 +10,7 @@ namespace ByteCommander.Services;
 /// </summary>
 public static class ShellIcons
 {
-    static readonly ConcurrentDictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly ConcurrentDictionary<string, ImageSource> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Чи залежить іконка цього типу від конкретного файлу (тоді його доводиться читати).</summary>
     public static bool IsPerFile(string extension) => SmallIcons.IsPerFile(extension);
@@ -18,11 +18,18 @@ public static class ShellIcons
     /// <summary>Загальна іконка каталогу або типу файлу; самого файлу не читає.</summary>
     public static ImageSource? Get(string path, bool isDirectory)
     {
-        if (isDirectory) return Cache.GetOrAdd("<dir>", _ => SmallIcons.OfFolder());
+        if (isDirectory) return Cached("<dir>", SmallIcons.OfFolder);
         var ext = Path.GetExtension(path);
-        return Cache.GetOrAdd(ext.Length == 0 ? "<noext>" : ext, _ => SmallIcons.OfExtension(ext));
+        return Cached(ext.Length == 0 ? "<noext>" : ext, () => SmallIcons.OfExtension(ext));
     }
 
     /// <summary>Стандартна іконка диска за типом: не звертається до диска, тож не чекає сплячого носія чи офлайн-шари.</summary>
-    public static ImageSource? GetDrive(DriveType type) => Cache.GetOrAdd($"<drive:{type}>", _ => SmallIcons.ToImage(StockIcons.Drive(type)));
+    public static ImageSource? GetDrive(DriveType type) => Cached($"<drive:{type}>", () => SmallIcons.ToImage(StockIcons.Drive(type)));
+
+    /// <summary>Відмову оболонки не запам'ятовуємо: інакше іконки не було б до перезапуску.</summary>
+    static ImageSource? Cached(string key, Func<ImageSource?> load)
+    {
+        if (Cache.TryGetValue(key, out var known)) return known;
+        return load() is { } image ? Cache.GetOrAdd(key, image) : null;
+    }
 }
