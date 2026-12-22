@@ -15,7 +15,7 @@ public static class AtomicWrite
     /// </param>
     public static void WriteViaTemp(string dst, Action<string> write, bool keepDestinationMetadata = false)
     {
-        var tmp = Path.Combine(Path.GetDirectoryName(dst)!, $".{Path.GetFileName(dst)}.{Guid.NewGuid():N}.bctmp");
+        var tmp = Path.Combine(Path.GetDirectoryName(dst)!, TempNameFor(Path.GetFileName(dst)));
         try
         {
             write(tmp);
@@ -31,6 +31,18 @@ public static class AtomicWrite
         {
             TryDelete(tmp);
         }
+    }
+
+    /// <summary>
+    /// Ім’я тимчасового файлу поруч із <paramref name="name"/>. Службова частина займає 40 знаків, тому довге ім’я
+    /// вкорочується: інакше файл з іменем понад 215 знаків (межа NTFS — 255) не можна було б ні скопіювати, ні зберегти.
+    /// </summary>
+    internal static string TempNameFor(string name)
+    {
+        const int Keep = 60;
+        // Не розрізати сурогатну пару: половинка в UTF-8 стала б іншим іменем, і тимчасовий файл на сервері загубився б.
+        int cut = name.Length <= Keep ? name.Length : char.IsHighSurrogate(name[Keep - 1]) ? Keep - 1 : Keep;
+        return $".{name[..cut]}.{Guid.NewGuid():N}.bctmp";
     }
 
     /// <summary>До вмісту файлу ведуть інші імена: він — символьне посилання або має кілька жорстких посилань.</summary>
