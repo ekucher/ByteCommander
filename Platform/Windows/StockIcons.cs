@@ -5,12 +5,21 @@ namespace ByteCommander.Platform.Windows;
 /// <summary>Стандартні іконки оболонки, які не потребують звернення до самого об'єкта.</summary>
 public static class StockIcons
 {
-    /// <summary>Мала іконка мережевого диска (HICON, звільняє викликач); нуль — не вдалося.</summary>
-    public static IntPtr NetworkDrive()
+    /// <summary>Мала іконка диска такого типу (HICON, звільняє викликач); нуль — не вдалося.</summary>
+    public static IntPtr Drive(DriveType type)
     {
-        const uint DriveNet = 9, Icon = 0x100, SmallIcon = 0x1;
+        const uint Icon = 0x100, SmallIcon = 0x1;
+        // SHSTOCKICONID: SIID_DRIVEREMOVE, DRIVENET, DRIVECD, DRIVERAM, DRIVEFIXED.
+        uint id = type switch
+        {
+            DriveType.Removable => 7,
+            DriveType.Network => 9,
+            DriveType.CDRom => 11,
+            DriveType.Ram => 12,
+            _ => 8,
+        };
         var info = new SHSTOCKICONINFO { cbSize = (uint)Marshal.SizeOf<SHSTOCKICONINFO>() };
-        return SHGetStockIconInfo(DriveNet, Icon | SmallIcon, ref info) == 0 ? info.hIcon : IntPtr.Zero;
+        return SHGetStockIconInfo(id, Icon | SmallIcon, ref info) == 0 ? info.hIcon : IntPtr.Zero;
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

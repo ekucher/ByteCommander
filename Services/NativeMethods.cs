@@ -11,26 +11,6 @@ public static class NativeMethods
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     public static extern int StrCmpLogicalW(string a, string b);
 
-    // ---------- Іконки ----------
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    public struct SHFILEINFO
-    {
-        public IntPtr hIcon;
-        public int iIcon;
-        public uint dwAttributes;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName;
-    }
-
-    public const uint SHGFI_ICON = 0x100, SHGFI_SMALLICON = 0x1, SHGFI_USEFILEATTRIBUTES = 0x10;
-    public const uint FILE_ATTRIBUTE_DIRECTORY = 0x10, FILE_ATTRIBUTE_NORMAL = 0x80;
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    public static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
-
-    [DllImport("user32.dll")]
-    public static extern bool DestroyIcon(IntPtr hIcon);
-
     // ---------- Кошик ----------
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct SHFILEOPSTRUCT
@@ -161,8 +141,8 @@ public static class NativeMethods
     static string Extended(string path)
     {
         var full = Path.GetFullPath(path);
-        if (full.Length < 248 || full.StartsWith(@"\\?\")) return full;
-        return full.StartsWith(@"\\") ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+        if (full.Length < 248 || full.StartsWith(@"\\?\", StringComparison.Ordinal)) return full;
+        return full.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
     }
 
     /// <summary>Дескриптор лише для запиту відомостей: годиться для каталогу й для зайнятого файлу. Іде за посиланнями.</summary>
@@ -234,8 +214,8 @@ public static class NativeMethods
         uint n = GetFinalPathNameByHandle(h, buf, (uint)buf.Length, 0);
         if (n == 0 || n >= buf.Length) return null;
         var s = new string(buf, 0, (int)n);
-        if (s.StartsWith(@"\\?\UNC\")) return @"\\" + s[8..];
-        return s.StartsWith(@"\\?\") ? s[4..] : s;
+        if (s.StartsWith(@"\\?\UNC\", StringComparison.Ordinal)) return @"\\" + s[8..];
+        return s.StartsWith(@"\\?\", StringComparison.Ordinal) ? s[4..] : s;
     }
 
     // ---------- Іменовані потоки NTFS ----------

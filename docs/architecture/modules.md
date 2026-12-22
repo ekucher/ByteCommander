@@ -237,7 +237,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | `DirectoryListing` | читання каталогу Windows (`Read`, поза UI-потоком) і побудова `FileItem` з прочитаного (`Items`, UI-потік) | `IFileProvider.ListAsync` (G5), `PanelModel` (G4) |
 | `FolderBrowser` | локальні й мережеві каталоги для панелей: читання в пулі потоків, вхід на шару, пам'ять лише для мережевих каталогів | `IFileProvider.ListAsync` (G5) |
 | `BriefWait` | чекання UI-потоку до 50 мс на локальний диск, який уже опитується у фоні | Presentation (лишається в застосунку) |
-| `DirectoryWatcher` | спостерігач одного каталогу (`FileSystemWatcher`) | `IWatchableProvider` (G5) |
+| `DirectoryWatcher` | спостерігач одного каталогу (`FileSystemWatcher`); відкриває й закриває його у фоні, після запуску може надіслати одну стартову подію, якщо каталог міг змінитися за цей час | `IWatchableProvider` (G5) |
 | `Drives` | записи для меню дисків і типових місць; чи лежить шлях за мережею | порт платформи + `Vfs.Local` (G3–G5) |
 | `FileClipboard` | файли в буфері обміну WPF (FileDrop + `Preferred DropEffect`) | `Platform.Windows` за портом (G3) |
 | `ImageFiles` | завантаження зображення й перехід до сусіднього файлу | `Vfs.Local` + UI (G5) |

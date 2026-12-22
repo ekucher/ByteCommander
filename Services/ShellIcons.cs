@@ -1,76 +1,28 @@
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
+using System.Collections.Concurrent;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
 
-/// <summary>Системні іконки файлів з кешем за розширенням.</summary>
+/// <summary>
+/// Системні іконки з кешем за розширенням; можна викликати з будь-якого потоку. Власні іконки файлів
+/// (.exe, .lnk…) довантажує у фоні <see cref="OwnIcon"/>.
+/// </summary>
 public static class ShellIcons
 {
-    static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
-
-    // Для цих типів іконка залежить від конкретного файлу, а не від розширення.
-    static readonly HashSet<string> PerFile = new(StringComparer.OrdinalIgnoreCase)
-        { ".exe", ".lnk", ".ico", ".url", ".cur", ".ani", ".scr", ".msc", ".appref-ms" };
+    static readonly ConcurrentDictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Чи залежить іконка цього типу від конкретного файлу (тоді його доводиться читати).</summary>
-    public static bool IsPerFile(string extension) => PerFile.Contains(extension);
+    public static bool IsPerFile(string extension) => SmallIcons.IsPerFile(extension);
 
+    /// <summary>Загальна іконка каталогу або типу файлу; самого файлу не читає.</summary>
     public static ImageSource? Get(string path, bool isDirectory)
     {
-        if (isDirectory) return Cached("<dir>", () => Load("folder", FILE_DIR, true));
-
+        if (isDirectory) return Cache.GetOrAdd("<dir>", _ => SmallIcons.OfFolder());
         var ext = Path.GetExtension(path);
-        if (PerFile.Contains(ext))
-            return Cached(path, () => Load(path, 0, false) ?? Load("x" + ext, FILE_NORMAL, true));
-
-        var key = ext.Length == 0 ? "<noext>" : ext;
-        return Cached(key, () => Load("x" + ext, FILE_NORMAL, true));
+        return Cache.GetOrAdd(ext.Length == 0 ? "<noext>" : ext, _ => SmallIcons.OfExtension(ext));
     }
 
-    public static ImageSource? GetDrive(string root) => Cached("drive:" + root, () => Load(root, 0, false));
-
-    /// <summary>Стандартна іконка мережевого диска: не звертається до диска, тож не чекає офлайн-шару.</summary>
-    public static ImageSource? GetNetworkDrive() => Cached("<netdrive>", () => ToImage(Platform.Windows.StockIcons.NetworkDrive()));
-
-    const uint FILE_DIR = NativeMethods.FILE_ATTRIBUTE_DIRECTORY, FILE_NORMAL = NativeMethods.FILE_ATTRIBUTE_NORMAL;
-
-    static ImageSource? Cached(string key, Func<ImageSource?> factory)
-    {
-        if (Cache.TryGetValue(key, out var img)) return img;
-        img = factory();
-        Cache[key] = img;
-        return img;
-    }
-
-    static ImageSource? Load(string path, uint attrs, bool useAttributes)
-    {
-        var info = new NativeMethods.SHFILEINFO();
-        uint flags = NativeMethods.SHGFI_ICON | NativeMethods.SHGFI_SMALLICON;
-        if (useAttributes) flags |= NativeMethods.SHGFI_USEFILEATTRIBUTES;
-        var res = NativeMethods.SHGetFileInfo(path, attrs, ref info, (uint)Marshal.SizeOf(info), flags);
-        return res == IntPtr.Zero ? null : ToImage(info.hIcon);
-    }
-
-    /// <summary>Перетворює HICON на заморожене зображення і звільняє іконку.</summary>
-    static ImageSource? ToImage(IntPtr hIcon)
-    {
-        if (hIcon == IntPtr.Zero) return null;
-        try
-        {
-            var src = Imaging.CreateBitmapSourceFromHIcon(hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            src.Freeze();
-            return src;
-        }
-        catch
-        {
-            return null;
-        }
-        finally
-        {
-            NativeMethods.DestroyIcon(hIcon);
-        }
-    }
+    /// <summary>Стандартна іконка диска за типом: не звертається до диска, тож не чекає сплячого носія чи офлайн-шари.</summary>
+    public static ImageSource? GetDrive(DriveType type) => Cache.GetOrAdd($"<drive:{type}>", _ => SmallIcons.ToImage(StockIcons.Drive(type)));
 }

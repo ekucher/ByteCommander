@@ -1,15 +1,19 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using ByteCommander.Core.Compare;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
 namespace ByteCommander.Compare;
 
 /// <summary>Рядок дерева порівняння каталогів.</summary>
-public sealed class FolderRow
+public sealed class FolderRow : INotifyPropertyChanged
 {
+    OwnIcon? ownIcon;
+
     public required FolderEntry Entry { get; init; }
     public int Depth { get; init; }
     public bool Expanded { get; init; }
@@ -18,7 +22,21 @@ public sealed class FolderRow
     public string Name => Entry.Name;
     public Thickness Indent => new(Depth * 18, 0, 0, 0);
     public string Expander => Entry.IsDirectory && Entry.Children.Count > 0 ? (Expanded ? "" : "") : "";
-    public ImageSource? Icon => ShellIcons.Get((Entry.Left ?? Entry.Right)?.FullName ?? Entry.Name, Entry.IsDirectory);
+
+    /// <summary>Загальна іконка типу, а для .exe, .lnk тощо — власна, щойно завантажиться у фоні.</summary>
+    public ImageSource? Icon
+    {
+        get
+        {
+            var common = ShellIcons.Get(Entry.Name, Entry.IsDirectory);
+            if (Entry.IsDirectory || (Entry.Left ?? Entry.Right) is not { } file || !ShellIcons.IsPerFile(Path.GetExtension(file.Name))) return common;
+            ownIcon ??= new OwnIcon(file.FullName, () => PropertyChanged?.Invoke(this, new(nameof(Icon))), OwnIconLoader.Shared);
+            return ownIcon.Image ?? common;
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public string LeftSize => Size(Entry.Left);
     public string RightSize => Size(Entry.Right);
     public string LeftDate => Date(Entry.Left);
