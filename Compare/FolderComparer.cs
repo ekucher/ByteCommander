@@ -1,3 +1,4 @@
+using ByteCommander.Core.Vfs;
 using ByteCommander.Services;
 
 namespace ByteCommander.Compare;
@@ -36,17 +37,21 @@ public sealed class FolderEntry
     public bool IsDirectory { get; init; }
     /// <summary>Хоча б з одного боку це reparse-point (junction/symlink): вміст не обходиться.</summary>
     public bool IsLink { get; internal set; }
-    public FileSystemInfo? Left { get; init; }
-    public FileSystemInfo? Right { get; init; }
+    /// <summary>Запис лівого боку; null — там такого немає. Ім’я — своє, регістр може відрізнятися від <see cref="Name"/>.</summary>
+    public VfsEntry? Left { get; init; }
+    public VfsEntry? Right { get; init; }
+    /// <summary>
+    /// Повний шлях лівого об’єкта в записі джерела; null — його немає. Складений з імен свого боку, тому, на відміну від
+    /// <see cref="RelativePath"/>, веде до нього й тоді, коли регістр імен різний.
+    /// </summary>
+    public string? LeftPath { get; init; }
+    public string? RightPath { get; init; }
     public EntryStatus Status { get; internal set; }
     /// <summary>Обидва файли є, різні, і лівий новіший / правий новіший (з допуском 2 с).</summary>
     public bool LeftNewer { get; internal set; }
     public bool RightNewer { get; internal set; }
     public string? Error { get; internal set; }
     public List<FolderEntry> Children { get; } = new();
-
-    public long? LeftSize => (Left as FileInfo)?.Length;
-    public long? RightSize => (Right as FileInfo)?.Length;
 }
 
 /// <summary>
@@ -59,6 +64,9 @@ public static class FolderComparer
     // IgnoreInaccessible приховав би відмову в доступі, і недоступні каталоги виглядали б порожніми та «однаковими».
     static readonly EnumerationOptions ShallowListing = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
+    /// <summary>Корінь сам не порівнюється, тож диск про нього не питаємо.</summary>
+    static readonly VfsEntry Root = new("", true, 0, default, false);
+
     public static FolderEntry Compare(string left, string right, FolderCompareOptions options,
         CancellationToken ct = default, Action<string>? progress = null)
     {
@@ -67,8 +75,10 @@ public static class FolderComparer
             Name = "",
             RelativePath = "",
             IsDirectory = true,
-            Left = new DirectoryInfo(left),
-            Right = new DirectoryInfo(right),
+            Left = Root,
+            Right = Root,
+            LeftPath = left,
+            RightPath = right,
         };
         Fill(root, options, ct, progress);
         return root;
@@ -78,15 +88,15 @@ public static class FolderComparer
     {
         ct.ThrowIfCancellationRequested();
         progress?.Invoke(dir.RelativePath);
-        var byName = new Dictionary<string, (FileSystemInfo? l, FileSystemInfo? r)>(StringComparer.OrdinalIgnoreCase);
+        var byName = new Dictionary<string, (VfsEntry? l, VfsEntry? r)>(StringComparer.OrdinalIgnoreCase);
         bool nested = dir.RelativePath.Length > 0;   // корінь, вибраний користувачем, обходимо навіть якщо це посилання
 
-        IEnumerable<FileSystemInfo> List(FileSystemInfo? side)
+        IReadOnlyList<VfsEntry> List(VfsEntry? side, string? path)
         {
-            if (side is not DirectoryInfo d || (nested && IsLink(d))) return [];
+            if (side == null || (nested && IsLink(side))) return [];
             try
             {
-                return d.EnumerateFileSystemInfos("*", ShallowListing).Select(e => ExactPath.Exact(e)).ToList();
+                return new DirectoryInfo(ExactPath.Exact(path!)).EnumerateFileSystemInfos("*", ShallowListing).Select(Describe).ToList();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -95,8 +105,8 @@ public static class FolderComparer
             }
         }
 
-        var leftItems = List(dir.Left);
-        var rightItems = List(dir.Right);
+        var leftItems = List(dir.Left, dir.LeftPath);
+        var rightItems = List(dir.Right, dir.RightPath);
         // Якщо один бік прочитати не вдалося, вміст другого виглядав би як «лише там» — не показуємо жодного.
         if (dir.Error == null)
         {
@@ -107,15 +117,14 @@ public static class FolderComparer
 
         foreach (var (name, (l, r)) in byName)
         {
-            bool lDir = l is DirectoryInfo, rDir = r is DirectoryInfo;
             // Файл з одного боку і каталог з іншого — це різні об’єкти: показуємо обидва окремо.
-            if (l != null && r != null && lDir != rDir)
+            if (l != null && r != null && l.IsDirectory != r.IsDirectory)
             {
-                dir.Children.Add(CreateEntry(name, dir.RelativePath, l, null, o, ct, progress));
-                dir.Children.Add(CreateEntry(name, dir.RelativePath, null, r, o, ct, progress));
+                dir.Children.Add(CreateEntry(name, dir, l, null, o, ct, progress));
+                dir.Children.Add(CreateEntry(name, dir, null, r, o, ct, progress));
                 continue;
             }
-            dir.Children.Add(CreateEntry(name, dir.RelativePath, l, r, o, ct, progress));
+            dir.Children.Add(CreateEntry(name, dir, l, r, o, ct, progress));
         }
 
         dir.Children.Sort((x, y) => x.IsDirectory != y.IsDirectory
@@ -128,37 +137,39 @@ public static class FolderComparer
                 : dir.Children.Any(c => c.Status == EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
     }
 
-    static FolderEntry CreateEntry(string name, string parentRel, FileSystemInfo? l, FileSystemInfo? r,
+    static FolderEntry CreateEntry(string name, FolderEntry parent, VfsEntry? l, VfsEntry? r,
         FolderCompareOptions o, CancellationToken ct, Action<string>? progress)
     {
-        bool isDir = (l ?? r) is DirectoryInfo;
+        bool isDir = (l ?? r)!.IsDirectory;
         var e = new FolderEntry
         {
             Name = name,
-            RelativePath = parentRel.Length == 0 ? name : Path.Combine(parentRel, name),
+            RelativePath = parent.RelativePath.Length == 0 ? name : Path.Combine(parent.RelativePath, name),
             IsDirectory = isDir,
             Left = l,
             Right = r,
+            LeftPath = l == null ? null : Path.Join(parent.LeftPath, l.Name),
+            RightPath = r == null ? null : Path.Join(parent.RightPath, r.Name),
             Status = l == null ? EntryStatus.RightOnly : r == null ? EntryStatus.LeftOnly : EntryStatus.Same,
         };
         if (isDir)
         {
-            e.IsLink = l is DirectoryInfo ld && IsLink(ld) || r is DirectoryInfo rd && IsLink(rd);
+            e.IsLink = l != null && IsLink(l) || r != null && IsLink(r);
             if (e.IsLink && l != null && r != null) e.Status = EntryStatus.NotCompared;   // вміст посилань не порівнюємо
             else Fill(e, o, ct, progress);
         }
-        else if (l is FileInfo lf && r is FileInfo rf) CompareFiles(e, lf, rf, o, ct);
+        else if (l != null && r != null) CompareFiles(e, l, r, o, ct);
         return e;
     }
 
-    static void CompareFiles(FolderEntry e, FileInfo l, FileInfo r, FolderCompareOptions o, CancellationToken ct)
+    static void CompareFiles(FolderEntry e, VfsEntry l, VfsEntry r, FolderCompareOptions o, CancellationToken ct)
     {
-        var dt = l.LastWriteTimeUtc - r.LastWriteTimeUtc;
+        var dt = l.ModifiedUtc - r.ModifiedUtc;
         bool sameTime = dt.Duration() <= TimeTolerance;
         bool same;
         try
         {
-            same = l.Length == r.Length && (o.ByContent ? SharedFile.FilesEqual(l.FullName, r.FullName, ct) : sameTime);
+            same = l.Size == r.Size && (o.ByContent ? SharedFile.FilesEqual(ExactPath.Exact(e.LeftPath!), ExactPath.Exact(e.RightPath!), ct) : sameTime);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -173,11 +184,14 @@ public static class FolderComparer
         }
     }
 
-    static bool IsLink(DirectoryInfo d)
-    {
-        try { return d.Attributes.HasFlag(FileAttributes.ReparsePoint); }
-        catch { return false; }
-    }
+    static VfsEntry Describe(FileSystemInfo f) =>
+        new(f.Name, f is DirectoryInfo, f is FileInfo file ? file.Length : 0, f.LastWriteTimeUtc, f.Attributes.HasFlag(FileAttributes.ReparsePoint)) { Attributes = f.Attributes };
+
+    /// <summary>
+    /// Каталог, у який порівняння не заходить: будь-яка точка повторного аналізу, а не лише посилання. У серверів атрибутів
+    /// немає, там вирішує <see cref="VfsEntry.IsLink"/>.
+    /// </summary>
+    static bool IsLink(VfsEntry folder) => folder.IsLink || folder.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     /// <summary>Скільки елементів якого статусу (без каталогів, що лише містять відмінності).</summary>
     public static (int same, int different, int leftOnly, int rightOnly, int notCompared) Count(FolderEntry root)

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using ByteCommander.Core.Compare;
+using ByteCommander.Core.Vfs;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
@@ -30,7 +31,7 @@ public sealed class FolderRow : INotifyPropertyChanged
         {
             var common = ShellIcons.Get(Entry.Name, Entry.IsDirectory);
             if (Entry.IsDirectory || (Entry.Left ?? Entry.Right) is not { } file || !ShellIcons.IsPerFile(Path.GetExtension(file.Name))) return common;
-            ownIcon ??= new OwnIcon(file.FullName, () => PropertyChanged?.Invoke(this, new(nameof(Icon))), OwnIconLoader.Shared);
+            ownIcon ??= new OwnIcon((LeftPath ?? RightPath)!, () => PropertyChanged?.Invoke(this, new(nameof(Icon))), OwnIconLoader.Shared);
             return ownIcon.Image ?? common;
         }
     }
@@ -41,6 +42,10 @@ public sealed class FolderRow : INotifyPropertyChanged
     public string RightSize => Size(Entry.Right);
     public string LeftDate => Date(Entry.Left);
     public string RightDate => Date(Entry.Right);
+
+    /// <summary>Точний шлях файлу з кожного боку — для вікон і оболонки, які префікса <c>\\?\</c> самі не додають.</summary>
+    public string? LeftPath => Entry.LeftPath is { } path ? ExactPath.Exact(path) : null;
+    public string? RightPath => Entry.RightPath is { } path ? ExactPath.Exact(path) : null;
 
     public bool IsLink => Entry.IsLink;
 
@@ -61,14 +66,9 @@ public sealed class FolderRow : INotifyPropertyChanged
         }
     }
 
-    static string Size(FileSystemInfo? f) => f switch
-    {
-        null => "",
-        FileInfo fi => SizeFormat.FormatSize(fi.Length),
-        _ => "<DIR>",
-    };
+    static string Size(VfsEntry? f) => f == null ? "" : f.IsDirectory ? "<DIR>" : SizeFormat.FormatSize(f.Size);
 
-    static string Date(FileSystemInfo? f) => f == null ? "" : f.LastWriteTime.ToString("dd.MM.yyyy HH:mm");
+    static string Date(VfsEntry? f) => f == null ? "" : f.ModifiedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 }
 
 /// <summary>
@@ -244,8 +244,8 @@ public partial class FolderCompareWindow : Window
 
     void OpenFiles(FolderRow row)
     {
-        if (row.Entry.Left is FileInfo l && row.Entry.Right is FileInfo r)
-            new TextCompareWindow(l.FullName, r.FullName) { Owner = this }.Show();
+        if (row is { LeftPath: { } l, RightPath: { } r })
+            new TextCompareWindow(l, r) { Owner = this }.Show();
         else StatusText.Text = "Файл є лише з одного боку — порівнювати нема з чим.";
     }
 

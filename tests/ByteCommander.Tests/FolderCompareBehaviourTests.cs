@@ -38,8 +38,8 @@ public sealed class FolderCompareBehaviourTests : IDisposable
     static Task<FolderEntry> Compare(string left, string right, bool byContent = false, Action<string>? progress = null, CancellationToken ct = default) =>
         Task.Run(() => FolderComparer.Compare(left, right, new FolderCompareOptions(byContent), ct, progress));
 
-    static string? LeftPath(FolderEntry e) => e.Left?.FullName;
-    static string? RightPath(FolderEntry e) => e.Right?.FullName;
+    static string? LeftPath(FolderEntry e) => new FolderRow { Entry = e }.LeftPath;
+    static string? RightPath(FolderEntry e) => new FolderRow { Entry = e }.RightPath;
 
     static string Raw(string path) => @"\\?\" + path;
 
