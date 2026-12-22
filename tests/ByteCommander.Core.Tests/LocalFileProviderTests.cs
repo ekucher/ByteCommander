@@ -237,6 +237,23 @@ public sealed class WindowsFactAttribute : FactAttribute
     }
 }
 
+/// <summary>
+/// Потрібна адміністративна шара тимчасового диска на цьому ж комп’ютері («\\localhost\C$»): справжній UNC-шлях без мережі.
+/// Без прав адміністратора чи служби спільного доступу тест пропускається.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class LocalShareFactAttribute : FactAttribute
+{
+    public static string Share { get; } = @"\\localhost\" + Path.GetPathRoot(Path.GetTempPath())!.TrimEnd('\\').Replace(':', '$');
+
+    static readonly bool Available = OperatingSystem.IsWindows() && Directory.Exists(Share);
+
+    public LocalShareFactAttribute()
+    {
+        if (!Available) Skip = $"Шара «{Share}» недоступна.";
+    }
+}
+
 /// <summary>Особливості файлової системи Windows. Прав адміністратора й певної літери диска не потребують.</summary>
 [Trait("os", "windows")]
 [SupportedOSPlatform("windows")]
@@ -350,6 +367,25 @@ public sealed class LocalFileProviderWindowsTests : IDisposable
         }
 
         async Task<(string, bool)> Kind(string path) => (await provider.StatAsync(path, None)) is { } e ? (e.Name, e.IsDirectory) : default;
+    }
+
+    [LocalShareFact]
+    public async Task Share_root_and_its_folders_are_readable()
+    {
+        var share = LocalShareFactAttribute.Share;
+        var expected = (await provider.ListAsync(Path.GetPathRoot(temp.Root)!, None)).Select(e => e.Name).ToHashSet();
+        foreach (var form in new[] { share, share + @"\", @"\\?\UNC" + share[1..] })
+        {
+            // Корінь диска може змінитися між двома переліками, тож порівнюється не весь склад.
+            Assert.True((await provider.ListAsync(form, None)).Count(e => expected.Contains(e.Name)) > expected.Count / 2, form);
+            Assert.True((await provider.StatAsync(form, None))!.IsDirectory);
+        }
+
+        temp.File("a.", "за мережевим шляхом");
+        var folder = Path.Join(share, temp.Root[Path.GetPathRoot(temp.Root)!.Length..]);
+        foreach (var form in new[] { folder, folder + @"\" })
+            Assert.Equal("a.", Assert.Single(await provider.ListAsync(form, None)).Name);
+        Assert.Equal("за мережевим шляхом", await Text(Path.Join(folder, "a.")));
     }
 
     [WindowsFact]
