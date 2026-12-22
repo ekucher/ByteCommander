@@ -90,7 +90,7 @@ sealed partial class FileCommands
         // Архів відкривається в панелі, а не запускається, тож підтвердження для нього зайве.
         bool browse = mode == RemoteOpen.Run && ArchivePath.IsArchiveName(item.Name);
         if (mode == RemoteOpen.Run && !browse && LaunchPolicy.NeedsConfirmation(item.Name)
-            && !Prompts.Confirm(owner, "Запуск із сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих серверів можуть бути небезпечними.", "Запустити"))
+            && !Prompts.Confirm(owner, "Запуск із сервера", $"Завантажити й запустити «{item.Name}»?\nФайли з чужих серверів можуть бути небезпечними.", "Запустити", dangerous: true))
             return;
         if (browse && downloaded.Find(item.FullPath, item.Size, item.Modified, DateTime.Now) is { } copy)
         {
@@ -151,7 +151,7 @@ sealed partial class FileCommands
                 return;
             }
             if (await edit.ServerChangedAsync(Connections, CancellationToken.None)
-                && !Prompts.Confirm(owner, "Файл на сервері змінився", $"«{name}» на сервері змінився, поки ви його редагували. Замінити його своєю версією?", "Замінити"))
+                && !Prompts.Confirm(owner, "Файл на сервері змінився", $"«{name}» на сервері змінився, поки ви його редагували. Замінити його своєю версією?", "Замінити", dangerous: true))
                 return;
             keep = !await RunOperation("Збереження на сервер", (op, ct) => op.UploadReplace(Connections, edit.LocalPath, edit.RemotePath, ct));
         }

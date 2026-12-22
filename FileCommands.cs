@@ -147,7 +147,7 @@ sealed partial class FileCommands(
         bool server = targets[0].IsRemote;
         permanent |= server; // на сервері кошика немає
         var ok = permanent
-            ? Prompts.Confirm(owner, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди")
+            ? Prompts.Confirm(owner, "Видалення назавжди", $"Видалити {what} НАЗАВЖДИ?\nЦю дію неможливо скасувати.", "Видалити назавжди", dangerous: true)
             : Prompts.Confirm(owner, "Видалення", $"Перемістити {what} до кошика?", "До кошика");
         if (!ok) { active().FocusList(); return; }
 
