@@ -81,6 +81,7 @@ public sealed partial class FileOperation
             target = dir.Child(name);
         }
         bool replace = existing != null && Existing(run, dir, name) != null;
+        if (replace && ToReplace(run, dir, existing!) is { } seen) EnsureUnchanged(run, dir, seen);
         try
         {
             var at = target.Remote!;
@@ -172,9 +173,9 @@ public sealed partial class FileOperation
         long have = target.Remote != null && src.Remote == null && key.Usable
             && TargetNames(run, dir).TryGetValue(key.NameFor(name, PartialKey.Extension), out var left) && left is { IsDirectory: false, IsLink: false }
             ? left.Size : 0;
+        var replaces = existing != null && name == wanted ? ToReplace(run, dir, existing) : null;
         // Ім’я зайняте вже зараз: наступний файл з таким самим не повинен його переписати.
         Remember(run, src, dir, name, entry);
-        bool replace = existing != null && name == wanted;
 
         parent?.Add();
         void Transfer(RemoteRun worker)
@@ -182,7 +183,7 @@ public sealed partial class FileOperation
             var progress = new FileProgress(st, len);
             bool ok = Guarded(worker, src, () =>
             {
-                CopyContent(worker, src, target, key, replace, have, progress);
+                CopyContent(worker, src, target, key, replaces, have, progress);
                 if (worker.Move) DeleteSourceFile(worker, src, entry);
                 return true;
             });

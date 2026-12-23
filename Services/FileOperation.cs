@@ -448,9 +448,9 @@ public sealed partial class FileOperation
     /// (перед тим <paramref name="beforeRename"/> дочікується файлів, які ще пишуться й теж займуть імена);
     /// при «Скасувати» кидає <see cref="OperationCanceledException"/>. При «Замінити» нічого не чіпає — заміну робить запис.
     /// </summary>
-    bool ClaimTarget(string src, ref string dst, long skipBytes, Action? beforeRename = null)
+    bool ClaimTarget(string src, ref string dst, long skipBytes, out Core.Vfs.VfsEntry? seen, Action? beforeRename = null)
     {
-        if (!File.Exists(dst)) return true;
+        if ((seen = SeenFile(dst)) == null) return true;
         switch (Resolve(src, dst))
         {
             case ConflictChoice.Skip:
@@ -460,7 +460,7 @@ public sealed partial class FileOperation
                 throw new OperationCanceledException();
             case ConflictChoice.Rename:
                 beforeRename?.Invoke();
-                dst = UniqueName(dst);
+                (dst, seen) = (UniqueName(dst), null);
                 return true;
             default:
                 return true;

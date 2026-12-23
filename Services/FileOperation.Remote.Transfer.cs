@@ -14,22 +14,23 @@ public sealed partial class FileOperation
     internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <param name="key">Джерело; розмір -1 — невідомий (посилання).</param>
-    /// <param name="replace">Замінити наявний файл; без цього файл, що з’явився тим часом, лишається, а передавання — помилка.</param>
+    /// <param name="replaces">Наявний файл, який дозволено замінити, яким його бачили; null — файл, що з’явився тим часом, лишається, а передавання — помилка.</param>
     /// <param name="have">Скільки байтів уже лежить на сервері у недопереданому файлі.</param>
-    void CopyContent(RemoteRun run, Node src, Node target, PartialKey key, bool replace, long have, FileProgress progress)
+    void CopyContent(RemoteRun run, Node src, Node target, PartialKey key, VfsEntry? replaces, long have, FileProgress progress)
     {
         if (src.Remote == null)
         {
-            Upload(run, () => SharedFile.OpenShared(src.Local, FileOptions.SequentialScan), target, key.ModifiedUtc, progress, overwrite: replace,
+            Upload(run, () => SharedFile.OpenShared(src.Local, FileOptions.SequentialScan), target, key.ModifiedUtc, progress, replaces,
                 partial: key.Usable ? (key, have) : null);
         }
         else if (target.Remote == null)
         {
             using var part = PartialFile.Open(target.Local, key, RemoteCheckpoint, st);
             Download(run, src, part, key, progress);
-            part.Commit(target.Local, replace, tmp =>
+            part.Commit(target.Local, replace: replaces != null, tmp =>
             {
                 if (IsRealDate(key.ModifiedUtc)) File.SetLastWriteTimeUtc(tmp, key.ModifiedUtc);
+                if (replaces != null) EnsureUnchanged(run, target.Parent!, replaces);
             });
         }
         else
@@ -45,7 +46,7 @@ public sealed partial class FileOperation
                     part.Commit(relay, replace: false);
                 }
                 progress.Stage(1, 2);
-                Upload(run, () => SharedFile.OpenShared(relay, FileOptions.SequentialScan), target, key.ModifiedUtc, progress, overwrite: replace);
+                Upload(run, () => SharedFile.OpenShared(relay, FileOptions.SequentialScan), target, key.ModifiedUtc, progress, replaces);
             }
             finally
             {
@@ -125,8 +126,9 @@ public sealed partial class FileOperation
     }
 
     /// <summary>Запис на сервер: тимчасовий файл поруч, перевірка розміру, заміна перейменуванням.</summary>
+    /// <param name="replaces">Наявний файл, який дозволено замінити; null — замінювати нічого не можна.</param>
     /// <param name="partial">Джерело, для якого можна лишити й продовжити недопередане; null — не можна.</param>
-    void Upload(RemoteRun run, Func<Stream> open, Node target, DateTime modified, FileProgress progress, bool overwrite = true,
+    void Upload(RemoteRun run, Func<Stream> open, Node target, DateTime modified, FileProgress progress, VfsEntry? replaces,
         (PartialKey Key, long Have)? partial = null)
     {
         var at = target.Remote!;
@@ -144,8 +146,9 @@ public sealed partial class FileOperation
             }
             if (IsRealDate(modified)) SetRemoteTime(run, tmp, modified);
             run.Ct.ThrowIfCancellationRequested();
+            if (replaces != null) EnsureUnchanged(run, target.Parent!, replaces);
             renaming = true;
-            run.Session.Run(at, p => p.RenameAsync(tmp.Path, at.Path, overwrite, run.Ct), run.Ct);
+            run.Session.Run(at, p => p.RenameAsync(tmp.Path, at.Path, replaces != null, run.Ct), run.Ct);
         }
         catch
         {
