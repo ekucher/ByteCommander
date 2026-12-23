@@ -176,25 +176,25 @@ public abstract class SearchTraversalTests(SearchRunner engine) : IDisposable
     }
 
     [Fact]
-    public async Task Search_enters_links_to_folders()
+    public async Task Links_to_folders_are_found_but_not_entered_except_the_root_itself()
     {
         temp.Folder("target");
         temp.File(Path.Join("target", "in"), "голка");
         LocalTemp.LinkDirectory(temp.At("target"), temp.At("link"));
-        Assert.Equal(["in", "in", "link", "target"], await Names(Query()));
-        Assert.Equal([temp.At("link"), temp.At("target")], (await Run(Query("голка"))).Select(h => h.Folder).Order());
+        Assert.Equal(["in", "link", "target"], await Names(Query()));
+        Assert.Equal(temp.At("target"), Assert.Single(await Run(Query("голка"))).Folder);
+        Assert.Equal(temp.At("link"), Assert.Single(await Run(Query("голка", root: temp.At("link")))).Folder);
     }
 
-    /// <summary>Посилання на власного предка обмежує лише глибина: той самий файл знаходиться на кожному рівні.</summary>
     [Trait("os", "windows")]
     [WindowsFact]
-    public async Task Link_to_an_ancestor_ends_at_the_depth_limit()
+    public async Task Link_to_an_ancestor_does_not_repeat_its_content()
     {
         temp.File("f");
         LocalTemp.LinkDirectory(temp.Root, temp.At("loop"));
         int seen = 0;
-        Assert.Equal(engine.LoopLevels, (await Run(Query(mask: "f"), n => seen = n)).Count);
-        Assert.Equal(engine.LoopLevels * 2, seen);
+        Assert.Single(await Run(Query(mask: "f"), n => seen = n));
+        Assert.Equal(2, seen);
     }
 
     [Trait("os", "windows")]
@@ -209,16 +209,17 @@ public abstract class SearchTraversalTests(SearchRunner engine) : IDisposable
         Assert.Equal(["file", "folder", "z"], await Names(Query()));
     }
 
-    /// <summary>Каталог, який не прочитати з іншої причини, ніж доступ чи відсутність, зупиняє пошук.</summary>
+    /// <summary>Посилання по колу не заважає пошуку поруч, але як корінь — помилка.</summary>
     [Trait("os", "windows")]
     [WindowsFact]
-    public async Task Other_error_of_a_folder_stops_the_search()
+    public async Task Circular_link_is_an_error_only_as_the_root()
     {
         var self = temp.At("self");
         temp.Folder("other");
         LocalTemp.LinkDirectory(self, temp.At("mid"));
         LocalTemp.LinkDirectory(temp.At("mid"), self);
-        var error = await Assert.ThrowsAsync<IOException>(() => Run(Query()));
+        var error = await Assert.ThrowsAsync<IOException>(() => Run(Query(root: self)));
+        Assert.Equal(["mid", "other", "self"], await Names(Query()));
         Assert.Equal(unchecked((int)0x80070781), error.HResult);   // ERROR_CANT_RESOLVE_FILENAME
     }
 
