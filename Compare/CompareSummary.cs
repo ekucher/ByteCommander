@@ -20,6 +20,10 @@ internal static class CompareSummary
             + Extra(CountBucket.NotCompared, "не порівнювано (посилань)")
             + Extra(CountBucket.Uncertain, "не визначено (час на сервері ненадійний)")
             + Extra(CountBucket.NameConflict, "імен, різних лише регістром:")
+            + (Unread(root) is > 0 and var unread ? $"  ·  не прочитано каталогів: {unread}" : "")
             + (byContent ? "  ·  порівняно за вмістом" : "  ·  порівняно за розміром і датою");
     }
+
+    /// <summary>Їхнього вмісту в підсумку немає, тож без цього «різних 0» читалося б як повний збіг.</summary>
+    static int Unread(FolderEntry e) => e.Children.Sum(c => (c is { IsDirectory: true, Error: not null } ? 1 : 0) + Unread(c));
 }

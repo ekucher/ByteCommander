@@ -14,8 +14,11 @@ public sealed class FileSources(ConnectionManager? connections = null)
     /// <summary>Диски цього комп’ютера й мережеві шари.</summary>
     public FileSource Local { get; } = FileSource.Local(new LocalFileProvider(), LocalFileProvider.OpenReadAsync, ExactPath.Plain);
 
+    /// <summary>З’єднання для передавання файлів тих самих серверів.</summary>
+    public ConnectionManager Connections => connections ?? throw new InvalidOperationException("З’єднань із серверами тут немає.");
+
     /// <summary>Сервер на один обхід; після нього джерело закривають.</summary>
     /// <param name="maxFileSize">Більші файли не читаються.</param>
     public FileSource Server(VfsPath server, long maxFileSize) =>
-        FileSource.Remote(connections ?? throw new InvalidOperationException("З’єднань із серверами тут немає."), server, maxFileSize);
+        FileSource.Remote(Connections, server, maxFileSize);
 }

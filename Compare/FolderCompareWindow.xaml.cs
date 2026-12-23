@@ -111,7 +111,6 @@ public partial class FolderCompareWindow : Window
             });
             if (cts != scanCts) return;
             (root, comparedLeft, comparedRight, comparedAt) = (result, l, r, DateTime.Now);
-            CopyRight.IsEnabled = CopyLeft.IsEnabled = !WithServer;
             Rebuild();
             UpdateStatus();
             List.Focus();
@@ -168,8 +167,6 @@ public partial class FolderCompareWindow : Window
         try { return side != null && CompareSide.Parse(text).Text == side.Text; }
         catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or NotSupportedException) { return false; }
     }
-
-    bool WithServer => comparedLeft?.Server != null || comparedRight?.Server != null;
 
     /// <summary>Порівняння не вдалося: попередній результат уже не відповідає шляхам у полях, тож копіювати за ним не можна.</summary>
     void DropResult(string status)
@@ -307,23 +304,18 @@ public partial class FolderCompareWindow : Window
             StatusText.Text = "Дочекайтеся завершення порівняння.";
             return;
         }
-        if (WithServer)
-        {
-            StatusText.Text = "Копіювати між сервером і цим комп’ютером з порівняння поки не можна: скористайтеся панелями.";
-            return;
-        }
-        var copy = new CompareCopy(files.Local, root, List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry), toRight);
+        var copy = new CompareCopy(files, root, List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry), toRight, comparedLeft?.Server, comparedRight?.Server);
         var plan = copy.Plan(includeNewer: false);
         if (plan.Groups.Count == 0 && plan.NewerOnTarget.Count == 0)
         {
-            StatusText.Text = plan.Skipped.Count > 0 ? $"Нічого копіювати: пропущено {plan.Skipped.Count} (помилки читання, посилання)."
+            StatusText.Text = plan.Skipped.Count > 0 ? $"Нічого копіювати: пропущено {plan.Skipped.Count} (імена, помилки читання, посилання)."
                 : toRight ? "Немає вибраних відмінностей, які є зліва." : "Немає вибраних відмінностей, які є справа.";
             return;
         }
         copying = true;
         try
         {
-            if (CompareCopyPrompt.Ask(this, toRight, files.Local.Display(copy.From), files.Local.Display(copy.To), plan) is not { } includeNewer) return;
+            if (CompareCopyPrompt.Ask(this, toRight, copy.From, copy.To, plan, copy.WithServer, copy.CountUnknownAge(plan)) is not { } includeNewer) return;
             if (includeNewer) plan = copy.Plan(includeNewer: true);
             if (plan.Groups.Count == 0)
             {
