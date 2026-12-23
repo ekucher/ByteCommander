@@ -55,7 +55,7 @@ jobs:
   # Інсталятор збирається й проходить повний цикл: встановлення, запуск, оновлення, видалення.
   installer:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -63,11 +63,22 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build and test installer
+      # Ліміт на кожному кроці: якщо обірвати весь job, GitHub не зберігає журналу.
+      - name: Install Inno Setup
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./installer/Install-InnoSetup.ps1
+
+      - name: Build installer
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./installer/Build-Installer.ps1
+
+      - name: Test installer
+        timeout-minutes: 8
         shell: pwsh
         run: |
-          ./installer/Install-InnoSetup.ps1
-          $setup = ./installer/Build-Installer.ps1 | Select-Object -Last 1
+          $setup = Get-Item dist/*-setup.exe
           ./installer/Test-Installer.ps1 -Setup $setup.FullName -Version ($setup.Name -replace '^ByteCommander-(.+)-win-x64-setup\.exe$', '$1')
 
       - name: Upload installer

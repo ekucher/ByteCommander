@@ -77,12 +77,21 @@ jobs:
           Compress-Archive out/fd/* "dist/ByteCommander-$v-win-x64.zip"
           Compress-Archive out/sc/* "dist/ByteCommander-$v-win-x64-selfcontained.zip"
 
-      - name: Installer
+      - name: Install Inno Setup
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./installer/Install-InnoSetup.ps1
+
+      - name: Build installer
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./installer/Build-Installer.ps1 -Version '${{ steps.ver.outputs.version }}' -OutputDir dist
+
+      - name: Test installer
+        timeout-minutes: 8
         shell: pwsh
         run: |
           $v = '${{ steps.ver.outputs.version }}'
-          ./installer/Install-InnoSetup.ps1
-          ./installer/Build-Installer.ps1 -Version $v -OutputDir dist
           ./installer/Test-Installer.ps1 -Setup "dist/ByteCommander-$v-win-x64-setup.exe" -Version $v
 
       - name: Checksums

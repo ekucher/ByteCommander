@@ -24,8 +24,9 @@ if (-not $iscc) { throw 'Немає Inno Setup 6. Встановіть: winget i
 $app = Join-Path $root 'obj\installer'
 if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 
+# Фонові процеси збирання не лишаються: вони тримали б вивід скрипта відкритим.
 # Без стиснення в самому файлі: пакує інсталятор, а програма не розпаковується щоразу під час запуску.
-dotnet publish $project -c Release -r win-x64 --self-contained true -o $app "-p:Version=$Version" `
+dotnet publish $project -c Release -r win-x64 --self-contained true --disable-build-servers -o $app "-p:Version=$Version" `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish: код $LASTEXITCODE" }
 
