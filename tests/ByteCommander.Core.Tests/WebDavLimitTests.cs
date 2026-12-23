@@ -189,8 +189,8 @@ public sealed class WebDavLimitTests
     public async Task Slow_source_is_not_mistaken_for_a_silent_server()
     {
         using var server = new Server(Listing(0), "207 Multi-Status");
-        using var provider = await Connect(server, TimeSpan.FromSeconds(1));
-        using var source = new SlowStream(TimeSpan.FromSeconds(1.5));
+        using var provider = await Connect(server, TimeSpan.FromSeconds(3));
+        using var source = new SlowStream(TimeSpan.FromSeconds(4));   // довше за межу мовчання
 
         // Мінімальний сервер відповідає на PUT кодом 207, не дочитавши тіла, тож може й розірвати з’єднання (тоді помилка —
         // нащадок IOException). Важливо, що не «не відповідає».
@@ -255,7 +255,8 @@ public sealed class WebDavLimitTests
     public async Task Silent_server_is_a_lost_connection()
     {
         using var server = new Server(Listing(0));
-        using var provider = await Connect(server, TimeSpan.FromMilliseconds(500));
+        // Та сама межа діє й на підключення, а його завантажений CI має встигнути.
+        using var provider = await Connect(server, TimeSpan.FromSeconds(3));
         server.Silent = true;
         await Assert.ThrowsAsync<ConnectionLostException>(() => provider.ListAsync("/", CancellationToken.None));
     }
