@@ -58,7 +58,7 @@ public sealed class FtpDropTests : IDisposable
     {
         using var ftp = await Connect();
         server.ListReply = reply;
-        if (refused) Assert.IsNotType<ConnectionLostException>(await Assert.ThrowsAsync<IOException>(() => ftp.ListAsync("/d", default)));
+        if (refused) await Assert.ThrowsAsync<RemoteAccessDeniedException>(() => ftp.ListAsync("/d", default));
         else Assert.Empty(await ftp.ListAsync("/d", default));
     }
 
@@ -85,7 +85,7 @@ public sealed class FtpDropTests : IDisposable
         var address = VfsPath.Parse("ftp://u@one/");
 
         await using var small = FileSource.Remote(connections, address, 69_999);
-        var error = await Assert.ThrowsAsync<IOException>(() => small.OpenReadAsync("/f.txt", default).WaitAsync(TimeSpan.FromSeconds(5)));
+        var error = await Assert.ThrowsAsync<RemoteFileTooLargeException>(() => small.OpenReadAsync("/f.txt", default).WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.Contains("завеликий", error.Message);
 
         await using var enough = FileSource.Remote(connections, address, 70_000);

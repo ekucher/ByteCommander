@@ -1,4 +1,5 @@
 using System.Windows;
+using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
 namespace ByteCommander.Dialogs;
@@ -11,9 +12,12 @@ internal static class ConflictPrompt
 
     public static ConflictChoice Ask(Window owner, string src, string dst)
     {
-        var msg = Message(dst, FileSummary.Describe(src), FileSummary.Describe(dst));
+        var msg = Message(dst, From(src, FileSummary.Describe(src)), FileSummary.Describe(dst));
         return ToChoice(Prompts.Ask(owner, "Конфлікт імен", msg, Buttons, 0, 5));
     }
+
+    /// <summary>Джерела бувають з різних каталогів (знайдене пошуком), тож видно, яке саме.</summary>
+    internal static string From(string src, string info) => ExactPath.Plain(src) + (info.Length > 0 ? "\n                    " + info : "");
 
     /// <summary>Текст діалогу; рядок «Новий» показується лише коли відомий опис джерела.</summary>
     internal static string Message(string dst, string srcInfo, string dstInfo)

@@ -184,6 +184,7 @@ static ByteCommander.Core.Search.SearchSkip.operator !=(ByteCommander.Core.Searc
 static ByteCommander.Core.Search.SearchSkip.operator ==(ByteCommander.Core.Search.SearchSkip? left, ByteCommander.Core.Search.SearchSkip? right) -> bool
 ByteCommander.Core.Search.SearchSkipReason
 ByteCommander.Core.Search.SearchSkipReason.Link = 2 -> ByteCommander.Core.Search.SearchSkipReason
+ByteCommander.Core.Search.SearchSkipReason.NoAccess = 4 -> ByteCommander.Core.Search.SearchSkipReason
 ByteCommander.Core.Search.SearchSkipReason.TooDeep = 3 -> ByteCommander.Core.Search.SearchSkipReason
 ByteCommander.Core.Search.SearchSkipReason.TooLarge = 1 -> ByteCommander.Core.Search.SearchSkipReason
 ByteCommander.Core.Search.SearchSkipReason.Unreadable = 0 -> ByteCommander.Core.Search.SearchSkipReason

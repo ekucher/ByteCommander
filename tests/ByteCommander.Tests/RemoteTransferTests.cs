@@ -304,6 +304,20 @@ public sealed class RemoteTransferTests : IDisposable
         NoServiceFiles();
     }
 
+    /// <summary>Знайдене пошуком: однойменні файли з різних каталогів і ім’я, якого серверу не передати.</summary>
+    [Fact]
+    public void Found_files_with_one_name_are_all_kept_and_an_impossible_name_does_not_stop_them()
+    {
+        SA.Put("/a/x.txt", "1");
+        SA.Put("/b/x.txt", "2");
+
+        var op = new FileOperation(new ProgressState(), (_, _) => ConflictChoice.Overwrite);
+        op.TransferRemote(connections, [A + "/a/x.txt", A + "/bad\nname", A + "/b/x.txt"], Local("found") + "\\", false, default);
+
+        Assert.Contains("пропущено", Assert.Single(op.Errors));
+        Assert.Equal(["1", "2"], Directory.GetFiles(Local("found")).Select(File.ReadAllText).Order());
+    }
+
     [Fact]
     public void Case_insensitive_server_asks_before_replacing()
     {

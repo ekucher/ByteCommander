@@ -105,16 +105,29 @@ public sealed class TestWorkspace : IDisposable
         p.WaitForExit();
     }
 
+    /// <summary>
+    /// Прибрати посилання, не заходячи в них (ціль може бути на вже від’єднаному диску), і позначку «лише читання»:
+    /// один такий файл зриває видалення всього каталогу, а це до 180 МБ на кожен прогін.
+    /// </summary>
+    static void Unlock(DirectoryInfo folder)
+    {
+        foreach (var item in folder.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }).ToList())
+        {
+            if (item is FileInfo) item.Attributes &= ~FileAttributes.ReadOnly;
+            else if (item.Attributes.HasFlag(FileAttributes.ReparsePoint)) item.Delete();
+            else Unlock((DirectoryInfo)item);
+        }
+    }
+
     public void Dispose()
     {
         RunSubst($"{driveLetter} /d");
         try
         {
-            // Спершу прибираємо junction-и, щоб рекурсивне видалення не пішло в цілі посилань.
-            foreach (var d in Directory.EnumerateDirectories(Root, "*", SearchOption.AllDirectories)
-                         .Where(d => File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint)).ToList())
-                Directory.Delete(d);
-            Directory.Delete(Root, true);
+            // Префікс — для імен на кшталт «a.», на яких звичайний обхід падає.
+            var root = @"\\?\" + Root;
+            Unlock(new DirectoryInfo(root));
+            Directory.Delete(root, true);
         }
         catch
         {

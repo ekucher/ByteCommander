@@ -275,20 +275,20 @@ public sealed partial class WebDavProvider : IFileProvider, IResumableDownload, 
         }).ConfigureAwait(false);
     }
 
-    static IOException Failed(string path, HttpResponseMessage response) => new(path + ": " + response.StatusCode switch
-    {
-        HttpStatusCode.Unauthorized => "сервер вимагає вхід.",
-        HttpStatusCode.Forbidden => "доступ заборонено.",
-        HttpStatusCode.NotFound => "не існує.",
-        HttpStatusCode.Conflict => "немає батьківського каталогу.",
-        HttpStatusCode.MethodNotAllowed => "сервер не підтримує тут WebDAV.",
-        HttpStatusCode.PreconditionFailed => "вже існує.",
-        HttpStatusCode.Locked => "файл заблоковано на сервері.",
-        HttpStatusCode.InsufficientStorage => "на сервері бракує місця.",
-        HttpStatusCode.MovedPermanently or HttpStatusCode.Found =>
-            "сервер переспрямовує на " + response.Headers.Location + "; вкажіть цю адресу в профілі.",
-        _ => $"відповідь сервера {(int)response.StatusCode} {response.ReasonPhrase}.",
-    });
+    static IOException Failed(string path, HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Forbidden
+        ? new RemoteAccessDeniedException(path + ": доступ заборонено.") : new IOException(path + ": " + response.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "сервер вимагає вхід.",
+            HttpStatusCode.NotFound => "не існує.",
+            HttpStatusCode.Conflict => "немає батьківського каталогу.",
+            HttpStatusCode.MethodNotAllowed => "сервер не підтримує тут WebDAV.",
+            HttpStatusCode.PreconditionFailed => "вже існує.",
+            HttpStatusCode.Locked => "файл заблоковано на сервері.",
+            HttpStatusCode.InsufficientStorage => "на сервері бракує місця.",
+            HttpStatusCode.MovedPermanently or HttpStatusCode.Found =>
+                "сервер переспрямовує на " + response.Headers.Location + "; вкажіть цю адресу в профілі.",
+            _ => $"відповідь сервера {(int)response.StatusCode} {response.ReasonPhrase}.",
+        });
 
     /// <param name="timed">Обмежити всю операцію 60 секундами (для передачі файлів — ні).</param>
     async Task Guard(string path, CancellationToken ct, Func<CancellationToken, Task> action, bool timed = true)

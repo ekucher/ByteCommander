@@ -368,7 +368,7 @@ public sealed partial class SftpProvider : IFileProvider
         }
         catch (SftpException ex)
         {
-            throw new IOException($"{path}: {ex.Message}", ex);
+            throw ex is SftpPermissionDeniedException ? new RemoteAccessDeniedException($"{path}: {ex.Message}", ex) : new IOException($"{path}: {ex.Message}", ex);
         }
         catch (Exception ex) when (ex is SshException or SocketException or ObjectDisposedException)
         {

@@ -31,28 +31,30 @@ public sealed class SearchWindow : Window
 
     readonly Action<string> goToFile;
     readonly Action<string, ViewerMode> openFromServer;
+    readonly Action<IReadOnlyList<string>> copy;
     readonly TextBox where = new(), mask = new() { Text = "*" }, needle = new(), limit = new() { Text = ServerLimitMb.ToString(), Width = 60, HorizontalAlignment = HorizontalAlignment.Left };
     readonly CheckBox subdirs = new() { Content = "У підкаталогах", IsChecked = true, Margin = new Thickness(0, 0, 18, 0) };
     readonly Button go;
     readonly ListView results = new() { Margin = new Thickness(0, 12, 0, 0) };
     readonly TextBlock status = new() { Margin = new Thickness(2, 8, 0, 0) };
     readonly ObservableCollection<SearchHit> hits = new();
-    readonly ResultFeed<SearchHit> pending = new();
     readonly DispatcherTimer flush;
     readonly Stopwatch sw = new();
     readonly SearchEngine engine = new(TextEncodings.LegacyCyrillic);
     readonly FileSources files;
     CancellationTokenSource? cts;
-    int scanned, skipped;
-    long downloaded;
-    volatile string folder = "";
+    /// <summary>Поточний або останній пошук.</summary>
+    SearchRun? run;
+    string summary = "";
 
     /// <param name="owner">Головне вікно; до нього прив’язується власник і активація після переходу.</param>
     /// <param name="files">Джерела, у яких шукати.</param>
     /// <param name="goToFile">Перехід панелі до знайденого файла (надається власником).</param>
     /// <param name="openFromServer">Перегляд чи редагування файлу сервера за його адресою.</param>
-    public SearchWindow(Window owner, FileSources files, string startDir, Action<string> goToFile, Action<string, ViewerMode> openFromServer)
+    /// <param name="copy">Копіювання знайденого за повними шляхами; куди — питає сам.</param>
+    public SearchWindow(Window owner, FileSources files, string startDir, Action<string> goToFile, Action<string, ViewerMode> openFromServer, Action<IReadOnlyList<string>> copy)
     {
+        this.copy = copy;
         this.openFromServer = openFromServer;
         this.files = files;
         this.goToFile = goToFile;
@@ -131,12 +133,19 @@ public sealed class SearchWindow : Window
         root.Children.Add(resultsHost);
         Content = root;
 
-        status.Text = "Enter — шукати · у результатах: Enter — перейти до файлу, F3 — перегляд, F4 — редагування";
+        status.Text = "Enter — шукати · у результатах: Enter — перейти до файлу, F3 — перегляд, F4 — редагування, F5 — копіювати";
+        status.MouseLeftButtonUp += (_, _) => ShowSkipped();
 
         flush = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         flush.Tick += (_, _) => Flush();
         Closing += (_, _) => cts?.Cancel();
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { if (cts != null) cts.Cancel(); else Close(); e.Handled = true; } };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { if (cts != null) cts.Cancel(); else Close(); }
+            else if (e.Key == Key.F2) ShowSkipped();
+            else return;
+            e.Handled = true;
+        };
         Loaded += (_, _) =>
         {
             mask.Focus();
@@ -161,7 +170,41 @@ public sealed class SearchWindow : Window
                 Open(h, ViewerMode.Edit);
                 e.Handled = true;
                 break;
+            case Key.F5:
+                e.Handled = true;
+                Owner?.Activate();
+                copy(Outermost(SelectedPaths()));
+                break;
+            case Key.C when Keyboard.Modifiers == ModifierKeys.Control:
+                e.Handled = true;
+                if (FileClipboard.TrySetText(string.Join(Environment.NewLine, SelectedPaths().Select(ExactPath.Plain))) && cts == null)
+                    status.Text = $"Скопійовано шляхів: {results.SelectedItems.Count:N0}  ·  {summary}";
+                break;
         }
+    }
+
+    /// <summary>У порядку списку, а не виділення.</summary>
+    List<string> SelectedPaths()
+    {
+        var selected = results.SelectedItems.Cast<SearchHit>().ToHashSet();
+        return hits.Where(selected.Contains).Select(h => h.FullPath).ToList();
+    }
+
+    /// <summary>Без того, що лежить у каталогах із цього ж списку: каталог копіюється разом з усім вмістом.</summary>
+    internal static List<string> Outermost(IReadOnlyList<string> paths)
+    {
+        var all = paths.ToHashSet(StringComparer.Ordinal);
+        return paths.Where(p =>
+        {
+            for (int i = p.LastIndexOfAny(['\\', '/']); i > 0; i = p.LastIndexOfAny(['\\', '/'], i - 1))
+                if (all.Contains(p[..i])) return false;
+            return true;
+        }).ToList();
+    }
+
+    void ShowSkipped()
+    {
+        if (run is { Skipped: > 0 } r) new SkippedWindow(this, r.Skips(), r.Skipped).Show();
     }
 
     void Open(SearchHit hit, ViewerMode mode)
@@ -207,8 +250,8 @@ public sealed class SearchWindow : Window
         }
 
         hits.Clear();
-        pending.Clear();
-        (scanned, skipped, downloaded, folder) = (0, 0, 0, "");
+        run = null;
+        status.Text = "Пошук…";
         sw.Restart();
         flush.Start();
 
@@ -217,22 +260,33 @@ public sealed class SearchWindow : Window
         try
         {
             await using var source = server == null ? files.Local : files.Server(server, maxBytes);
-            await Task.Run(() => Worker(source, new SearchQuery(root, masks, text, recurse, maxBytes), token), token);
-            outcome = "Готово. ";
+            var search = run = new SearchRun(engine, source, new SearchQuery(root, masks, text, recurse, maxBytes), AskMore);
+            await Task.Run(() => search.RunAsync(token), token);
+            outcome = search.Limited ? $"Показано перші {SearchRun.MaxHits:N0} — уточніть маску. " : "Готово. ";
         }
         catch (OperationCanceledException) when (server != null) { outcome = "Вхід на сервер скасовано. "; }
-        catch (ConnectionLostException ex) { failed = true; outcome = ex.Message + (scanned > 0 ? " Результат неповний. " : " "); }
+        catch (ConnectionLostException ex) { failed = true; outcome = ex.Message + (run is { Scanned: > 0 } ? " Результат неповний. " : " "); }
         catch (OperationCanceledException) { outcome = "Помилка: система перервала читання. "; }
         catch (Exception ex) { failed = true; outcome = "Помилка: " + ExactPath.PlainMessage(ex.Message).TrimEnd('.') + ". "; }
         sw.Stop();
         flush.Stop();
         // Рушій знаходить швидше, ніж список приймає: решту дописати порціями, не зупиняючи вікна.
         await ResultFeed<SearchHit>.DrainAsync(Flush, async () => await Dispatcher.Yield(DispatcherPriority.Background), token);
-        if (token.IsCancellationRequested && !failed) outcome = "Зупинено. ";
+        if (token.IsCancellationRequested && !failed) outcome = "Зупинено. Результат неповний. ";
         Finish();
-        status.Text = outcome + StatusLine();
+        status.Text = summary = outcome + StatusLine(finished: true);
         if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
     }
+
+    /// <summary>Викликає потік обходу: поки відповіді немає, нічого не завантажується.</summary>
+    void AskMore(long bytes) => Dispatcher.Invoke(() =>
+    {
+        if (cts is not { IsCancellationRequested: false } running) return;
+        sw.Stop();
+        if (Prompts.Ask(this, "Пошук за вмістом", $"Завантажено вже {SizeFormat.FormatSize(bytes)}. Продовжити пошук?", ["Продовжити", "Зупинити"], 0, 1) != 0)
+            running.Cancel();
+        sw.Start();
+    });
 
     void Finish()
     {
@@ -241,7 +295,15 @@ public sealed class SearchWindow : Window
         go.Content = "Знайти";
     }
 
-    string Typed => where.Text.Trim().Trim('"');
+    string Typed => Unquoted(where.Text);
+
+    /// <summary>Пробіл чи лапка в кінці імені на сервері — частина імені: без неї шукали б у сусідньому каталозі.</summary>
+    internal static string Unquoted(string typed)
+    {
+        var text = typed.TrimStart();
+        if (text.StartsWith('"') && text.TrimEnd() is { Length: > 1 } quoted && quoted.EndsWith('"')) text = quoted[1..^1];
+        return VfsPath.IsRemote(text) ? text : typed.Trim().Trim('"');
+    }
 
     /// <returns>false — адреса чи межа розміру некоректна; про це вже повідомлено.</returns>
     bool TryReadServer(string typed, out VfsPath? server, out long maxBytes)
@@ -283,40 +345,17 @@ public sealed class SearchWindow : Window
     /// <summary>Набране може бути відносним, з «..», «/» чи зайвим «\» у кінці; джерелу потрібен повний шлях.</summary>
     internal static string FullRoot(string typed) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(typed));
 
-    string StatusLine() =>
-        $"Знайдено: {hits.Count:N0}  ·  переглянуто: {scanned:N0}"
-        + (Volatile.Read(ref skipped) is > 0 and var n ? $"  ·  пропущено: {n:N0}" : "")
-        + (Interlocked.Read(ref downloaded) is > 0 and var bytes ? $"  ·  завантажено: {SizeFormat.FormatSize(bytes)}" : "")
+    string StatusLine(bool finished = false) =>
+        $"Знайдено: {hits.Count:N0}  ·  переглянуто: {run?.Scanned ?? 0:N0}"
+        + (run?.Skipped is > 0 and var n ? $"  ·  пропущено: {n:N0}{(finished ? " (F2 — показати)" : "")}" : "")
+        + (run?.Downloaded is > 0 and var bytes ? $"  ·  завантажено: {SizeFormat.FormatSize(bytes)}" : "")
         + $"  ·  {sw.Elapsed.TotalSeconds:0.0} с";
 
     /// <returns>true — показано ще не все знайдене.</returns>
     bool Flush()
     {
-        bool more = pending.MoveTo(hits);
-        if (cts != null) status.Text = "Пошук…  " + StatusLine() + (folder.Length > 0 ? "  ·  " + folder : "");
+        bool more = run?.Found.MoveTo(hits) == true;
+        if (cts != null) status.Text = "Пошук…  " + StatusLine() + (run?.Folder is { Length: > 0 } folder ? "  ·  " + folder : "");
         return more;
-    }
-
-    async Task Worker(FileSource source, SearchQuery query, CancellationToken ct)
-    {
-        string? last = null;
-        void Progress(SearchProgress p)
-        {
-            Volatile.Write(ref scanned, p.Scanned);
-            Interlocked.Exchange(ref downloaded, p.Downloaded);
-            if (!ReferenceEquals(last, p.Folder)) folder = source.Display(last = p.Folder);
-        }
-        await foreach (var h in engine.SearchAsync(source, query, Progress, _ => Interlocked.Increment(ref skipped), ct).ConfigureAwait(false))
-        {
-            pending.Enqueue(new SearchHit
-            {
-                Name = h.Name,
-                Folder = source.Display(h.Folder),
-                FullPath = source.IsRemote ? source.Display(h.FullPath) : ExactPath.Exact(h.FullPath),
-                IsDirectory = h.IsDirectory,
-                SizeText = h.IsDirectory ? "<DIR>" : SizeFormat.FormatSize(h.Size),
-                DateText = h.Modified.ToString("dd.MM.yyyy HH:mm"),
-            });
-        }
     }
 }

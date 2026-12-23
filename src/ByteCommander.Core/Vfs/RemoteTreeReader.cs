@@ -25,6 +25,11 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
     readonly SemaphoreSlim gate = new(1, 1);
     ConnectionLease? lease;
     bool opened, read, disposed;
+    long received;
+
+    /// <summary>Скільки байтів вмісту отримано, разом із завантаженнями, що не вдалися.</summary>
+    public long Received => Interlocked.Read(ref received);
+
     /// <summary>Втрата остаточна: інакше кожен наступний шлях знову чекав би на сервер, якого немає.</summary>
     ConnectionLostException? lost;
 
@@ -50,7 +55,7 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
         // Новий на кожну спробу: покинуте читання ще може дописувати у свій.
-        var content = new LimitedBuffer(maxFileSize, stop);
+        var content = new LimitedBuffer(maxFileSize, stop, n => Interlocked.Add(ref received, n));
         try
         {
             await provider.DownloadAsync(path, content, stop.Token).WaitAsync(stop.Token).ConfigureAwait(false);
@@ -65,7 +70,7 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
         if (content.Overflowed)
         {
             Abandon();
-            throw new IOException($"{path}: файл завеликий.");
+            throw new RemoteFileTooLargeException(path);
         }
         content.Position = 0;
         return content;
@@ -212,7 +217,7 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
 
     /// <summary>Файл міг вирости після переліку, тож межа діє на самі дані.</summary>
     /// <param name="stop">Спиняє завантаження: після відмови запису бібліотека ще чекала б на решту файлу.</param>
-    sealed class LimitedBuffer(long limit, CancellationTokenSource stop) : MemoryStream
+    sealed class LimitedBuffer(long limit, CancellationTokenSource stop, Action<int> count) : MemoryStream
     {
         volatile bool overflowed;
 
@@ -220,6 +225,7 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
 
         void Check(int more)
         {
+            count(more);
             if (Position + more <= limit) return;
             overflowed = true;
             stop.Cancel();

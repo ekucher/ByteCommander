@@ -149,6 +149,33 @@ public sealed class SearchOnServerTests : IDisposable
         Assert.Empty(skips);
     }
 
+    /// <summary>Сервер розміру не повідомив, тож про завеликий файл стає відомо посеред завантаження; його байти теж рахуються.</summary>
+    [Fact]
+    public async Task Too_large_file_of_unknown_size_is_named_and_counted()
+    {
+        store.File("/f", new string('x', (int)Limit + 1));
+        store.File("/g", "голка");
+        store.HideSizes = true;
+
+        Assert.Equal(["/g"], await Run("голка"));
+
+        var skip = Assert.Single(skips);
+        Assert.Equal(("/f", SearchSkipReason.TooLarge), (skip.Path, skip.Reason));
+        Assert.True(progress.Downloaded > Limit, $"{progress.Downloaded}");
+    }
+
+    [Fact]
+    public async Task Denied_folder_and_file_are_named_so()
+    {
+        store.Folder("/closed");
+        store.File("/f", "голка");
+        store.Failures["/closed"] = store.Failures["/f"] = new RemoteAccessDeniedException("550");
+
+        Assert.Empty(await Run("голка"));
+
+        Assert.Equal([SearchSkipReason.NoAccess, SearchSkipReason.NoAccess], skips.Select(s => s.Reason));
+    }
+
     [Fact]
     public async Task Unreadable_folder_and_file_are_skipped_and_reported()
     {

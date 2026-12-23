@@ -52,6 +52,9 @@ public sealed class FileSource : IAsyncDisposable
         return new(reader, reader.OpenReadAsync, (directory, name) => directory.TrimEnd('/') + "/" + name.TrimStart('/'), path => server.Endpoint + path, reader);
     }
 
+    /// <summary>Скільки байтів вмісту передано мережею; для дисків — 0.</summary>
+    internal long Received => connection?.Received ?? 0;
+
     /// <summary>
     /// Шлях до <paramref name="name"/> у каталозі. Ім’я на зразок «f:x» чи «\x» каталогу не скасовує, на відміну від
     /// <see cref="Path.Combine(string, string)"/>; годиться й відносний шлях із кількох частин.

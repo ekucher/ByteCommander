@@ -17,5 +17,6 @@ static class TextSaveDialogs
                 + "збережені так, вони стали б знаками «?».\n\nЗберегти файл у UTF-8?",
                 new[] { "Зберегти в UTF-8", "Скасувати" }, 0, 1) == 0,
             damaged => Prompts.Ask(owner, "Пошкоджений текст", TextSave.LossyMessage(damaged),
-                new[] { "Зберегти все одно", "Скасувати" }, 1, 1) == 0);
+                new[] { "Зберегти все одно", "Скасувати" }, 1, 1) == 0,
+            locked => Prompts.Confirm(owner, "Лише читання", TextSave.ReadOnlyMessage(locked), "Зберегти"));
 }

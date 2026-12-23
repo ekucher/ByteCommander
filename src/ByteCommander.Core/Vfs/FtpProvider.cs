@@ -107,7 +107,7 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
         if (items.Length == 0) items = await client.GetListing(path, option, ct).ConfigureAwait(false);
         // Відмову 550 FluentFTP перетворює на порожній перелік, а дехто з серверів так відповідає й на порожній каталог.
         // vsftpd про каталог, який заборонено читати, каже «226 … (but failed to open directory)».
-        if (items.Length == 0 && client.LastReply is { Message: { } reason } && IsDenied(reason)) throw new IOException($"{path}: {reason}");
+        if (items.Length == 0 && client.LastReply is { Message: { } reason } && IsDenied(reason)) throw new RemoteAccessDeniedException($"{path}: {reason}");
         return items;
     }
 
@@ -254,7 +254,7 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
         catch (Exception ex) when (ex is FtpException || (ex is IOException && !client.IsConnected))
         {
             var message = $"{path}: {ex.InnerException?.Message ?? ex.Message}";
-            throw client.IsConnected ? new IOException(message, ex) : new ConnectionLostException(message, ex);
+            throw client.IsConnected ? IsDenied(message) ? new RemoteAccessDeniedException(message, ex) : new IOException(message, ex) : new ConnectionLostException(message, ex);
         }
     }
 

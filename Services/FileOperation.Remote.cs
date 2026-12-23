@@ -31,7 +31,20 @@ public sealed partial class FileOperation
         var dir = destIsDir ? target : target.Parent ?? throw new IOException($"{dest}: некоректне призначення");
         var newName = destIsDir ? null : target.Name;
 
-        var nodes = sources.Select(Node.Parse).ToList();
+        var nodes = new List<Node>();
+        foreach (var path in sources)
+        {
+            try
+            {
+                nodes.Add(Node.Parse(path));
+            }
+            catch (FormatException ex)
+            {
+                // Ім’я, яке не передати серверу; решту це не стосується.
+                Errors.Add($"{path}: {ex.Message} — пропущено");
+            }
+        }
+        if (nodes.Count == 0) return;
         foreach (var src in nodes)
             if (dir.IsWithin(src))
                 throw new IOException($"Неможливо {(move ? "перемістити" : "скопіювати")} каталог «{src.Name}» сам у себе.");
