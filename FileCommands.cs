@@ -109,6 +109,16 @@ sealed partial class FileCommands(
         else _ = Transfer(targets.Select(t => t.FullPath).ToArray(), full, move);
     }
 
+    /// <summary>Копіює знайдене пошуком, з різних каталогів одразу; типово — у каталог неактивної панелі.</summary>
+    public void CopyFound(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0) return;
+        var names = paths.Select(p => p[(p.LastIndexOfAny(['\\', '/']) + 1)..]).ToList();
+        var input = Prompts.Input(owner, "Копіювати", $"Копіювати {SizeFormat.Describe(names)} до:", ExactPath.AsDirTarget(other().CurrentPath),
+            extra: new TransferOptionsBar(transfer));
+        if (ResolveInputPath(input) is { } full) _ = Transfer(paths.ToArray(), full, move: false);
+    }
+
     /// <summary>
     /// Шлях, введений у діалозі, відносно активної панелі: розкриває %ЗМІННІ%, знімає лапки,
     /// зберігає кінцевий «\» (ознака каталогу). null — скасовано, порожньо або некоректний шлях.

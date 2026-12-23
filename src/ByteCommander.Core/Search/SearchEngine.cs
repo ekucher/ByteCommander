@@ -28,11 +28,17 @@ public enum SearchSkipReason
     Link,
     /// <summary>Надто глибоко вкладений каталог.</summary>
     TooDeep,
+    /// <summary>До каталогу чи файлу немає доступу.</summary>
+    NoAccess,
 }
 
 /// <summary>Непереглянуте: серед нього могли бути збіги. <paramref name="Path"/> — у записі джерела.</summary>
 /// <param name="Details">Текст помилки, якщо вона була.</param>
-public sealed record SearchSkip(string Path, SearchSkipReason Reason, string? Details = null);
+public sealed record SearchSkip(string Path, SearchSkipReason Reason, string? Details = null)
+{
+    internal static SearchSkip Failed(string path, Exception error) =>
+        new(path, error is UnauthorizedAccessException ? SearchSkipReason.NoAccess : SearchSkipReason.Unreadable, error.Message);
+}
 
 /// <summary>
 /// Пошук файлів і каталогів за маскою та (опційно) текстом у вмісті, без урахування регістру. Дерево й вміст читає
@@ -72,7 +78,7 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
             }
             catch (Exception ex) when (CanSkip(source, folder, ex))
             {
-                skipped(new(folder.Path, SearchSkipReason.Unreadable, ex.Message));
+                skipped(SearchSkip.Failed(folder.Path, ex));
                 continue;
             }
             foreach (var entry in entries)

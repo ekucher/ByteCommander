@@ -35,7 +35,7 @@ sealed class ContentSearch(FileSource source, IReadOnlyList<Encoding> legacyEnco
         catch (Exception ex) when (ex is not (OperationCanceledException or ConnectionLostException))
         {
             // Недоступний, заблокований чи пошкоджений файл не є збігом і не повинен зупиняти пошук.
-            skipped(new(path, SearchSkipReason.Unreadable, ex.Message));
+            skipped(SearchSkip.Failed(path, ex));
             return false;
         }
     }
