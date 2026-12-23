@@ -17,6 +17,8 @@ internal sealed class TextCompareSide
     public bool Dirty { get; private set; }
     /// <summary>Стан файлу, коли його читали або востаннє записали.</summary>
     FileStamp? stamp;
+    /// <summary>Користувач погодився змінювати файл попри атрибут «Лише читання».</summary>
+    bool overReadOnly;
     /// <summary>Частину байтів (своїх чи перенесених) не вдалося прочитати: збереження записало б не їх.</summary>
     public bool Lossy { get; private set; }
 
@@ -43,7 +45,7 @@ internal sealed class TextCompareSide
 
     public void MarkLossy() => Lossy = true;
 
-    public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp, Lossy);
+    public PendingText Pending() => new(Path, Text.Join(), Encoding, stamp, Lossy, overReadOnly);
 
     public void MarkSaved(SavedText saved)
     {
@@ -51,6 +53,7 @@ internal sealed class TextCompareSide
         Dirty = false;
         stamp = saved.Stamp;
         Lossy = false;
+        overReadOnly = saved.OverReadOnly;
         original = TextEncodings.Encode(Text.Join(), Encoding);
     }
 
