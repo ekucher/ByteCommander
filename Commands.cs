@@ -131,6 +131,7 @@ public static class AppCommandTable
         A("nav.root", "У корінь диска", "\uE80F", null, K(Key.Oem5, Ctrl));
         A("panel.drive.left", "Вибір диска — ліва панель", "\uEDA2", null, K(Key.F1, Alt));
         A("panel.drive.right", "Вибір диска — права панель", "\uEDA2", null, K(Key.F2, Alt));
+        A("panel.drive.active", "Вибір диска — активна панель", "\uEDA2", null, K(Key.F3, Alt));
         A("nav.path.edit", "Ввести шлях", "\uE8AC", null, K(Key.L, Ctrl));
         A("bookmarks.show", "Швидкі каталоги", "\uE734", null, K(Key.D, Ctrl));
         A("bookmarks.toggle", "Додати / прибрати швидкий каталог", "\uE735", null, K(Key.D, CtrlShift));

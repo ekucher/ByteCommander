@@ -184,6 +184,7 @@ public partial class MainWindow : Window
             ["nav.root"] = () => active.GoRoot(),
             ["panel.drive.left"] = () => InPanel(LeftPanel, p => p.ShowDriveMenu()),
             ["panel.drive.right"] = () => InPanel(RightPanel, p => p.ShowDriveMenu()),
+            ["panel.drive.active"] = () => InPanel(active, p => p.ShowDriveMenu()),
             ["nav.path.edit"] = () => active.BeginEditPath(),
             ["bookmarks.show"] = () => bookmarks.Show(commands.Get("bookmarks.toggle").Gesture()),
             ["bookmarks.toggle"] = bookmarks.Toggle,

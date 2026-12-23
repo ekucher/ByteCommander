@@ -9,7 +9,7 @@
             <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <Button x:Name="DriveButton" Padding="8,4" Click="DriveButton_Click" Focusable="False"
-                ToolTip="Вибір диска (Alt+F1 / Alt+F2)">
+                ToolTip="Вибір диска (Alt+F1 — ліва панель, Alt+F2 — права, Alt+F3 — активна)">
             <StackPanel Orientation="Horizontal">
                 <Image x:Name="DriveIcon" Width="16" Height="16" Margin="0,0,6,0"/>
                 <TextBlock x:Name="DriveText" VerticalAlignment="Center" FontWeight="SemiBold"/>
