@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
@@ -34,7 +33,7 @@ public sealed class SearchWindow : Window
     readonly ListView results = new() { Margin = new Thickness(0, 12, 0, 0) };
     readonly TextBlock status = new() { Margin = new Thickness(2, 8, 0, 0) };
     readonly ObservableCollection<SearchHit> hits = new();
-    readonly ConcurrentQueue<SearchHit> pending = new();
+    readonly ResultFeed<SearchHit> pending = new();
     readonly DispatcherTimer flush;
     readonly Stopwatch sw = new();
     readonly SearchEngine engine = new(TextEncodings.LegacyCyrillic);
@@ -183,22 +182,27 @@ public sealed class SearchWindow : Window
         }
 
         hits.Clear();
-        while (pending.TryDequeue(out _)) { }
+        pending.Clear();
         scanned = 0;
         sw.Restart();
         flush.Start();
 
-        _ = Task.Run(() => Worker(root, masks, text, recurse, token), token).ContinueWith(t =>
+        string outcome;
+        try
         {
-            flush.Stop();
-            Flush();
-            Finish();
-            var prefix = t.IsFaulted ? "Помилка: " + ExactPath.PlainMessage(t.Exception!.GetBaseException().Message) + ". "
-                : token.IsCancellationRequested ? "Зупинено. "
-                : t.IsCanceled ? "Помилка: система перервала читання. " : "Готово. ";
-            status.Text = prefix + StatusLine();
-            if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            await Task.Run(() => Worker(root, masks, text, recurse, token), token);
+            outcome = "Готово. ";
+        }
+        catch (OperationCanceledException) { outcome = "Помилка: система перервала читання. "; }
+        catch (Exception ex) { outcome = "Помилка: " + ExactPath.PlainMessage(ex.Message) + ". "; }
+        sw.Stop();
+        flush.Stop();
+        // Рушій знаходить швидше, ніж список приймає: решту дописати порціями, не зупиняючи вікна.
+        await ResultFeed<SearchHit>.DrainAsync(Flush, async () => await Dispatcher.Yield(DispatcherPriority.Background), token);
+        if (token.IsCancellationRequested) outcome = "Зупинено. ";
+        Finish();
+        status.Text = outcome + StatusLine();
+        if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
     }
 
     void Finish()
@@ -228,15 +232,12 @@ public sealed class SearchWindow : Window
     string StatusLine() =>
         $"Знайдено: {hits.Count:N0}  ·  переглянуто: {scanned:N0}  ·  {sw.Elapsed.TotalSeconds:0.0} с";
 
-    void Flush()
+    /// <returns>true — показано ще не все знайдене.</returns>
+    bool Flush()
     {
-        int n = 0;
-        while (n < 2000 && pending.TryDequeue(out var h))
-        {
-            hits.Add(h);
-            n++;
-        }
+        bool more = pending.MoveTo(hits);
         if (cts != null) status.Text = "Пошук…  " + StatusLine();
+        return more;
     }
 
     async Task Worker(string root, string[] masks, string text, bool recurse, CancellationToken ct)
