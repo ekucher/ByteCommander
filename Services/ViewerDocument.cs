@@ -28,6 +28,8 @@ public sealed class ViewerDocument(string path, bool edit)
     public bool Dirty { get; private set; }
     /// <summary>Частину байтів не вдалося прочитати: збереження їх змінило б.</summary>
     public bool Lossy { get; private set; }
+    /// <summary>Користувач погодився змінювати файл попри атрибут «Лише читання».</summary>
+    bool overReadOnly;
     /// <summary>Стан файлу, коли редактор читав або востаннє записав його.</summary>
     public FileStamp? LoadedStamp { get; private set; }
 
@@ -75,12 +77,13 @@ public sealed class ViewerDocument(string path, bool edit)
         return true;
     }
 
-    public PendingText Pending(string text) => new(Path, text, Encoding, LoadedStamp, Lossy);
+    public PendingText Pending(string text) => new(Path, text, Encoding, LoadedStamp, Lossy, overReadOnly);
 
     public void MarkSaved(SavedText saved)
     {
         LoadedStamp = saved.Stamp;
         Lossy = false;
+        overReadOnly = saved.OverReadOnly;
         Encoding = saved.Encoding;
         EncodingChosen = true;
         Dirty = false;

@@ -109,6 +109,37 @@ public static class AtomicWrite
         }
     }
 
+    /// <summary>Чи захищено вміст файлу атрибутом «Лише читання»; для символьного посилання — вміст його цілі.</summary>
+    public static bool IsReadOnly(string path)
+    {
+        var target = ContentPath(path);
+        return File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly);
+    }
+
+    /// <summary>Переписати файл на місці попри «Лише читання»; атрибут лишається й після запису.</summary>
+    public static void KeepingReadOnly(string path, Action write)
+    {
+        var target = ContentPath(path);
+        WithoutReadOnly(target, write);
+        SetReadOnly(target);
+    }
+
+    /// <summary>Файл, у якому лежить вміст: сам <paramref name="path"/> або кінцева ціль символьного посилання.</summary>
+    static string ContentPath(string path)
+    {
+        try
+        {
+            // ResolveLinkTarget для відсутнього файлу кидає виняток, а видалений зовні файл зберігається наново.
+            var file = new FileInfo(path);
+            return file.LinkTarget == null ? path : file.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ціль не визначити; якщо писати справді не можна, про це скаже сам запис.
+            return path;
+        }
+    }
+
     static void SetReadOnly(string path)
     {
         try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly); }
