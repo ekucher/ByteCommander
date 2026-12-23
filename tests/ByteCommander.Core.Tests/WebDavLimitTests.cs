@@ -192,8 +192,9 @@ public sealed class WebDavLimitTests
         using var provider = await Connect(server, TimeSpan.FromSeconds(1));
         using var source = new SlowStream(TimeSpan.FromSeconds(1.5));
 
-        // Мінімальний сервер відповідає на PUT кодом 207 — важливо, що не «не відповідає».
-        var error = await Assert.ThrowsAsync<IOException>(() => provider.UploadAsync(source, "/f", CancellationToken.None))
+        // Мінімальний сервер відповідає на PUT кодом 207, не дочитавши тіла, тож може й розірвати з’єднання (тоді помилка —
+        // нащадок IOException). Важливо, що не «не відповідає».
+        var error = await Assert.ThrowsAnyAsync<IOException>(() => provider.UploadAsync(source, "/f", CancellationToken.None))
             .WaitAsync(TimeSpan.FromSeconds(20));
 
         Assert.DoesNotContain("не відповідає", error.Message);
