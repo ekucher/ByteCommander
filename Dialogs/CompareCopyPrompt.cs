@@ -15,7 +15,7 @@ internal static class CompareCopyPrompt
             : new CheckBox { Content = $"Замінювати й новіші з того боку: {plan.NewerOnTarget.Count}", Margin = new Thickness(0, 14, 0, 0) };
         bool replaces = plan.Replaced.Count > 0 || newer != null;
         int answer = Prompts.Ask(owner, toRight ? "Копіювати праворуч" : "Копіювати ліворуч", Message(from, to, plan),
-            new[] { "Копіювати", "Скасувати" }, replaces ? 1 : 0, 1, newer);
+            ["Копіювати", "Скасувати"], replaces ? 1 : 0, 1, newer);
         return answer == 0 ? newer?.IsChecked == true : null;
     }
 
