@@ -125,7 +125,7 @@ public sealed class CompareCopyTests : IDisposable
         Assert.Equal(("праве", "чужа робота", "щойно з'явився", "ліве"), (Right("source.txt"), Right("target.txt"), Right("appeared.txt"), Right("ok.txt")));
         Assert.Equal(3, copy.Changed.Count);
         Assert.Equal(3, errors.Length);
-        Assert.All(errors, e => Assert.Contains("змінився після порівняння — пропущено", e));
+        Assert.All(errors, e => Assert.Contains("змінився чи з’явився після порівняння — пропущено", e));
     }
 
     /// <summary>Непрочитаний каталог не копіюється ні сам, ні в складі нового.</summary>
@@ -175,6 +175,39 @@ public sealed class CompareCopyTests : IDisposable
 
         Assert.Single(errors);
         Assert.Equal(("файл", "z"), (Right("x"), Right("z.txt")));
+    }
+
+    /// <summary>Каталог, якого під час порівняння на цілі не було, встиг там з’явитися разом із файлами.</summary>
+    [Fact]
+    public async Task New_folder_that_appeared_on_the_target_keeps_its_files()
+    {
+        Write(L, @"n\a.txt", "ліве", New);
+        Write(L, @"n\b.txt", "b");
+        var copy = await Compare();
+        Write(R, @"n\a.txt", "чужа робота");
+
+        Assert.Single(Run(copy).Errors);
+        Assert.Equal(("чужа робота", "b"), (Right(@"n\a.txt"), Right(@"n\b.txt")));
+    }
+
+    /// <summary>Невдалі файли рушій теж рахує, тож «Скопійовано: 1» було б неправдою.</summary>
+    [Fact]
+    public async Task Summary_does_not_call_a_failed_file_copied()
+    {
+        Write(L, "a.txt", "ліве", New);
+        var target = Write(R, "a.txt", "праве");
+        Write(L, "old.txt", "старе");
+        Write(R, "old.txt", "новіше", New);
+        var copy = await Compare();
+        var plan = copy.Plan(false);
+
+        ProgressState state;
+        using (TestWorkspace.LockExclusively(target)) state = Run(copy).State;
+        Assert.Equal("Копіювання завершено з помилками: 1  ·  новіших не замінено: 1", copy.Summary(plan, new(false, false, state)));
+
+        copy = await Compare();
+        Assert.Equal("Скопійовано: 1 файл  ·  новіших не замінено: 1", copy.Summary(plan, new(true, false, Run(copy).State)));
+        Assert.Equal("ліве", Right("a.txt"));
     }
 
     [Fact]

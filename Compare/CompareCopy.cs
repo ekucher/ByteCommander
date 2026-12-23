@@ -1,3 +1,4 @@
+using ByteCommander.Core.Common;
 using ByteCommander.Core.Compare;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Platform.Windows;
@@ -7,7 +8,8 @@ namespace ByteCommander.Compare;
 
 /// <summary>
 /// Копіювання вибраного в порівнянні каталогів: лише відмінності й лише між тими каталогами, які справді порівняно.
-/// Безпосередньо перед заміною файлу обидва боки звіряються з тим, що показало порівняння.
+/// Перед передаванням кожного файлу, який буде замінено, обидва боки звіряються з тим, що показало порівняння; зміни,
+/// зроблені вже під час передавання самого файлу, не помічаються.
 /// </summary>
 internal sealed class CompareCopy
 {
@@ -17,6 +19,7 @@ internal sealed class CompareCopy
     /// <summary>Показані порівнянням записи за шляхом цілі.</summary>
     readonly Dictionary<string, FolderEntry> compared = new(StringComparer.OrdinalIgnoreCase);
     readonly List<string> changed = new();
+    int failures;
 
     /// <param name="root">Результат порівняння; його корені, а не текст у полях вікна, визначають, звідки й куди копіювати.</param>
     public CompareCopy(FileSource source, FolderEntry root, IEnumerable<FolderEntry> selected, bool toRight)
@@ -47,23 +50,43 @@ internal sealed class CompareCopy
     /// <summary>Виконується у фоновому потоці.</summary>
     public void Run(FileCopyPlan plan, FileOperation op, CancellationToken ct)
     {
-        foreach (var g in plan.Groups)
+        try
         {
-            var sources = g.RelativeSources.Select(p => Path.Join(From, p)).ToArray();
-            try
+            foreach (var g in plan.Groups)
             {
-                op.Transfer(sources, ExactPath.AsDirTarget(ExactPath.Exact(Path.Join(To, g.RelativeDir))), move: false, ct);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Один недоступний каталог не скасовує решти.
-                op.Errors.Add($"{ExactPath.Plain(Path.Join(To, g.RelativeDir))}: {ExactPath.PlainMessage(ex.Message)}");
+                var sources = g.RelativeSources.Select(p => Path.Join(From, p)).ToArray();
+                try
+                {
+                    op.Transfer(sources, ExactPath.AsDirTarget(ExactPath.Exact(Path.Join(To, g.RelativeDir))), move: false, ct);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Один недоступний каталог не скасовує решти.
+                    op.Errors.Add($"{ExactPath.Plain(Path.Join(To, g.RelativeDir))}: {ExactPath.PlainMessage(ex.Message)}");
+                }
             }
         }
-        foreach (var path in changed) op.Errors.Add($"{path}: змінився після порівняння — пропущено");
+        finally
+        {
+            failures = op.Errors.Count;
+            foreach (var path in changed) op.Errors.Add($"{path}: змінився чи з’явився після порівняння — пропущено");
+        }
     }
 
-    /// <summary>Рушій питає про кожен наявний файл безпосередньо перед його заміною, у потоці обходу.</summary>
+    /// <summary>Підсумок для рядка стану.</summary>
+    public string Summary(FileCopyPlan plan, OperationOutcome outcome)
+    {
+        // Рушій рахує й файли, з якими не впорався, тож за помилок числа скопійованих немає.
+        var text = outcome.Canceled ? "Копіювання скасовано"
+            : failures > 0 ? $"Копіювання завершено з помилками: {failures}"
+            : $"Скопійовано: {SizeFormat.Count(outcome.State.DoneFiles - changed.Count, "файл", "файли", "файлів")}";
+        int skipped = plan.Skipped.Count + changed.Count, newer = plan.NewerOnTarget.Except(plan.Replaced).Count();
+        if (skipped > 0) text += $"  ·  пропущено: {skipped}";
+        if (newer > 0) text += $"  ·  новіших не замінено: {newer}";
+        return text;
+    }
+
+    /// <summary>Рушій питає про кожен наявний файл перед його передаванням, у потоці обходу.</summary>
     public ConflictChoice Confirm(string src, string dst)
     {
         var target = ExactPath.Plain(dst);

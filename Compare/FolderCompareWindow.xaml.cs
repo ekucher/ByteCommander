@@ -119,6 +119,11 @@ public partial class FolderCompareWindow : Window
 
     async Task CompareAsync()
     {
+        int request = ++requests;
+        // Попереднє порівняння скасовано ще до перевірки каталогів: інакше його результат з'явився б під новими шляхами,
+        // і копіювання взяло б файли, яких ніхто не порівнював.
+        scanCts?.Cancel();
+        scanCts = null;
         string l, r;
         try
         {
@@ -126,22 +131,16 @@ public partial class FolderCompareWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Некоректний шлях: " + ex.Message;
+            DropResult("Некоректний шлях: " + ex.Message);
             return;
         }
-        int request = ++requests;
-        // Попереднє порівняння скасовано ще до перевірки каталогів: інакше його результат з'явився б під новими шляхами,
-        // і копіювання взяло б файли, яких ніхто не порівнював.
-        scanCts?.Cancel();
-        scanCts = null;
         StatusText.Text = "Порівняння…";
         comparing = true;
         var missing = !await IsFolderAsync(source, l) ? l : !await IsFolderAsync(source, r) ? r : null;
         if (request != requests) return;   // поки перевіряли, порівняння запустили знову або вікно закрили
         if (missing != null)
         {
-            comparing = false;
-            StatusText.Text = $"Каталог не існує: {missing}";
+            DropResult($"Каталог не існує: {missing}");
             return;
         }
 
@@ -167,13 +166,23 @@ public partial class FolderCompareWindow : Window
         catch (Exception ex)
         {
             // Помилка вже заміненого порівняння нового не стосується.
-            if (cts == scanCts) StatusText.Text = "Помилка: " + ExactPath.PlainMessage(ex.Message);
+            if (cts == scanCts) DropResult("Помилка: " + ExactPath.PlainMessage(ex.Message));
         }
         finally
         {
             progressTimer.Stop();
             if (cts == scanCts) comparing = false;
         }
+    }
+
+    /// <summary>Порівняння не вдалося: попередній результат уже не відповідає шляхам у полях, тож копіювати за ним не можна.</summary>
+    void DropResult(string status)
+    {
+        comparing = false;
+        root = null;
+        rows = new List<FolderRow>();
+        List.ItemsSource = rows;
+        StatusText.Text = status;
     }
 
     /// <summary>
@@ -330,11 +339,8 @@ public partial class FolderCompareWindow : Window
                 return;
             }
             var outcome = await new OperationRunner(new ProgressPresenter(this, transfer)).RunAsync("Копіювання", copy.Confirm, (op, ct) => copy.Run(plan, op, ct));
-            int skipped = plan.Skipped.Count + copy.Changed.Count;
-            var summary = outcome.Canceled ? "Копіювання скасовано"
-                : $"Скопійовано: {SizeFormat.Count(outcome.State.DoneFiles - copy.Changed.Count, "файл", "файли", "файлів")}" + (skipped > 0 ? $"  ·  пропущено: {skipped}" : "");
             await CompareAsync();
-            StatusText.Text = summary + "  ·  " + StatusText.Text;
+            StatusText.Text = copy.Summary(plan, outcome) + "  ·  " + StatusText.Text;
         }
         finally
         {

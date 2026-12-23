@@ -45,6 +45,16 @@ public sealed class CompareNodeMapperTests
         Assert.True(CompareNodeMapper.ToNode(d, true).Incomplete);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToNode_FileThatIsALinkOnEitherSide_IsALink(bool left)
+    {
+        VfsEntry f = File("x"), link = f with { IsLink = true };
+        var e = Entry("x", false, EntryStatus.Different, left ? link : f, left ? f : link);
+        Assert.True(CompareNodeMapper.ToNode(e, true).IsLink);
+    }
+
     [Fact]
     public void Plan_FromMappedSelection_PicksSourceDiffsAndDropsNested()
     {

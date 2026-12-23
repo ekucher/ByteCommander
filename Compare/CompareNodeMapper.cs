@@ -15,6 +15,6 @@ public static class CompareNodeMapper
         Incomplete: e.Error != null)
     {
         OnTarget = (toRight ? e.Right : e.Left) != null,
-        IsLink = e.IsDirectory && e.IsLink,
+        IsLink = e.IsLink || e.Left?.IsLink == true || e.Right?.IsLink == true,
     };
 }

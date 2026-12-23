@@ -235,6 +235,15 @@ public sealed class CompareCopyPlannerTests
         Assert.Equal(["l"], CompareCopyPlanner.PlanFiles([Both(link)], true).Skipped);
     }
 
+    /// <summary>Обидва боки можуть бути тим самим файлом, а час — самого посилання.</summary>
+    [Fact]
+    public void Files_LinkedFile_IsNeverReplaced()
+    {
+        var link = File("a") with { IsLink = true };
+        Assert.Equal(["a"], CompareCopyPlanner.PlanFiles([Both(link)], true).Skipped);
+        Assert.Equal(["a"], Sources(CompareCopyPlanner.PlanFiles([link], false)));
+    }
+
     [Fact]
     public void Files_UnreadFile_IsSkipped()
     {

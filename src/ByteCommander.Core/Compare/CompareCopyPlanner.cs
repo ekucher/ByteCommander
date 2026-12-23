@@ -4,7 +4,7 @@ namespace ByteCommander.Core.Compare;
 /// Вузол порівняння каталогів з погляду напрямку копіювання. OnSource — існує на стороні-джерелі;
 /// Differs — статус не «однакові» і не «не порівнювані» (істинне й для вузлів, відсутніх на джерелі,
 /// — такі відсікає OnSource); TargetNewer — файл на цілі новіший за джерело (для каталогу ігнорується);
-/// Incomplete — каталог не вдалося прочитати, дерево Children неповне.
+/// Incomplete — каталог не вдалося прочитати, дерево Children неповне; для файлу — не вдалося порівняти.
 /// </summary>
 public sealed record CompareNode(
     string RelativePath,
@@ -17,7 +17,10 @@ public sealed record CompareNode(
 {
     /// <summary>Існує й на стороні-цілі. Потрібне лише для <see cref="CompareCopyPlanner.PlanFiles"/>.</summary>
     public bool OnTarget { get; init; }
-    /// <summary>Каталог, у який порівняння не заходило: посилання чи точка з’єднання.</summary>
+    /// <summary>
+    /// Каталог-посилання (порівняння в нього не заходить) або файл, який хоч з одного боку є посиланням: його розмір і час —
+    /// самого посилання, а не вмісту, тож що новіше, невідомо, а обидва боки можуть бути тим самим файлом.
+    /// </summary>
     public bool IsLink { get; init; }
 }
 
@@ -124,7 +127,7 @@ public static class CompareCopyPlanner
 
         void VisitFile(CompareNode node)
         {
-            if (node.Incomplete)
+            if (node.Incomplete || (node.IsLink && node.OnTarget))
             {
                 skipped.Add(node.RelativePath);
                 return;
