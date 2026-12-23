@@ -662,3 +662,6 @@ ByteCommander.Core.Vfs.Local.LocalFileProvider.DownloadAsync(string! path, Syste
 ByteCommander.Core.Vfs.Local.LocalFileProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
 static ByteCommander.Core.Vfs.Local.LocalFileProvider.OpenReadAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 ByteCommander.Core.Vfs.Local.LocalFileProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+*REMOVED*ByteCommander.Core.Search.SearchEngine.FileContains(string! path, string! text, System.Threading.CancellationToken ct) -> bool
+*REMOVED*ByteCommander.Core.Search.SearchEngine.Search(ByteCommander.Core.Search.SearchQuery! query, System.Action<int>! scanned, System.Threading.CancellationToken ct) -> System.Collections.Generic.IEnumerable<ByteCommander.Core.Search.SearchHit!>!
+*REMOVED*ByteCommander.Core.Search.SearchEngine.SearchEngine(System.Func<string!, string!>! exactPath, System.Func<string!, System.IO.Stream!>! openShared, System.Collections.Generic.IReadOnlyList<System.Text.Encoding!>! legacyEncodings) -> void

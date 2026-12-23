@@ -18,7 +18,7 @@ public readonly record struct SearchProgress(int Scanned);
 /// Пошук файлів і каталогів за маскою та (опційно) текстом у вмісті, без урахування регістру. Дерево й вміст читає
 /// через <see cref="FileSource"/>; застарілі кодування приймає ззовні.
 /// </summary>
-public sealed partial class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
+public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
 {
     public const long DefaultMaxContentBytes = 256L * 1024 * 1024;
 

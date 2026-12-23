@@ -49,23 +49,3 @@ public sealed class SourceSearchEngineTests() : SearchEngineTests(new SourceSear
 public sealed class SourceSearchTraversalTests() : SearchTraversalTests(new SourceSearch());
 
 public sealed class SourceSearchFileLinkTests() : SearchFileLinkTests(new SourceSearch());
-
-/// <summary>Синхронний рушій: рекурсивний перелік System.IO.</summary>
-sealed class DirectSearch : SearchRunner
-{
-    /// <summary>Підкаталог відкривається відносно батьківського, тож діє лише межа глибини.</summary>
-    public override int LoopLevels => 65;
-
-    readonly SearchEngine engine = new(Exact,
-        p => new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan), Legacy);
-
-    public override IAsyncEnumerable<SearchHit> Search(SearchQuery query, Action<int> scanned, CancellationToken ct) => engine.Search(query, scanned, ct).ToAsyncEnumerable();
-
-    public override Task<bool> FileContains(string path, string text, CancellationToken ct) => Task.Run(() => engine.FileContains(path, text, ct), CancellationToken.None);
-}
-
-public sealed class DirectSearchEngineTests() : SearchEngineTests(new DirectSearch());
-
-public sealed class DirectSearchTraversalTests() : SearchTraversalTests(new DirectSearch());
-
-public sealed class DirectSearchFileLinkTests() : SearchFileLinkTests(new DirectSearch());
