@@ -52,6 +52,30 @@ jobs:
           name: ByteCommander-win-x64
           path: publish/
 
+  # Інсталятор збирається й проходить повний цикл: встановлення, запуск, оновлення, видалення.
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and test installer
+        shell: pwsh
+        run: |
+          ./installer/Install-InnoSetup.ps1
+          $setup = ./installer/Build-Installer.ps1 | Select-Object -Last 1
+          ./installer/Test-Installer.ps1 -Setup $setup.FullName -Version ($setup.Name -replace '^ByteCommander-(.+)-win-x64-setup\.exe$', '$1')
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ByteCommander-setup
+          path: dist/*.exe
+
   # Core не залежить від WPF і Win32 (G3): збірка й тести на Linux.
   core-linux:
     runs-on: ubuntu-latest

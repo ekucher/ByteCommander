@@ -4,3 +4,4 @@ obj/
 .vs/
 .claude/
 test-reports/
+/dist/
