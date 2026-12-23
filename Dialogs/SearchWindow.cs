@@ -222,7 +222,7 @@ public sealed class SearchWindow : Window
         catch (OperationCanceledException) when (server != null) { outcome = "Вхід на сервер скасовано. "; }
         catch (ConnectionLostException ex) { outcome = ex.Message + (scanned > 0 ? " Результат неповний. " : " "); }
         catch (OperationCanceledException) { outcome = "Помилка: система перервала читання. "; }
-        catch (Exception ex) { outcome = "Помилка: " + ExactPath.PlainMessage(ex.Message) + ". "; }
+        catch (Exception ex) { outcome = "Помилка: " + ExactPath.PlainMessage(ex.Message).TrimEnd('.') + ". "; }
         sw.Stop();
         flush.Stop();
         // Рушій знаходить швидше, ніж список приймає: решту дописати порціями, не зупиняючи вікна.

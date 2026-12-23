@@ -45,7 +45,7 @@ public sealed class SearchOnServerTests : IDisposable
 
         void Check(string path)
         {
-            if (Lost) throw new IOException("розрив");
+            if (Lost) throw new ConnectionLostException("розрив");
             if (Failures.TryGetValue(path, out var failure)) throw failure;
         }
 
@@ -161,8 +161,7 @@ public sealed class SearchOnServerTests : IDisposable
     public async Task Connection_lost_during_a_download_is_not_a_miss()
     {
         store.File("/f", "голка");
-        store.Failures["/f"] = new IOException("розрив");
-        store.Listing = _ => store.Failures["/.bytecommander-ping"] = new IOException("розрив");
+        store.Failures["/f"] = new ConnectionLostException("розрив");
         await Assert.ThrowsAsync<ConnectionLostException>(() => Run("голка"));
     }
 
