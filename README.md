@@ -158,7 +158,7 @@ CI на GitHub Actions (`windows-latest`) збирає застосунок, п�
 | `Services/ShellIcons.cs`, `Platform/Windows/SmallIcons.cs`, `OwnIcon.cs` | Іконки: загальні за розширенням і власні (.exe, .lnk…), що довантажуються у фоні |
 | `Platform/Windows/NetworkShares.cs`, `UncPath.cs` | SMB-шари через клієнт Windows: список шар, вхід, підключення диска; розбір UNC-шляхів |
 | `Dialogs/` | Вікно переглядача/редактора, пошук, палітра команд, прогрес, прості діалоги |
-| `Compare/` | Порівняння: алгоритм різниці (`TextDiff`), порівняння каталогів (`FolderComparer`) і їхні вікна |
+| `Compare/` | Порівняння: алгоритм різниці (`TextDiff`), вікна порівняння файлів і каталогів (саме порівняння каталогів — `Core/Compare/FolderComparer`) |
 | `Viewer/` | Віртуальний перегляд великих файлів: джерела рядків (текст з фоновою індексацією, hex) і елемент, що малює лише видиме |
 | `Themes/Colors.Dark.xaml`, `Colors.Light.xaml` | Палітри тем (однаковий набір ключів) |
 | `Themes/Controls.xaml` | Стилі всіх контролів; кольори через `DynamicResource` |

@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ByteCommander.Core.Search;
+using ByteCommander.Core.Vfs;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
@@ -36,14 +37,17 @@ public sealed class SearchWindow : Window
     readonly ConcurrentQueue<SearchHit> pending = new();
     readonly DispatcherTimer flush;
     readonly Stopwatch sw = new();
-    readonly SearchEngine engine = new(ExactPath.Exact, p => SharedFile.OpenShared(p, FileOptions.SequentialScan), TextEncodings.LegacyCyrillic);
+    readonly SearchEngine engine = new(TextEncodings.LegacyCyrillic);
+    readonly FileSource files;
     CancellationTokenSource? cts;
     int scanned;
 
     /// <param name="owner">Головне вікно; до нього прив’язується власник і активація після переходу.</param>
+    /// <param name="files">Джерело, у якому шукати.</param>
     /// <param name="goToFile">Перехід панелі до знайденого файла (надається власником).</param>
-    public SearchWindow(Window owner, string startDir, Action<string> goToFile)
+    public SearchWindow(Window owner, FileSource files, string startDir, Action<string> goToFile)
     {
+        this.files = files;
         this.goToFile = goToFile;
         Owner = owner;
         Title = "Пошук файлів";
@@ -153,45 +157,73 @@ public sealed class SearchWindow : Window
         Owner?.Activate();
     }
 
-    void StartOrStop()
+    async void StartOrStop()
     {
         if (cts != null)
         {
             cts.Cancel();
             return;
         }
-        var root = where.Text.Trim().Trim('"');
-        if (!Directory.Exists(root))
-        {
-            Prompts.Error(this, $"Каталог «{root}» не існує.");
-            return;
-        }
+        var typed = where.Text.Trim().Trim('"');
         var masks = NameMask.SplitMasks(mask.Text);
         var text = needle.Text;
         bool recurse = subdirs.IsChecked == true;
 
+        cts = new CancellationTokenSource();
+        var token = cts.Token;
+        go.Content = "Зупинити"; // диск чи мережа може відповідати довго, тож і перевірку каталогу можна зупинити
+        var root = await FindRootAsync(typed, token);
+        if (root == null || token.IsCancellationRequested)
+        {
+            bool stopped = token.IsCancellationRequested;
+            Finish();
+            if (stopped) status.Text = "Зупинено.";
+            else Prompts.Error(this, $"Каталог «{ExactPath.Plain(typed)}» не існує.");
+            return;
+        }
+
         hits.Clear();
         while (pending.TryDequeue(out _)) { }
         scanned = 0;
-        cts = new CancellationTokenSource();
-        var token = cts.Token;
-        go.Content = "Зупинити";
         sw.Restart();
         flush.Start();
 
-        Task.Run(() => Worker(root, masks, text, recurse, token), token).ContinueWith(t =>
+        _ = Task.Run(() => Worker(root, masks, text, recurse, token), token).ContinueWith(t =>
         {
             flush.Stop();
             Flush();
-            cts?.Dispose();
-            cts = null;
-            go.Content = "Знайти";
-            var prefix = t.IsFaulted ? "Помилка: " + t.Exception?.GetBaseException().Message + ". "
-                : token.IsCancellationRequested ? "Зупинено. " : "Готово. ";
+            Finish();
+            var prefix = t.IsFaulted ? "Помилка: " + ExactPath.PlainMessage(t.Exception!.GetBaseException().Message) + ". "
+                : token.IsCancellationRequested ? "Зупинено. "
+                : t.IsCanceled ? "Помилка: система перервала читання. " : "Готово. ";
             status.Text = prefix + StatusLine();
             if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
+
+    void Finish()
+    {
+        cts?.Dispose();
+        cts = null;
+        go.Content = "Знайти";
+    }
+
+    /// <summary>Повний шлях каталогу, у якому шукати, або null, якщо такого немає чи його не прочитати.</summary>
+    async Task<string?> FindRootAsync(string typed, CancellationToken ct)
+    {
+        try
+        {
+            var root = FullRoot(typed);
+            return await files.StatAsync(root, ct) is { IsDirectory: true } ? root : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Набране може бути відносним, з «..», «/» чи зайвим «\» у кінці; джерелу потрібен повний шлях.</summary>
+    internal static string FullRoot(string typed) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(typed));
 
     string StatusLine() =>
         $"Знайдено: {hits.Count:N0}  ·  переглянуто: {scanned:N0}  ·  {sw.Elapsed.TotalSeconds:0.0} с";
@@ -207,16 +239,16 @@ public sealed class SearchWindow : Window
         if (cts != null) status.Text = "Пошук…  " + StatusLine();
     }
 
-    void Worker(string root, string[] masks, string text, bool recurse, CancellationToken ct)
+    async Task Worker(string root, string[] masks, string text, bool recurse, CancellationToken ct)
     {
         var query = new SearchQuery(root, masks, text, recurse);
-        foreach (var h in engine.Search(query, n => Volatile.Write(ref scanned, n), ct))
+        await foreach (var h in engine.SearchAsync(files, query, p => Volatile.Write(ref scanned, p.Scanned), ct).ConfigureAwait(false))
         {
             pending.Enqueue(new SearchHit
             {
                 Name = h.Name,
-                Folder = h.Folder,
-                FullPath = h.FullPath,
+                Folder = files.Display(h.Folder),
+                FullPath = ExactPath.Exact(h.FullPath),
                 IsDirectory = h.IsDirectory,
                 SizeText = h.IsDirectory ? "<DIR>" : SizeFormat.FormatSize(h.Size),
                 DateText = h.Modified.ToString("dd.MM.yyyy HH:mm"),

@@ -17,8 +17,8 @@ public sealed class LocalFileProvider : IFileReader
     // IgnoreInaccessible приховав би відмову в доступі до самого каталогу.
     static readonly EnumerationOptions Everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
-    /// <summary>Вміст каталогу в порядку файлової системи. Скасування відпускає чекання одразу, навіть якщо диск чи сервер не відповідає.</summary>
-    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => Task.Run<IReadOnlyList<VfsEntry>>(() =>
+    /// <summary>Вміст каталогу в порядку файлової системи. Скасування — див. <see cref="InBackground"/>.</summary>
+    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => InBackground<IReadOnlyList<VfsEntry>>(() =>
     {
         var result = new List<VfsEntry>();
         foreach (var entry in new FileSystemEnumerable<VfsEntry>(Exact(path), Describe, Everything))
@@ -27,10 +27,10 @@ public sealed class LocalFileProvider : IFileReader
             result.Add(entry);
         }
         return result;
-    }, ct).WaitAsync(ct);
+    }, ct);
 
     /// <summary>Відомості про файл чи каталог; ім’я — як у <paramref name="path"/>, для кореня диска — порожнє.</summary>
-    public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => Task.Run(() =>
+    public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => InBackground(() =>
     {
         try
         {
@@ -44,7 +44,30 @@ public sealed class LocalFileProvider : IFileReader
         {
             return null;
         }
-    }, ct).WaitAsync(ct);
+    }, ct);
+
+    /// <summary>
+    /// Диск ніколи не читається в потоці інтерфейсу: звідти робота йде в пул, а скасування відпускає чекання одразу, навіть якщо
+    /// диск чи сервер не відповідає. Виклик, що вже в потоці пулу, читає на місці: перемикання на кожен каталог великого
+    /// дерева сповільнювало пошук на третину. Там скасування діє, щойно система відповість.
+    /// </summary>
+    internal static Task<T> InBackground<T>(Func<T> read, CancellationToken ct)
+    {
+        if (!Thread.CurrentThread.IsThreadPoolThread || SynchronizationContext.Current != null) return Task.Run(read, ct).WaitAsync(ct);
+        if (ct.IsCancellationRequested) return Task.FromCanceled<T>(ct);
+        try
+        {
+            return Task.FromResult(read());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return Task.FromCanceled<T>(ct);
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<T>(ex);
+        }
+    }
 
     /// <summary>
     /// Відкриває файл на читання, не заважаючи іншим програмам його писати, перейменовувати чи видаляти. Споживач бере
