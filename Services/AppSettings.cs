@@ -69,8 +69,14 @@ public sealed class AppSettings
     static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");
 
-    static readonly HashSet<string> MergedLists =
-        [nameof(Connections), nameof(WebDavConnections), nameof(Shares), nameof(Bookmarks), nameof(BookmarkLabels)];
+    static readonly Dictionary<string, string?> MergedLists = new()
+    {
+        [nameof(Connections)] = null,
+        [nameof(WebDavConnections)] = null,
+        [nameof(Shares)] = null,
+        [nameof(Bookmarks)] = null,
+        [nameof(BookmarkLabels)] = nameof(Core.Navigation.BookmarkEntry.Path),
+    };
 
     SettingsFile<AppSettings>? file;
 

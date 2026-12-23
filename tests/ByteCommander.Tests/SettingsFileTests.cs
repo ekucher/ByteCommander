@@ -307,6 +307,28 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void Name_changed_in_two_windows_is_the_last_saved_one()
+    {
+        var first = AppSettings.Load(File_);
+        new BookmarkList(first.Bookmarks, first.BookmarkLabels).Replace([new(@"C:\1", "Стара"), new(@"C:\2", "Два")]);
+        first.Save();
+        var second = AppSettings.Load(File_);
+
+        new BookmarkList(second.Bookmarks, second.BookmarkLabels).Replace([new(@"C:\1", "Друге вікно"), new(@"C:\2", "Два-два")]);
+        second.Save();
+        new BookmarkList(first.Bookmarks, first.BookmarkLabels).Replace([new(@"c:\1", "Перше вікно"), new(@"C:\2", "Два")]);
+        first.Save();
+
+        var back = AppSettings.Load(File_);
+        Assert.Equal(["Два-два", "Перше вікно"], back.BookmarkLabels.Select(l => l.Name).Order());
+
+        // Прибрана тут назва не повертається через запис іншого вікна.
+        back.BookmarkLabels.Clear();
+        back.Save();
+        Assert.Empty(AppSettings.Load(File_).BookmarkLabels);
+    }
+
+    [Fact]
     public void Damaged_names_of_quick_folders_do_not_break_the_rest()
     {
         File.WriteAllText(File_, """{ "Bookmarks": ["C:\\1"], "BookmarkLabels": [null, { "Name": "без шляху" }, { "Path": "C:\\1", "Name": "Перший", "Group": null }] }""");

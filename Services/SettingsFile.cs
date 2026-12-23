@@ -11,9 +11,12 @@ namespace ByteCommander.Services;
 /// затирають змін одне одного: перед записом зміни цього вікна накладаються на поточний вміст файлу.
 /// </summary>
 /// <typeparam name="T">Модель налаштувань. Файл про неї не знає, тож залежність іде лише від моделі до файлу (AR-08).</typeparam>
-/// <param name="mergedLists">Списки, у яких різні вікна додають і прибирають окремі записи.</param>
+/// <param name="mergedLists">
+/// Списки, у яких різні вікна додають і прибирають окремі записи. Значення — поле, за яким запис у списку єдиний
+/// (змінений у двох вікнах — лишається збережений останнім); null — змінений у двох вікнах лишається двома записами.
+/// </param>
 /// <param name="normalize">Приводить прочитане до придатного стану (напр., null замість списку).</param>
-sealed class SettingsFile<T>(string path, IReadOnlySet<string> mergedLists, Action<T> normalize) where T : class, new()
+sealed class SettingsFile<T>(string path, IReadOnlyDictionary<string, string?> mergedLists, Action<T> normalize) where T : class, new()
 {
     const int ReadAttempts = 3;
 
@@ -132,18 +135,25 @@ sealed class SettingsFile<T>(string path, IReadOnlySet<string> mergedLists, Acti
         {
             var before = baseline[name];
             if (JsonNode.DeepEquals(value, before) && result.ContainsKey(name)) continue;
-            result[name] = mergedLists.Contains(name) && (value, before, result[name]) is (JsonArray ours, JsonArray old, JsonArray theirs)
-                ? MergeList(ours, old, theirs)
+            result[name] = mergedLists.TryGetValue(name, out var key) && (value, before, result[name]) is (JsonArray ours, JsonArray old, JsonArray theirs)
+                ? MergeList(ours, old, theirs, key)
                 : value?.DeepClone();
         }
         return result;
     }
 
-    static JsonArray MergeList(JsonArray ours, JsonArray old, JsonArray theirs)
+    static JsonArray MergeList(JsonArray ours, JsonArray old, JsonArray theirs, string? key)
     {
         // Інше вікно списку не чіпало: беремо наш цілком, інакше загубилася б зміна порядку.
         if (JsonNode.DeepEquals(old, theirs)) return ours.DeepClone().AsArray();
         static bool Has(JsonArray list, JsonNode? item) => list.Any(x => JsonNode.DeepEquals(x, item));
+        if (key != null)
+        {
+            string? Key(JsonNode? item) => (item as JsonObject)?[key] is JsonValue v && v.TryGetValue(out string? text) ? text : null;
+            var mine = ours.Where(item => !Has(old, item)).ToList();
+            var touched = mine.Concat(old.Where(item => !Has(ours, item))).Select(Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return new JsonArray(theirs.Where(item => !touched.Contains(Key(item))).Concat(mine).Select(item => item?.DeepClone()).ToArray());
+        }
         var kept = theirs.Where(item => Has(ours, item) || !Has(old, item));
         var added = ours.Where(item => !Has(old, item) && !Has(theirs, item));
         return new JsonArray(kept.Concat(added).Select(item => item?.DeepClone()).ToArray());
