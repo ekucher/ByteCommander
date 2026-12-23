@@ -748,6 +748,8 @@ ByteCommander.Core.Navigation.BookmarkList.BookmarkList(System.Collections.Gener
 static ByteCommander.Core.Navigation.BookmarkList.Check(ByteCommander.Core.Navigation.BookmarkEntry! entry, System.Collections.Generic.IEnumerable<ByteCommander.Core.Navigation.BookmarkEntry!>! others) -> string?
 ByteCommander.Core.Navigation.BookmarkList.Entries.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Navigation.BookmarkEntry!>!
 ByteCommander.Core.Navigation.BookmarkList.Replace(System.Collections.Generic.IEnumerable<ByteCommander.Core.Navigation.BookmarkEntry!>! entries) -> void
+ByteCommander.Core.Navigation.DriveChoice
+static ByteCommander.Core.Navigation.DriveChoice.FollowsOther(string! root, string! current, string! other, string? otherRoot) -> bool
 ByteCommander.Core.Navigation.NavigationHistory.PeekBack(int steps) -> string?
 ByteCommander.Core.Navigation.NavigationHistory.PeekForward(int steps) -> string?
 ByteCommander.Core.Vfs.IFileReader

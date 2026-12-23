@@ -1,4 +1,5 @@
 using ByteCommander.Core.Common;
+using ByteCommander.Core.Navigation;
 using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
@@ -46,6 +47,15 @@ public static class Drives
 
     /// <summary>Усі диски системи: лише літери й типи, без звернення до носія чи мережі.</summary>
     public static IReadOnlyList<DriveEntry> List() => DriveInfo.GetDrives().Select(d => new DriveEntry(d.Name, d.DriveType)).ToList();
+
+    /// <summary>
+    /// Куди веде вибір диска: каталог сусідньої панелі або корінь — за правилом <see cref="DriveChoice"/>.
+    /// </summary>
+    public static string Target(string root, string current, string other)
+    {
+        var plain = ExactPath.Plain(other);
+        return DriveChoice.FollowsOther(root, ExactPath.Plain(current), plain, Path.GetPathRoot(plain)) ? other : root;
+    }
 
     /// <summary>
     /// Мітка, вільне місце й (для мережевого диска) UNC-шлях. Може чекати носій або мережу десятки секунд,

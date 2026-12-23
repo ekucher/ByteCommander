@@ -17,6 +17,8 @@ public partial class PathBar : UserControl
 {
     /// <summary>Поточний каталог панелі; задає панель.</summary>
     public Func<string> CurrentPath { get; set; } = () => "";
+    /// <summary>Поточний каталог сусідньої панелі: туди веде вибір того самого диска.</summary>
+    public Func<string> OtherPath { get; set; } = () => "";
     /// <summary>(шлях, ім’я для виділення після переходу).</summary>
     public event Action<string, string?>? NavigateRequested;
     /// <summary>Шлях, уведений вручну: чи це тека, чи файл, з’ясовує навігація.</summary>
@@ -175,7 +177,7 @@ public partial class PathBar : UserControl
             var mi = new MenuItem { Header = DriveHeader(root, Drives.TypeName(d.Type)), Icon = icon };
             mi.Click += (_, _) =>
             {
-                NavigateRequested?.Invoke(root, null);
+                NavigateRequested?.Invoke(Drives.Target(root, CurrentPath(), OtherPath()), null);
                 FocusListRequested?.Invoke();
             };
             menu.Items.Add(mi);
