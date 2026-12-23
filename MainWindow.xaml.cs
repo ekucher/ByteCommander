@@ -369,7 +369,7 @@ public partial class MainWindow : Window
         ShellProcesses.OpenExplorer(active.CurrentPath, it == null || it.IsParent ? null : it.FullPath);
     }
 
-    void ShowSearch() => new SearchWindow(this, active.CurrentPath, GoToFile).Show();
+    void ShowSearch() => new SearchWindow(this, files, active.CurrentPath, GoToFile, fileCmd.OpenFromServer).Show();
 
     // =====================================================================
     // Порівняння
@@ -425,6 +425,12 @@ public partial class MainWindow : Window
 
     public void GoToFile(string path)
     {
+        if (Core.Vfs.VfsPath.IsRemote(path))
+        {
+            var target = Core.Vfs.VfsPath.Parse(path);
+            if (active.Navigate((target.Parent ?? target).ToString(), target.Name)) active.FocusList();
+            return;
+        }
         var dir = Path.GetDirectoryName(path);
         if (dir == null) return;
         if (active.Navigate(dir, Path.GetFileName(path))) active.FocusList();

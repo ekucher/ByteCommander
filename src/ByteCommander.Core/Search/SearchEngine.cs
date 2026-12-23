@@ -1,116 +1,117 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using ByteCommander.Core.Common;
+using ByteCommander.Core.Vfs;
 
 namespace ByteCommander.Core.Search;
 
-/// <summary>Параметри пошуку: корінь, маски імен, текст у вмісті (порожній — лише за іменем) і рекурсія.</summary>
+/// <summary>Параметри пошуку: корінь (повний шлях у записі джерела, без кінцевого роздільника), маски імен, текст у вмісті (порожній — лише за іменем) і рекурсія.</summary>
 public sealed record SearchQuery(string Root, string[] Masks, string Text, bool Recurse, long MaxContentBytes = SearchEngine.DefaultMaxContentBytes);
 
 /// <summary>Знайдений елемент. Форматування розміру й дати — справа інтерфейсу.</summary>
 public sealed record SearchHit(string Name, string Folder, string FullPath, bool IsDirectory, long Size, DateTime Modified);
 
+/// <summary>Поступ пошуку; числа — від початку, не приріст.</summary>
+/// <param name="Scanned">Скільки елементів уже переглянуто.</param>
+/// <param name="Folder">Каталог, який переглядається, у записі джерела.</param>
+/// <param name="Downloaded">Скільки байтів вмісту завантажено із сервера; для локального джерела — 0.</param>
+public readonly record struct SearchProgress(int Scanned, string Folder, long Downloaded);
+
+/// <summary>Чому пошук чогось не переглянув.</summary>
+public enum SearchSkipReason
+{
+    /// <summary>Каталог чи файл не вдалося прочитати.</summary>
+    Unreadable,
+    /// <summary>Файл більший за межу пошуку за вмістом.</summary>
+    TooLarge,
+    /// <summary>Посилання на каталог на сервері: пошук у нього не заходить.</summary>
+    Link,
+    /// <summary>Надто глибоко вкладений каталог.</summary>
+    TooDeep,
+}
+
+/// <summary>Непереглянуте: серед нього могли бути збіги. <paramref name="Path"/> — у записі джерела.</summary>
+/// <param name="Details">Текст помилки, якщо вона була.</param>
+public sealed record SearchSkip(string Path, SearchSkipReason Reason, string? Details = null);
+
 /// <summary>
-/// <para>
-/// Пошук файлів і каталогів за маскою та (опційно) текстом у вмісті, без урахування регістру.
-/// Платформні можливості (точний шлях, відкриття з розділеним доступом, застарілі кодування) приймає ззовні.
-/// </para>
-/// <para>
-/// Проміжний синхронний API: контракт модуля (SearchAsync/IAsyncEnumerable + провайдер, docs/architecture/modules.md)
-/// буде досягнуто на етапі G5; обхід диска зараз іде напряму через System.IO, делегати — лише для платформного.
-/// Колбек <c>scanned</c> отримує абсолютний лічильник (не приріст); адаптер у вікні має записувати його потокобезпечно.
-/// </para>
+/// Пошук файлів і каталогів за маскою та (опційно) текстом у вмісті, без урахування регістру. Дерево й вміст читає
+/// через <see cref="FileSource"/>; застарілі кодування приймає ззовні.
 /// </summary>
-public sealed class SearchEngine(Func<string, string> exactPath, Func<string, Stream> openShared, IReadOnlyList<Encoding> legacyEncodings)
+public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
 {
     public const long DefaultMaxContentBytes = 256L * 1024 * 1024;
 
-    const int BufferSize = 1 << 16;
+    /// <summary>У локальні посилання на каталоги пошук заходить, а WebDAV посилань не позначає, тож цикл обмежує лише глибина.</summary>
+    const int MaxDepth = 64;
 
-    readonly EnumerationOptions deepScan = new()
+    /// <summary>ERROR_DIRECTORY: на місці каталогу вже файл, або туди веде посилання.</summary>
+    const int NotDirectory = unchecked((int)0x8007010B);
+
+    /// <summary>ERROR_CANT_RESOLVE_FILENAME: Windows не відкриває шлях, у якому понад 63 посилання.</summary>
+    const int TooManyLinks = unchecked((int)0x80070781);
+
+    /// <summary>
+    /// Лінивий перебір збігів: каталог за каталогом, вшир, у порядку джерела. <see cref="SearchHit.FullPath"/> — у записі джерела.
+    /// <paramref name="progress"/> викликається для кожного переглянутого елемента, <paramref name="skipped"/> — для кожного
+    /// непереглянутого, обидва в потоці обходу. Вкладений каталог, якого вже немає чи до якого немає доступу, пропускається;
+    /// інша помилка читання зупиняє пошук, а на сервері — лише <see cref="ConnectionLostException"/>.
+    /// </summary>
+    public async IAsyncEnumerable<SearchHit> SearchAsync(FileSource source, SearchQuery query, Action<SearchProgress> progress,
+        Action<SearchSkip> skipped, [EnumeratorCancellation] CancellationToken ct)
     {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = 0,
-        MaxRecursionDepth = 64,
-    };
-
-    readonly EnumerationOptions flatScan = new() { IgnoreInaccessible = true, AttributesToSkip = 0 };
-
-    /// <summary>Лінивий перебір збігів. <paramref name="scanned"/> викликається з порядковим номером кожного переглянутого елемента.</summary>
-    public IEnumerable<SearchHit> Search(SearchQuery query, Action<int> scanned, CancellationToken ct)
-    {
-        var opts = query.Recurse ? deepScan : flatScan;
         int count = 0;
-        foreach (var fsi in new DirectoryInfo(query.Root).EnumerateFileSystemInfos("*", opts))
+        var content = new ContentSearch(source, legacyEncodings, query.Text, query.MaxContentBytes, skipped);
+        var folders = new Queue<Folder>([new(query.Root, 0, false, false)]);
+        while (folders.TryDequeue(out var folder))
         {
-            ct.ThrowIfCancellationRequested();
-            scanned(++count);
-            bool isDir = fsi is DirectoryInfo;
-            if (!NameMask.MatchAny(query.Masks, fsi.Name)) continue;
-            if (query.Text.Length > 0 && (isDir || !FileContains(exactPath(fsi.FullName), query.Text, query.MaxContentBytes, ct))) continue;
-            yield return new SearchHit(
-                fsi.Name,
-                Path.GetDirectoryName(fsi.FullName) ?? "",
-                exactPath(fsi.FullName),
-                isDir,
-                isDir ? 0 : ((FileInfo)fsi).Length,
-                fsi.LastWriteTime);
+            IReadOnlyList<VfsEntry> entries;
+            try
+            {
+                entries = await source.ListAsync(folder.Path, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (CanSkip(source, folder, ex))
+            {
+                skipped(new(folder.Path, SearchSkipReason.Unreadable, ex.Message));
+                continue;
+            }
+            foreach (var entry in entries)
+            {
+                ct.ThrowIfCancellationRequested();
+                progress(new SearchProgress(++count, folder.Path, content.Downloaded));
+                if (entry.IsDirectory && query.Recurse)
+                {
+                    var child = new Folder(source.Combine(folder.Path, entry.Name), folder.Depth + 1, entry.IsLink, folder.ViaLink || folder.IsLink);
+                    if (entry.IsLink && source.IsRemote) skipped(new(child.Path, SearchSkipReason.Link));
+                    else if (child.Depth > MaxDepth) skipped(new(child.Path, SearchSkipReason.TooDeep));
+                    else folders.Enqueue(child);
+                }
+                if (!NameMask.MatchAny(query.Masks, entry.Name)) continue;
+                var path = source.Combine(folder.Path, entry.Name);
+                if (query.Text.Length > 0
+                    && (entry.IsDirectory || !await content.IsInAsync(path, entry, ct).ConfigureAwait(false))) continue;
+                yield return new SearchHit(entry.Name, folder.Path, path, entry.IsDirectory, entry.Size, LocalTime(entry.ModifiedUtc));
+            }
         }
     }
+
+    /// <param name="ViaLink">Чи є посилання серед каталогів, крізь які пройшов обхід.</param>
+    readonly record struct Folder(string Path, int Depth, bool IsLink, bool ViaLink);
+
+    /// <summary>Цикл посилань упирається в межу Windows раніше, ніж у <see cref="MaxDepth"/>; посилання, що веде саме на себе, — помилка.</summary>
+    static bool CanSkip(FileSource source, Folder folder, Exception error) =>
+        error is UnauthorizedAccessException
+        || (source.IsRemote && folder.Depth > 0 && error is IOException and not ConnectionLostException)
+        || (folder.Depth > 0 && (error is DirectoryNotFoundException || error.HResult == NotDirectory))
+        || (folder.ViaLink && error.HResult == TooManyLinks);
+
+    /// <summary>Невідомий час лишається нульовим часом Windows (1601 рік), як і в переліку System.IO.</summary>
+    static DateTime LocalTime(DateTime utc) => (utc == default ? DateTime.FromFileTimeUtc(0) : utc).ToLocalTime();
 
     /// <summary>
     /// Чи містить файл текст. Спершу UTF-8 / UTF-16 за BOM; якщо BOM немає, а шуканий текст не-ASCII,
-    /// — ще застарілі кодування. Недоступний чи завеликий файл — <c>false</c>.
+    /// — ще застарілі кодування. Недоступний чи завеликий файл — <c>false</c>. Потік джерела має дозволяти довільний доступ.
     /// </summary>
-    public bool FileContains(string path, string text, CancellationToken ct) =>
-        FileContains(path, text, DefaultMaxContentBytes, ct);
-
-    bool FileContains(string path, string text, long maxBytes, CancellationToken ct)
-    {
-        try
-        {
-            if (new FileInfo(path).Length > maxBytes) return false;
-            if (Scan(path, text, Encoding.UTF8, detectBom: true, ct, out bool hadBom)) return true;
-            if (hadBom || text.All(c => c < 128)) return false;
-            foreach (var enc in legacyEncodings)
-                if (Scan(path, text, enc, detectBom: false, ct, out _)) return true;
-        }
-        catch (OperationCanceledException) { throw; }
-        // Недоступний, заблокований чи пошкоджений файл не є збігом і не повинен зупиняти пошук.
-        // Поведінка дослівно як у SearchWindow, де було порожнє catch.
-        catch (Exception) { return false; }
-        return false;
-    }
-
-    bool Scan(string path, string text, Encoding encoding, bool detectBom, CancellationToken ct, out bool hadBom)
-    {
-        using var sr = new StreamReader(openShared(path), encoding, detectBom, BufferSize);
-        var buf = new char[BufferSize];
-        string carry = "";
-        int n;
-        bool first = true;
-        hadBom = false;
-        while ((n = sr.Read(buf, 0, buf.Length)) > 0)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (first)
-            {
-                // StreamReader змінює CurrentEncoding лише якщо знайшов BOM (UTF-8 з BOM, UTF-16, UTF-32)
-                hadBom = detectBom && (sr.CurrentEncoding is not UTF8Encoding || HasUtf8Bom(path));
-                first = false;
-            }
-            var chunk = carry + new string(buf, 0, n);
-            if (chunk.Contains(text, StringComparison.OrdinalIgnoreCase)) return true;
-            int keep = Math.Min(chunk.Length, text.Length - 1);
-            carry = chunk[^keep..];
-        }
-        return false;
-    }
-
-    bool HasUtf8Bom(string path)
-    {
-        Span<byte> b = stackalloc byte[3];
-        using var fs = openShared(path);
-        return fs.ReadAtLeast(b, b.Length, throwOnEndOfStream: false) == 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF;
-    }
+    public Task<bool> FileContainsAsync(FileSource source, string path, string text, CancellationToken ct) =>
+        new ContentSearch(source, legacyEncodings, text, DefaultMaxContentBytes, _ => { }).IsInAsync(path, null, ct);
 }

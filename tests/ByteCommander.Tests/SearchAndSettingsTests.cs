@@ -11,25 +11,25 @@ namespace ByteCommander.Tests;
 [Collection(WorkspaceCollection.Name)]
 public sealed class ContentSearchTests(TestWorkspace ws)
 {
-    readonly SearchEngine engine = new(ExactPath.Exact, p => SharedFile.OpenShared(p, FileOptions.SequentialScan), TextEncodings.LegacyCyrillic);
+    readonly SearchEngine engine = new(TextEncodings.LegacyCyrillic);
 
     [Theory]
     [InlineData("u8.txt", "СВІТ")]
     [InlineData("w1251.txt", "світ")]
     [InlineData("cp866.txt", "привет")]
-    public void FindsTextInEncoding(string file, string query)
+    public async Task FindsTextInEncoding(string file, string query)
     {
         var d = Prepare();
-        Assert.True(engine.FileContains(Path.Combine(d, file), query, default));
+        Assert.True(await engine.FileContainsAsync(new FileSources().Local, Path.Combine(d, file), query, default));
     }
 
     [Theory]
     [InlineData("other.txt", "світ")]
     [InlineData("w1251.txt", "zzz")]
-    public void NoFalsePositives(string file, string query)
+    public async Task NoFalsePositives(string file, string query)
     {
         var d = Prepare();
-        Assert.False(engine.FileContains(Path.Combine(d, file), query, default));
+        Assert.False(await engine.FileContainsAsync(new FileSources().Local, Path.Combine(d, file), query, default));
     }
 
     string Prepare()

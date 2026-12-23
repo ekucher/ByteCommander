@@ -16,15 +16,19 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
     /// <param name="trustFile">Файл із відбитками сертифікатів, яким користувач довірився.</param>
     /// <exception cref="RemoteTrustException">Сертифікат не пройшов перевірку Windows і ще не прийнятий.</exception>
     /// <exception cref="RemoteAuthException">Вхід відхилено.</exception>
-    public static async Task<FtpProvider> ConnectAsync(ConnectionProfile profile, string? password, string trustFile, CancellationToken ct)
+    public static Task<FtpProvider> ConnectAsync(ConnectionProfile profile, string? password, string trustFile, CancellationToken ct) =>
+        ConnectAsync(profile, password, trustFile, TimeSpan.FromMinutes(1), ct);
+
+    internal static async Task<FtpProvider> ConnectAsync(ConnectionProfile profile, string? password, string trustFile, TimeSpan readTimeout,
+        CancellationToken ct)
     {
         var user = profile.User.Length > 0 ? profile.User : "anonymous";
         var client = new AsyncFtpClient(profile.Host, user, password ?? "", profile.Port);
         client.Config.EncryptionMode = profile.Protocol == RemoteProtocol.Ftps ? FtpEncryptionMode.Explicit : FtpEncryptionMode.None;
         client.Config.ConnectTimeout = 20_000;
-        client.Config.ReadTimeout = 60_000;
+        client.Config.ReadTimeout = (int)readTimeout.TotalMilliseconds;
         client.Config.DataConnectionConnectTimeout = 20_000;
-        client.Config.DataConnectionReadTimeout = 60_000;
+        client.Config.DataConnectionReadTimeout = (int)readTimeout.TotalMilliseconds;
         // Санітайзер відхиляє звичайні для файлів «%», «;» тощо; від ін’єкції команд захищає Check.
         client.Config.SanitizeMode = FtpSanitize.Disabled;
 
@@ -97,8 +101,14 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
     async Task<FtpListItem[]> GetListingAsync(string path, FtpListOption option, CancellationToken ct)
     {
         var items = await client.GetListing(path, option | FtpListOption.AllFiles, ct).ConfigureAwait(false);
-        return items.Length > 0 ? items : await client.GetListing(path, option, ct).ConfigureAwait(false);
+        if (items.Length == 0) items = await client.GetListing(path, option, ct).ConfigureAwait(false);
+        // Відмову 550 FluentFTP перетворює на порожній перелік, а дехто з серверів так відповідає й на порожній каталог.
+        if (items.Length == 0 && client.LastReply is { Code: "550", Message: { } reason } && IsDenied(reason)) throw new IOException($"{path}: {reason}");
+        return items;
     }
+
+    internal static bool IsDenied(string reason) =>
+        reason.Contains("denied", StringComparison.OrdinalIgnoreCase) || reason.Contains("permi", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Перенос рядка в шляху дав би серверу другу команду.</summary>
     static void Check(string path)
@@ -222,15 +232,21 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
         catch (Exception ex) when (ex is FtpException or IOException) { /* не критично */ }
     }
 
-    static async Task Guard(string path, Func<Task> action)
+    async Task Guard(string path, Func<Task> action)
     {
         try
         {
             await action().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is FtpException or SocketException or TimeoutException or ObjectDisposedException)
+        // Після обриву FluentFTP звертається до вже закритого з'єднання й кидає ще й ці два.
+        catch (Exception ex) when (ex is NullReferenceException or InvalidOperationException || ConnectionLostException.IsCause(ex))
         {
-            throw new IOException($"{path}: {ex.InnerException?.Message ?? ex.Message}", ex);
+            throw new ConnectionLostException($"{path}: {ex.InnerException?.Message ?? ex.Message}", ex);
+        }
+        catch (Exception ex) when (ex is FtpException || (ex is IOException && !client.IsConnected))
+        {
+            var message = $"{path}: {ex.InnerException?.Message ?? ex.Message}";
+            throw client.IsConnected ? new IOException(message, ex) : new ConnectionLostException(message, ex);
         }
     }
 

@@ -68,7 +68,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 | Тести | **Contract-набір** `FileProviderContractTests<T>`: однакові сценарії для InMemory, Local, (пізніше) SFTP у контейнері; сценарії, що вимагають можливості, пропускаються або перевіряють `NotSupported`. |
 | Версіонування | `IFileProvider.ApiVersion` (ціле, зараз 1). Додавання методу з типовою реалізацією — мінорне; зміна сигнатури — ADR + нова версія інтерфейсу. Стабільність гарантується з моменту Plugin SDK (ADR-19). |
 
-**Реалізовано:** `IFileReader` — читання з будь-якого джерела: перелік одного каталогу, відомості, вміст потоком (ADR-28); його contract-набір — `VfsReaderContract`. `FileSource` — джерело для обходу дерева (пошук, порівняння): перелік, відомості, потік читання, складання шляху з імен і вигляд шляху для показу; поки лише локальне. Для серверів: `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider : IFileReader` (вузький набір: ще вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкові можливості `IRemoteHasher` (ADR-22), `IResumableDownload` і `IResumableUpload` (ADR-27). `VfsEntry.Attributes` — атрибути Windows; 0, якщо джерело їх не має. Ще немає: `NegotiateAsync`, можливостей, `ApiVersion` — з першим споживачем.
+**Реалізовано:** `IFileReader` — читання з будь-якого джерела: перелік одного каталогу, відомості, вміст потоком (ADR-28); його contract-набір — `VfsReaderContract`. `FileSource` — джерело для обходу дерева (пошук, порівняння): перелік, відомості, потік читання, складання шляху з імен і вигляд шляху для показу. `FileSource.Remote` (C0b) — сервер на один обхід: одне власне з’єднання, повтор читання на новому, вміст — у пам’ять до заданої межі, `ConnectionLostException`, коли читати далі нема з чого; споживач — пошук. Для серверів: `VfsPath` (`sftp://`, `ftps://`, `ftp://`), `IFileProvider : IFileReader` (вузький набір: ще вивантаження потоком, каталоги, видалення, перейменування, час зміни), `SftpProvider` (SSH.NET, SshNet.Agent), `FtpProvider` (FluentFTP), `KnownHosts`, `ConnectionManager` (пул з’єднань), порти `IRemoteSecretStore` і `IRemoteInteraction`, необов’язкові можливості `IRemoteHasher` (ADR-22), `IResumableDownload` і `IResumableUpload` (ADR-27). `VfsEntry.Attributes` — атрибути Windows; 0, якщо джерело їх не має. Ще немає: `NegotiateAsync`, можливостей, `ApiVersion` — з першим споживачем.
 
 ## Vfs.Local
 
@@ -84,7 +84,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 **Реалізовано (ADR-28):** `LocalFileProvider : IFileReader` — лише читання: перелік, відомості з атрибутами Windows, вміст (цілком або потоком `OpenReadAsync`). Шлях — повний у записі
 системи, береться дослівно (кінцеві крапки, `\\?\`, UNC); посилання позначаються й не розкриваються; немає доступу — `UnauthorizedAccessException`.
-У застосунку його створює лише `Services/FileSources` (AR-15). Споживачів ще не переведено (C1, C3); панель — пізніше (B2 відкладено). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
+У застосунку його створює лише `Services/FileSources` (AR-15). Споживачі — пошук (`SearchWindow`) і порівняння каталогів (`FolderCompareWindow`); панель — пізніше (B2 відкладено). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
 
 ## Navigation
 
@@ -141,8 +141,8 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Обхід дерева, фільтри (маски, текст; пізніше дати, розмір, regex), потокові результати. |
 | Звідки | `SearchWindow.Worker`, `SearchWindow.FileContains` |
-| Є в коді (G2a, `Core/Search`) | `SearchEngine` (конструктор: `exactPath`, `openShared`, `legacyEncodings`), `SearchQuery`, `SearchHit`; `Search(query, Action<int> scanned, ct) → IEnumerable<SearchHit>`, `FileContains`. **Проміжний синхронний API**: контракт `ISearchEngine`/`IAsyncEnumerable` нижче — на G5. Підключено в `SearchWindow` (`engine = new SearchEngine(...)`, CONFIRMED). |
-| Публічний API | `ISearchEngine.SearchAsync(root, SearchQuery, ct) → IAsyncEnumerable<SearchHit>` |
+| Є в коді (`Core/Search`) | `SearchEngine(legacyEncodings)`: `SearchAsync(FileSource, SearchQuery, Action<SearchProgress>, Action<SearchSkip>, ct) → IAsyncEnumerable<SearchHit>`, `FileContainsAsync`. Дерево й вміст читає через `FileSource` (ADR-0028); обхід вшир у порядку джерела, до 64 рівнів, у локальні посилання на каталоги заходить. **C2a — сервери** (`FileSource.IsRemote`): у посилання не заходить; файл завантажується один раз і лише коли може збігтися; недоступне пропускається, обхід зупиняє тільки `ConnectionLostException`; усе непереглянуте йде в `SearchSkip`. Споживач — `SearchWindow`. |
+| Публічний API | `SearchEngine.SearchAsync`, `FileContainsAsync`; інтерфейсу немає, доки реалізація одна |
 | Залежності | Common, Vfs, Text |
 | Обмеження | ліміт розміру файла для пошуку вмісту (зараз 256 МБ) — параметр запиту |
 | Безпека | пропускати файли-заглушки хмарних сховищ (F-13) за замовчуванням; не слідувати symlink-циклам |
