@@ -45,7 +45,8 @@ public partial class FolderCompareWindow
             copying = false;
         }
         var window = new TextCompareWindow(row.LeftPath ?? copy, row.RightPath ?? copy,
-            row.LeftOnServer ? address : null, row.RightOnServer ? address : null) { Owner = this };
+            row.LeftOnServer ? address : null, row.RightOnServer ? address : null);
+        window.Owner = this;
         window.Closed += (_, _) => ArchiveTemp.Delete(folder);
         window.Show();
     }

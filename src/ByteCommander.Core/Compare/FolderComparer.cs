@@ -72,6 +72,15 @@ public sealed class FolderEntry
     public bool RightNewer { get; internal set; }
     public string? Error { get; internal set; }
     public List<FolderEntry> Children { get; } = new();
+
+    /// <summary>Статус каталогу, що є з обох боків, за його вмістом.</summary>
+    internal EntryStatus StatusByChildren()
+    {
+        bool Has(EntryStatus status) => Children.Any(c => c.Status == status);
+        if (Error != null || Has(EntryStatus.Different) || Has(EntryStatus.LeftOnly) || Has(EntryStatus.RightOnly) || Has(EntryStatus.NameConflict))
+            return EntryStatus.Different;
+        return Has(EntryStatus.Uncertain) ? EntryStatus.Uncertain : Has(EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
+    }
 }
 
 /// <summary>
@@ -163,7 +172,7 @@ public static class FolderComparer
                 ? (x.IsDirectory ? -1 : 1)
                 : naturalOrder.Compare(x.Name, y.Name));
 
-            if (dir.Left != null && dir.Right != null) dir.Status = StatusOf(dir);
+            if (dir.Left != null && dir.Right != null) dir.Status = dir.StatusByChildren();
         }
 
         /// <summary>Вміст одного боку. Відмова записується в <paramref name="dir"/>: порожній перелік сам по собі означав би порожній каталог.</summary>
@@ -282,15 +291,6 @@ public static class FolderComparer
         /// немає, там вирішує <see cref="VfsEntry.IsLink"/>.
         /// </summary>
         static bool IsLink(VfsEntry folder) => folder.IsLink || folder.Attributes.HasFlag(FileAttributes.ReparsePoint);
-    }
-
-    /// <summary>Статус каталогу, що є з обох боків, за його вмістом.</summary>
-    internal static EntryStatus StatusOf(FolderEntry dir)
-    {
-        bool Has(EntryStatus status) => dir.Children.Any(c => c.Status == status);
-        if (dir.Error != null || Has(EntryStatus.Different) || Has(EntryStatus.LeftOnly) || Has(EntryStatus.RightOnly) || Has(EntryStatus.NameConflict))
-            return EntryStatus.Different;
-        return Has(EntryStatus.Uncertain) ? EntryStatus.Uncertain : Has(EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
     }
 
     /// <summary>Скільки елементів з основними статусами; решту рахує <see cref="CountBy"/>.</summary>

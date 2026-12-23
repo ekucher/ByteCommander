@@ -37,7 +37,7 @@ sealed class RemoteContentPass(FileSource left, FileSource right, Func<int, long
         finally
         {
             // Вкладені стоять після своїх батьків.
-            for (int i = folders.Count - 1; i >= 0; i--) folders[i].Status = FolderComparer.StatusOf(folders[i]);
+            for (int i = folders.Count - 1; i >= 0; i--) folders[i].Status = folders[i].StatusByChildren();
         }
     }
 
