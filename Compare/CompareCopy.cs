@@ -26,7 +26,8 @@ internal sealed class CompareCopy
     readonly HashSet<FolderEntry> reachable = new(ReferenceEqualityComparer.Instance);
     readonly List<(string Path, string Why)> changed = new();
     CancellationToken cancel;
-    ServerCheck? server;
+    /// <summary>Файл, яким сервер показує його зараз; є лише під час <see cref="Run"/>.</summary>
+    Func<VfsPath, VfsEntry?>? serverNow;
     int failures;
     bool interrupted;
 
@@ -105,11 +106,10 @@ internal sealed class CompareCopy
         (interrupted, cancel) = (true, ct);
         try
         {
-            if ((from.Server ?? to.Server) is { } address && plan.Replaced.Count > 0)
-            {
-                server = new ServerCheck(files.Server(address, maxFileSize: 0), ct);
-                server.Read(address.Path);
-            }
+            var address = plan.Replaced.Count > 0 ? from.Server ?? to.Server : null;
+            using var check = address == null ? null : new ServerCheck(files.Server(address, maxFileSize: 0), ct);
+            check?.Read(address!.Path);
+            serverNow = check == null ? null : check.Now;
             foreach (var g in plan.Groups)
             {
                 var folder = TargetFolder(g.RelativeDir);
@@ -122,8 +122,7 @@ internal sealed class CompareCopy
         }
         finally
         {
-            server?.Dispose();
-            server = null;
+            serverNow = null;
             failures = op.Errors.Count;
             foreach (var (path, why) in changed) op.Errors.Add($"{path}: {why} — пропущено");
         }
@@ -183,7 +182,7 @@ internal sealed class CompareCopy
     /// <exception cref="ConnectionLostException">Сервер не відповідає: це не зміна файлу, і рушій запише справжню причину.</exception>
     bool IsAsCompared(string path, VfsEntry shown)
     {
-        var now = VfsPath.IsRemote(path) ? server!.Now(VfsPath.Parse(path)) : files.Local.StatAsync(path, cancel).GetAwaiter().GetResult();
+        var now = VfsPath.IsRemote(path) ? serverNow!(VfsPath.Parse(path)) : files.Local.StatAsync(path, cancel).GetAwaiter().GetResult();
         return now is { IsDirectory: false } && now.Size == shown.Size && now.ModifiedUtc == shown.ModifiedUtc;
     }
 }
