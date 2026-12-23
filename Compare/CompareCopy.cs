@@ -22,7 +22,10 @@ internal sealed class CompareCopy
     readonly Dictionary<string, FolderEntry> sources = new(StringComparer.Ordinal);
     /// <summary>Показані порівнянням записи за шляхом цілі.</summary>
     readonly Dictionary<string, FolderEntry> compared = new(StringComparer.Ordinal);
-    readonly List<string> changed = new();
+    /// <summary>Записи, до яких від кореня ведуть лише придатні імена.</summary>
+    readonly HashSet<FolderEntry> reachable = new(ReferenceEqualityComparer.Instance);
+    readonly List<(string Path, string Why)> changed = new();
+    CancellationToken cancel;
     ServerCheck? server;
     int failures;
     bool interrupted;
@@ -35,9 +38,15 @@ internal sealed class CompareCopy
         var left = new CompareSide(leftServer, root.LeftPath!, "");
         var right = new CompareSide(rightServer, root.RightPath!, "");
         (from, to) = toRight ? (left, right) : (right, left);
-        var picked = selected.ToList();
-        nodes = picked.ConvertAll(e => CompareNodeMapper.ToNode(e, toRight, WithServer, from.Server != null, picked: true));
         Remember(root);
+        var picked = selected.ToHashSet<FolderEntry>(ReferenceEqualityComparer.Instance);
+        nodes = picked.Select(ToNode).ToList();
+
+        CompareNode ToNode(FolderEntry e)
+        {
+            var node = CompareNodeMapper.ToNode(e, toRight, WithServer, from.Server != null, picked);
+            return reachable.Contains(e) ? node : node with { Incomplete = true };
+        }
     }
 
     public bool WithServer => from.Server != null || to.Server != null;
@@ -45,7 +54,7 @@ internal sealed class CompareCopy
     public string To => ExactPath.Plain(to.Full(to.Path));
 
     /// <summary>Файли, не замінені, бо змінилися після порівняння.</summary>
-    public IReadOnlyList<string> Changed => changed;
+    public IReadOnlyList<string> Changed => changed.ConvertAll(c => c.Path);
 
     public FileCopyPlan Plan(bool includeNewer) => CompareCopyPlanner.PlanFiles(nodes, includeNewer);
 
@@ -64,6 +73,7 @@ internal sealed class CompareCopy
         {
             // Ім’я сервера з «\» дало б чужий відносний шлях; такі рядки не копіюються.
             if (from.Server != null && Source(e) is { } own && !FileOperation.IsLocalName(own.Name)) continue;
+            reachable.Add(e);
             if (Source(e) != null) sources.TryAdd(e.RelativePath, e);
             if (!e.IsDirectory && e.Left != null && e.Right != null) compared[Key(to.Full(TargetPath(e)!))] = e;
             Remember(e);
@@ -92,12 +102,12 @@ internal sealed class CompareCopy
     /// <summary>Виконується у фоновому потоці.</summary>
     public void Run(FileCopyPlan plan, FileOperation op, CancellationToken ct)
     {
-        interrupted = true;
+        (interrupted, cancel) = (true, ct);
         try
         {
             if ((from.Server ?? to.Server) is { } address && plan.Replaced.Count > 0)
             {
-                server = new ServerCheck(files.Server(address, maxFileSize: 0));
+                server = new ServerCheck(files.Server(address, maxFileSize: 0), ct);
                 server.Read(address.Path);
             }
             foreach (var g in plan.Groups)
@@ -115,7 +125,7 @@ internal sealed class CompareCopy
             server?.Dispose();
             server = null;
             failures = op.Errors.Count;
-            foreach (var path in changed) op.Errors.Add($"{path}: змінився чи з’явився після порівняння — пропущено");
+            foreach (var (path, why) in changed) op.Errors.Add($"{path}: {why} — пропущено");
         }
     }
 
@@ -155,24 +165,25 @@ internal sealed class CompareCopy
     /// <summary>Рушій питає про кожен наявний файл перед його передаванням, у потоці обходу.</summary>
     public ConflictChoice Confirm(string src, string dst)
     {
-        if (compared.TryGetValue(Key(dst), out var e) && IsAsCompared(src, Source(e)!) && IsAsCompared(dst, Target(e)!))
-            return ConflictChoice.Overwrite;
-        changed.Add(ExactPath.Plain(dst));
+        var why = "змінився чи з’явився після порівняння";
+        try
+        {
+            if (compared.TryGetValue(Key(dst), out var e) && Key(src) == Key(from.Full(SourcePath(e)!))
+                && IsAsCompared(src, Source(e)!) && IsAsCompared(dst, Target(e)!))
+                return ConflictChoice.Overwrite;
+        }
+        catch (Exception ex) when (ex is IOException and not ConnectionLostException or UnauthorizedAccessException)
+        {
+            why = "не вдалося звірити перед заміною: " + ExactPath.PlainMessage(ex.Message);
+        }
+        changed.Add((ExactPath.Plain(dst), why));
         return ConflictChoice.Skip;
     }
 
     /// <exception cref="ConnectionLostException">Сервер не відповідає: це не зміна файлу, і рушій запише справжню причину.</exception>
     bool IsAsCompared(string path, VfsEntry shown)
     {
-        try
-        {
-            var now = VfsPath.IsRemote(path) ? server!.Now(VfsPath.Parse(path))
-                : files.Local.StatAsync(path, CancellationToken.None).GetAwaiter().GetResult();
-            return now is { IsDirectory: false } && now.Size == shown.Size && now.ModifiedUtc == shown.ModifiedUtc;
-        }
-        catch (Exception ex) when (ex is IOException and not ConnectionLostException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        var now = VfsPath.IsRemote(path) ? server!.Now(VfsPath.Parse(path)) : files.Local.StatAsync(path, cancel).GetAwaiter().GetResult();
+        return now is { IsDirectory: false } && now.Size == shown.Size && now.ModifiedUtc == shown.ModifiedUtc;
     }
 }

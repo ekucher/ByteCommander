@@ -85,7 +85,8 @@ public static class CompareCopyPlanner
     public static FileCopyPlan PlanFiles(IReadOnlyList<CompareNode> selected, bool includeNewerOnTarget)
     {
         var walk = new FileWalk(includeNewerOnTarget);
-        var folders = selected.Where(n => n.IsDirectory && n.OnSource).Select(n => n.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // На сервері «D» і «d» — різні каталоги.
+        var folders = selected.Where(n => n.IsDirectory && n.OnSource).Select(n => n.RelativePath).ToHashSet(StringComparer.Ordinal);
         foreach (var node in selected)
             if (!HasSelectedParent(node.RelativePath, folders)) walk.Visit(node, picked: true);
         return walk.Result();

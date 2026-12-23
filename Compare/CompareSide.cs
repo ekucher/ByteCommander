@@ -15,7 +15,9 @@ internal sealed record CompareSide(VfsPath? Server, string Path, string Text)
     /// <exception cref="FormatException">Адреса сервера некоректна.</exception>
     public static CompareSide Parse(string typed)
     {
-        var text = typed.Trim().Trim('"');
+        // Пробіл чи лапка в кінці імені на сервері — частина імені: без неї це був би сусідній каталог.
+        var text = typed.TrimStart();
+        if (text.StartsWith('"') && text.TrimEnd() is { Length: > 1 } quoted && quoted.EndsWith('"')) text = quoted[1..^1];
         if (VfsPath.IsRemote(text))
         {
             var server = VfsPath.Parse(text);

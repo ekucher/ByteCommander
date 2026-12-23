@@ -242,6 +242,51 @@ public sealed class CompareCopyWithServerTests : IDisposable
         Assert.Equal(11, skipped.Count);
     }
 
+    /// <summary>Вибрано лише файл, а копіювати не можна через ім’я каталогу над ним.</summary>
+    [Fact]
+    public async Task File_under_an_impossible_folder_is_skipped()
+    {
+        Remote("n/aux/inside", "x");
+        Remote(@"a\b/c.txt", "чужий", New);
+        Remote("a/b/c.txt", "старий");
+        Local("a/b/c.txt", "новіший", New);
+        Remote("ok.txt", "нове", New);
+        Local("ok.txt", "старе");
+        var tree = await Tree();
+        FolderEntry Of(FolderEntry dir, string name) => dir.Children.Single(c => c.Name == name);
+        var copy = new CompareCopy(files, tree, [Of(Of(Of(tree, "n"), "aux"), "inside"), Of(Of(tree, @"a\b"), "c.txt"), Of(tree, "ok.txt")],
+            toRight: false, null, Address);
+
+        Assert.Equal(2, copy.Plan(true).Skipped.Count);
+        Assert.Empty(Run(copy, includeNewer: true));
+
+        Assert.Equal(("новіший", "нове"), (Here(@"a\b\c.txt"), Here("ok.txt")));
+        Assert.False(Directory.Exists(Path.Combine(local, "n")));
+    }
+
+    [Fact]
+    public async Task File_that_appears_on_the_server_during_the_copy_is_kept()
+    {
+        Local("a.txt", "моє");
+        var copy = await Compare(toServer: true);
+        server.Uploading = _ => Remote("a.txt", "чуже");
+
+        Assert.Single(Run(copy));
+
+        Assert.Equal(("чуже", 1), (OnServer("a.txt"), Names().Length));
+    }
+
+    [Fact]
+    public async Task Uncertain_file_selected_together_with_its_folder_is_copied()
+    {
+        Local("d/f.txt", "нове", New);
+        Remote("d/f.txt", "стар", DateTime.UnixEpoch);
+        var tree = await Tree();
+        var folder = Assert.Single(tree.Children);
+        Assert.Empty(Run(new CompareCopy(files, tree, [folder, Assert.Single(folder.Children)], toRight: true, null, Address)));
+        Assert.Equal("нове", OnServer("d/f.txt"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
