@@ -21,4 +21,12 @@ internal sealed class ResultFeed<T>
         for (int n = 0; n < Batch && queue.TryDequeue(out var item); n++) list.Add(item);
         return !queue.IsEmpty;
     }
+
+    /// <summary>Забирає порцію за порцією, поки черга не спорожніє чи <paramref name="ct"/> не скасують.</summary>
+    /// <param name="move">Одна порція, див. <see cref="MoveTo"/>.</param>
+    /// <param name="pause">Дає вікну відповісти між порціями.</param>
+    public static async Task DrainAsync(Func<bool> move, Func<Task> pause, CancellationToken ct)
+    {
+        while (move() && !ct.IsCancellationRequested) await pause();
+    }
 }

@@ -105,6 +105,18 @@ public sealed class WebDavLimitTests
         Assert.Contains("не відповідає", error.Message);
     }
 
+    /// <summary>Одна зіпсована адреса — відмова щодо каталогу, а не невідома помилка, що зупинила б увесь обхід.</summary>
+    [Fact]
+    public async Task Malformed_address_in_a_listing_is_an_io_error()
+    {
+        using var server = new Server(Listing(0).Replace("<D:href>/</D:href>", "<D:href>http://[bad/</D:href>"));
+        Assert.IsNotType<ConnectionLostException>(await Assert.ThrowsAnyAsync<IOException>(async () =>
+        {
+            using var dav = await Connect(server, TimeSpan.FromSeconds(5));
+            await dav.ListAsync("/", CancellationToken.None);
+        }));
+    }
+
     [Fact]
     public async Task PropFind_is_sent_as_xml()
     {

@@ -226,7 +226,7 @@ public sealed class SearchWindow : Window
         sw.Stop();
         flush.Stop();
         // Рушій знаходить швидше, ніж список приймає: решту дописати порціями, не зупиняючи вікна.
-        while (Flush() && !token.IsCancellationRequested) await Dispatcher.Yield(DispatcherPriority.Background);
+        await ResultFeed<SearchHit>.DrainAsync(Flush, async () => await Dispatcher.Yield(DispatcherPriority.Background), token);
         if (token.IsCancellationRequested) outcome = "Зупинено. ";
         Finish();
         status.Text = outcome + StatusLine();

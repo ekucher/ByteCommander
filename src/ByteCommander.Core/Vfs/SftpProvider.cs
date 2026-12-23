@@ -311,7 +311,7 @@ public sealed partial class SftpProvider : IFileProvider
             }
             catch (Exception ex)
             {
-                throw new IOException($"{to}: заміна не вдалася, попередній файл лишився як {backup}. {ex.Message}", failure);
+                throw new ReplaceFailedException(to, backup, ex, failure);
             }
             throw;
         }
