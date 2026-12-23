@@ -11,7 +11,7 @@ public sealed class FileSource : IAsyncDisposable
     readonly Func<string, CancellationToken, Task<Stream>> openRead;
     readonly Func<string, string, string> combine;
     readonly Func<string, string> display;
-    readonly IAsyncDisposable? connection;
+    readonly RemoteTreeReader? connection;
 
     /// <summary>
     /// Читання йде з сервера: вміст файлу — ціле завантаження, а втрату зв’язку видно з <see cref="ConnectionLostException"/>,
@@ -20,7 +20,7 @@ public sealed class FileSource : IAsyncDisposable
     public bool IsRemote => connection != null;
 
     FileSource(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string, string> combine,
-        Func<string, string> display, IAsyncDisposable? connection = null) =>
+        Func<string, string> display, RemoteTreeReader? connection = null) =>
         (this.reader, this.openRead, this.combine, this.display, this.connection) = (reader, openRead, combine, display, connection);
 
     /// <summary>Диски цього комп’ютера й мережеві шари. Модулі Core локальне джерело самі не створюють (AR-14), тому все приходить ззовні.</summary>
@@ -45,6 +45,9 @@ public sealed class FileSource : IAsyncDisposable
         var reader = new RemoteTreeReader(connections, server, maxFileSize, pause);
         return new(reader, reader.OpenReadAsync, (directory, name) => directory.TrimEnd('/') + "/" + name.TrimStart('/'), path => server.Endpoint + path, reader);
     }
+
+    /// <summary>Скільки байтів вмісту передано мережею; для дисків — 0.</summary>
+    internal long Received => connection?.Received ?? 0;
 
     /// <summary>
     /// Шлях до <paramref name="name"/> у каталозі. Ім’я на зразок «f:x» чи «\x» каталогу не скасовує, на відміну від
