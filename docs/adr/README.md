@@ -41,3 +41,4 @@
 | 28 | Локальні диски як джерело читання (`IFileReader`, `LocalFileProvider`) | Proposed |
 | 29 | Інсталятор на Inno Setup | Proposed |
 | 30 | Швидкі каталоги: назви, групи й порядок | Proposed |
+| 31 | Вибір диска веде в каталог сусідньої панелі | Proposed |
