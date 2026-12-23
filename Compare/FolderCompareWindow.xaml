@@ -64,8 +64,8 @@
                       ToolTip="Без цього — порівняння за розміром і датою зміни" Click="ByContent_Click"/>
             <CheckBox x:Name="OnlyDiffsBox" Content="Лише відмінності" VerticalAlignment="Center" Margin="0,0,14,0" Click="OnlyDiffs_Click"/>
             <Border Width="1" Background="{DynamicResource LineBrush}" Margin="4,6,10,6"/>
-            <Button Content="Копіювати → (Alt+→)" Margin="0,0,6,0" ToolTip="Скопіювати вибране зліва направо (із заміною)" Click="CopyRight_Click"/>
-            <Button Content="← Копіювати (Alt+←)" Margin="0,0,6,0" ToolTip="Скопіювати вибране справа наліво (із заміною)" Click="CopyLeft_Click"/>
+            <Button Content="Копіювати → (Alt+→)" Margin="0,0,6,0" ToolTip="Скопіювати відмінності з вибраного зліва направо" Click="CopyRight_Click"/>
+            <Button Content="← Копіювати (Alt+←)" Margin="0,0,6,0" ToolTip="Скопіювати відмінності з вибраного справа наліво" Click="CopyLeft_Click"/>
             <Button Content="Порівняти файли (Enter)" Margin="0,0,6,0" Click="OpenFiles_Click"/>
             <Border Width="1" Background="{DynamicResource LineBrush}" Margin="4,6,10,6"/>
             <Button Style="{StaticResource IconButton}" Content="&#xE70D;" ToolTip="Розгорнути все" Click="ExpandAll_Click"/>

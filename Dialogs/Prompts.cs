@@ -82,12 +82,14 @@ public static class Prompts
         return result;
     }
 
+    /// <param name="extra">Додатковий елемент під текстом, напр. прапорець.</param>
     /// <returns>Індекс натиснутої кнопки або <paramref name="cancel"/> при Esc / закритті.</returns>
-    public static int Ask(Window? owner, string title, string message, string[] buttons, int def = 0, int cancel = -1)
+    public static int Ask(Window? owner, string title, string message, string[] buttons, int def = 0, int cancel = -1, FrameworkElement? extra = null)
     {
         var w = Make(owner, title);
         var root = new StackPanel { Margin = new Thickness(22, 18, 22, 18), MinWidth = 380 };
         root.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 680 });
+        if (extra != null) root.Children.Add(extra);
         int result = cancel;
         root.Children.Add(ButtonRow(w, buttons, def, i => result = i, out var defButton));
         w.Content = root;

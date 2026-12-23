@@ -56,6 +56,24 @@ ByteCommander.Core.Compare.CountBucket.None = 0 -> ByteCommander.Core.Compare.Co
 ByteCommander.Core.Compare.CountBucket.NotCompared = 5 -> ByteCommander.Core.Compare.CountBucket
 ByteCommander.Core.Compare.CountBucket.RightOnly = 4 -> ByteCommander.Core.Compare.CountBucket
 ByteCommander.Core.Compare.CountBucket.Same = 1 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CompareNode.IsLink.get -> bool
+ByteCommander.Core.Compare.CompareNode.IsLink.init -> void
+ByteCommander.Core.Compare.CompareNode.OnTarget.get -> bool
+ByteCommander.Core.Compare.CompareNode.OnTarget.init -> void
+ByteCommander.Core.Compare.FileCopyPlan
+ByteCommander.Core.Compare.FileCopyPlan.FileCopyPlan() -> void
+ByteCommander.Core.Compare.FileCopyPlan.Groups.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CopyGroup!>!
+ByteCommander.Core.Compare.FileCopyPlan.Groups.init -> void
+ByteCommander.Core.Compare.FileCopyPlan.NewFiles.get -> int
+ByteCommander.Core.Compare.FileCopyPlan.NewFiles.init -> void
+ByteCommander.Core.Compare.FileCopyPlan.NewFolders.get -> int
+ByteCommander.Core.Compare.FileCopyPlan.NewFolders.init -> void
+ByteCommander.Core.Compare.FileCopyPlan.Replaced.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Compare.FileCopyPlan.Replaced.init -> void
+ByteCommander.Core.Compare.FileCopyPlan.NewerOnTarget.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Compare.FileCopyPlan.NewerOnTarget.init -> void
+ByteCommander.Core.Compare.FileCopyPlan.Skipped.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ByteCommander.Core.Compare.FileCopyPlan.Skipped.init -> void
 ByteCommander.Core.Compare.EntryStatus
 ByteCommander.Core.Compare.EntryStatus.Different = 1 -> ByteCommander.Core.Compare.EntryStatus
 ByteCommander.Core.Compare.EntryStatus.LeftOnly = 2 -> ByteCommander.Core.Compare.EntryStatus
@@ -124,6 +142,7 @@ static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator !=(ByteCommand
 static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommander.Core.Archives.ArchivePasswordAnswer? left, ByteCommander.Core.Archives.ArchivePasswordAnswer? right) -> bool
 static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
 static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
+static ByteCommander.Core.Compare.CompareCopyPlanner.PlanFiles(System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>! selected, bool includeNewerOnTarget) -> ByteCommander.Core.Compare.FileCopyPlan!
 ByteCommander.Core.Search.SearchEngine.FileContainsAsync(ByteCommander.Core.Vfs.FileSource! source, string! path, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<bool>!
 ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Action<ByteCommander.Core.Search.SearchSkip!>! skipped, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!
 ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!

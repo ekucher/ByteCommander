@@ -12,5 +12,9 @@ public static class CompareNodeMapper
         Differs: e.Status is not (EntryStatus.Same or EntryStatus.NotCompared),
         TargetNewer: toRight ? e.RightNewer : e.LeftNewer,
         Children: e.Children.Select(c => ToNode(c, toRight)).ToList(),
-        Incomplete: e.IsDirectory && e.Error != null);
+        Incomplete: e.Error != null)
+    {
+        OnTarget = (toRight ? e.Right : e.Left) != null,
+        IsLink = e.IsLink || e.Left?.IsLink == true || e.Right?.IsLink == true,
+    };
 }

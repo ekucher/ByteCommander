@@ -254,7 +254,7 @@ public sealed class FolderCompareBehaviourTests : IDisposable
         Assert.Equal((EntryStatus.Different, false, true), (failed.Status, failed.LeftNewer, failed.RightNewer));
         Assert.Equal($"Різні — правий новіший (The process cannot access the file '{busy}' because it is being used by another process.)", Text(failed));
         Assert.Equal((EntryStatus.Different, null), (Find(root, "size.txt").Status, Find(root, "size.txt").Error));
-        Assert.False(CompareNodeMapper.ToNode(failed, true).Incomplete);   // це ознака лише каталогів
+        Assert.True(CompareNodeMapper.ToNode(failed, true).Incomplete);   // не порівняно — не копіюється
     }
 
     [Fact]
