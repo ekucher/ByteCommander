@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -20,6 +21,7 @@ public sealed class ProgressWindow : Window
     readonly TextBlock stats = new() { Margin = new Thickness(0, 10, 0, 0) };
     readonly ProgressBar bar = new() { Minimum = 0, Maximum = 1000, Margin = new Thickness(0, 14, 0, 0) };
     readonly SpeedMeter speed = new();
+    readonly ShowDelay delay = new();
     readonly TransferOptionsBar? options;
     readonly Button pause = new() { Content = PauseText, MinWidth = 110 };
     bool finished, closed;
@@ -87,7 +89,7 @@ public sealed class ProgressWindow : Window
     void Tick()
     {
         if (finished || closed) return;
-        if (!IsVisible && sw.ElapsedMilliseconds > 400)
+        if (!IsVisible && delay.IsOver(sw.Elapsed, ComponentDispatcher.IsThreadModal))
         {
             try { Show(); } catch { return; }
         }
