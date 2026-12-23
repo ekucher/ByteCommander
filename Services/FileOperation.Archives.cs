@@ -56,7 +56,7 @@ public sealed partial class FileOperation
         }
         if (SafeTarget(root, relative, e.Path, isDirectory: false) is not { } target) return;
         if (!TryEntry(e.Path, () => Directory.CreateDirectory(Path.GetDirectoryName(target)!))) return;
-        if (!ClaimTarget(archive + " → " + e.Path, ref target, e.Size)) return;
+        if (!ClaimTarget(archive + " → " + e.Path, ref target, e.Size, out var seen)) return;
         TryEntry(e.Path, () => AtomicWrite.WriteViaTemp(target, tmp =>
         {
             var crc = new Crc32();
@@ -69,6 +69,7 @@ public sealed partial class FileOperation
             }
             ZoneMark.Apply(mark, tmp);   // до часу: запис потоку змінює дату файлу
             if (e.Modified.Year >= 1980) File.SetLastWriteTime(tmp, e.Modified);
+            EnsureUnchanged(target, seen);
         }));
         st.DoneFiles++; // пропущені через конфлікт уже враховані в SkipProgress
     }

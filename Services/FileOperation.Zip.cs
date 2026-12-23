@@ -68,7 +68,7 @@ public sealed partial class FileOperation
             else unread.Add($"{s}: не знайдено");
         }
 
-        if (!ClaimTarget("", ref zipPath, 0)) return;
+        if (!ClaimTarget("", ref zipPath, 0, out var seen)) return;
 
         st.Phase = "Пакування";
         bool replacing = File.Exists(zipPath);   // після «Перейменувати» ім’я вже вільне
@@ -114,6 +114,7 @@ public sealed partial class FileOperation
             if (replacing && unread.Count > 0)
                 throw new IOException("Архів не замінено, бо не всі файли вдалося прочитати. Попередній архів залишено.\n\n"
                                       + string.Join("\n", unread.Take(15)));
+            EnsureUnchanged(zipPath, seen);
         });
         Errors.AddRange(links);
         Errors.AddRange(unread);
@@ -177,7 +178,7 @@ public sealed partial class FileOperation
                             continue;
                         }
                         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        if (!ClaimTarget(z + " → " + e.FullName, ref target, e.Length)) continue;
+                        if (!ClaimTarget(z + " → " + e.FullName, ref target, e.Length, out var seen)) continue;
                         AtomicWrite.WriteViaTemp(target, tmp =>
                         {
                             var crc = new Crc32();
@@ -191,6 +192,7 @@ public sealed partial class FileOperation
                             }
                             ZoneMark.Apply(mark, tmp);   // до часу: запис потоку змінює дату файлу
                             File.SetLastWriteTime(tmp, e.LastWriteTime.DateTime);
+                            EnsureUnchanged(target, seen);
                         });
                     }
                     catch (OperationCanceledException)

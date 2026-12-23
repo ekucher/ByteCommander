@@ -1,4 +1,5 @@
 using ByteCommander.Core.Operations;
+using ByteCommander.Core.Vfs;
 using static ByteCommander.Platform.Windows.ExactPath;
 
 namespace ByteCommander.Services;
@@ -40,7 +41,7 @@ public sealed partial class FileOperation
             parent?.Fail();
             return;
         }
-        if (!ClaimTarget(src, ref dst, len, pool.Drain))
+        if (!ClaimTarget(src, ref dst, len, out var seen, pool.Drain))
         {
             parent?.Fail();
             return;
@@ -48,12 +49,11 @@ public sealed partial class FileOperation
 
         var key = new PartialKey(src, len, modified);
         var target = dst;
-        bool replace = File.Exists(dst);
         parent?.Add();
         void Job()
         {
             // Окремо: з «?.» аргументи не обчислюються, і без каталогу файл не передався б.
-            bool ok = WriteFile(key, target, replace, move, pool.Token);
+            bool ok = WriteFile(key, target, seen, move, pool.Token);
             parent?.Done(null, ok);
         }
 
@@ -62,7 +62,8 @@ public sealed partial class FileOperation
     }
 
     /// <summary>Передає один файл; виконується в робочому потоці.</summary>
-    bool WriteFile(PartialKey key, string dst, bool replace, bool move, CancellationToken ct)
+    /// <param name="seen">Наявний файл, який дозволено замінити; null — його не було.</param>
+    bool WriteFile(PartialKey key, string dst, VfsEntry? seen, bool move, CancellationToken ct)
     {
         var src = key.Source!;
         var progress = new FileProgress(st, key.Size);
@@ -71,11 +72,12 @@ public sealed partial class FileOperation
             if (move && SameVolume(src, dst))
             {
                 // MoveFileEx атомарний: при збої наявний файл призначення лишається цілим.
-                AtomicWrite.WithoutReadOnly(dst, () => File.Move(src, dst, replace));
+                EnsureUnchanged(dst, seen);
+                AtomicWrite.WithoutReadOnly(dst, () => File.Move(src, dst, overwrite: seen != null));
             }
             else
             {
-                var lost = CopyContent(key, dst, replace, progress, ct);
+                var lost = CopyContent(key, dst, seen, progress, ct);
                 File.SetAttributes(dst, File.GetAttributes(src) & CopyableAttrs);
                 if (lost.Count > 0)
                 {
@@ -101,7 +103,7 @@ public sealed partial class FileOperation
     }
 
     /// <returns>Іменовані потоки, які не вдалося перенести.</returns>
-    List<string> CopyContent(PartialKey key, string dst, bool replace, FileProgress progress, CancellationToken ct)
+    List<string> CopyContent(PartialKey key, string dst, VfsEntry? seen, FileProgress progress, CancellationToken ct)
     {
         var src = key.Source!;
         var lost = new List<string>();
@@ -126,11 +128,12 @@ public sealed partial class FileOperation
                 throw;
             }
         }
-        part.Commit(dst, replace, tmp =>
+        part.Commit(dst, replace: seen != null, tmp =>
         {
             lost = CopyStreams(src, tmp, ct);
             File.SetCreationTimeUtc(tmp, File.GetCreationTimeUtc(src));
             File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(src));
+            EnsureUnchanged(dst, seen);
         });
         return lost;
     }

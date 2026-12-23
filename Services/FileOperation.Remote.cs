@@ -261,7 +261,7 @@ public sealed partial class FileOperation
             if (existing.IsDirectory) throw new IOException($"{target.Display}: вже існує каталог з таким ім’ям.");
             return;
         }
-        Upload(run, () => new MemoryStream(), target, default, new FileProgress(st, 0), overwrite: false);
+        Upload(run, () => new MemoryStream(), target, default, new FileProgress(st, 0), replaces: null);
     }
 
     /// <summary>Замінює віддалений файл вмістом локального без запиту (збереження після редагування).</summary>
@@ -284,7 +284,7 @@ public sealed partial class FileOperation
         var progress = new FileProgress(st, new FileInfo(source).Length);
         st.TotalBytes += new FileInfo(source).Length;
         Upload(run, () => SharedFile.OpenShared(source, FileOptions.SequentialScan), target,
-            File.GetLastWriteTimeUtc(source), progress);
+            File.GetLastWriteTimeUtc(source), progress, existing);
         progress.Finish();
     }
 

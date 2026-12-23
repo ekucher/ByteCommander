@@ -92,6 +92,79 @@ public sealed class RemoteTransferTests : IDisposable
         NoServiceFiles();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Server_file_changed_during_the_transfer_is_not_replaced(bool move)
+    {
+        var src = WriteLocal("a.txt", "mine");
+        SA.Put("/d/a.txt", "old");
+        SA.OnChunk = () => SA.Put("/d/a.txt", "theirs!");
+        answer = ConflictChoice.Overwrite;
+
+        Copy(src, A + "/d/", move);
+
+        Assert.Contains("змінився під час операції", Assert.Single(op.Errors));
+        Assert.Equal("theirs!", SA.Text("/d/a.txt"));
+        Assert.True(File.Exists(src));
+        NoServiceFiles();
+    }
+
+    [Fact]
+    public void Local_file_changed_during_the_download_is_not_replaced()
+    {
+        SA.Put("/a.txt", "mine");
+        var dst = WriteLocal(@"d\a.txt", "old");
+        SA.OnChunk = () => File.WriteAllText(dst, "new");   // той самий розмір, інша дата
+        answer = ConflictChoice.Overwrite;
+
+        Copy(A + "/a.txt", Local("d") + @"\", move: true);
+
+        Assert.Contains("змінився під час операції", Assert.Single(op.Errors));
+        Assert.Equal("new", File.ReadAllText(dst));
+        Assert.Equal("mine", SA.Text("/a.txt"));
+        NoServiceFiles();
+    }
+
+    [Fact]
+    public void Move_within_a_server_does_not_replace_a_file_changed_since_the_question()
+    {
+        SA.Put("/a.txt", "mine");
+        SA.Put("/d/a.txt", "old");
+        op = new(state, (_, _) => { SA.Put("/d/a.txt", "theirs!"); return ConflictChoice.Overwrite; });
+
+        Copy(A + "/a.txt", A + "/d/", move: true);
+
+        Assert.Contains("змінився під час операції", Assert.Single(op.Errors));
+        Assert.Equal(("mine", "theirs!"), (SA.Text("/a.txt"), SA.Text("/d/a.txt")));
+    }
+
+    [Fact]
+    public void Edited_file_does_not_replace_the_one_changed_during_saving()
+    {
+        SA.Put("/d/a.txt", "old");
+        SA.OnChunk = () => SA.Put("/d/a.txt", "theirs!");
+
+        var error = Assert.Throws<IOException>(() => op.UploadReplace(connections, WriteLocal("a.txt", "mine"), A + "/d/a.txt", default));
+
+        Assert.Contains("змінився під час операції", error.Message);
+        Assert.Equal("theirs!", SA.Text("/d/a.txt"));
+        NoServiceFiles();
+    }
+
+    [Fact]
+    public void Target_deleted_during_the_transfer_does_not_stop_it()
+    {
+        SA.Put("/d/a.txt", "old");
+        SA.OnChunk = () => SA.Files.Remove("/d/a.txt");
+        answer = ConflictChoice.Overwrite;
+
+        Copy(WriteLocal("a.txt", "mine"), A + "/d/");
+
+        Assert.Empty(op.Errors);
+        Assert.Equal("mine", SA.Text("/d/a.txt"));
+    }
+
     [Fact]
     public void Single_file_to_missing_local_path_gets_new_name()
     {
