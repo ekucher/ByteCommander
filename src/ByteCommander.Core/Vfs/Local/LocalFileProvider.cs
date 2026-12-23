@@ -51,7 +51,7 @@ public sealed class LocalFileProvider : IFileReader
     /// диск чи сервер не відповідає. Виклик, що вже в потоці пулу, читає на місці: перемикання на кожен каталог великого
     /// дерева сповільнювало пошук на третину. Там скасування діє, щойно система відповість.
     /// </summary>
-    static Task<T> InBackground<T>(Func<T> read, CancellationToken ct)
+    internal static Task<T> InBackground<T>(Func<T> read, CancellationToken ct)
     {
         if (!Thread.CurrentThread.IsThreadPoolThread || SynchronizationContext.Current != null) return Task.Run(read, ct).WaitAsync(ct);
         if (ct.IsCancellationRequested) return Task.FromCanceled<T>(ct);
