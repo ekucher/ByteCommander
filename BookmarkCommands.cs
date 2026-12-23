@@ -9,14 +9,14 @@ namespace ByteCommander;
 sealed class BookmarkCommands(Window owner, BookmarkList bookmarks, Func<FilePanel> active, Action<string> navigate,
     Action<string> toast, Action save)
 {
-    readonly List<PathBar> bars = [];
+    readonly List<IBookmarkStar> stars = [];
 
     /// <summary>Зірочка в рядку шляху панелі показує й змінює швидкі каталоги.</summary>
-    public void Attach(PathBar bar)
+    public void Attach(IBookmarkStar star)
     {
-        bar.IsBookmarked = bookmarks.Contains;
-        bar.BookmarkToggled += Toggle;
-        bars.Add(bar);
+        star.IsBookmarked = bookmarks.Contains;
+        star.BookmarkToggled += Toggle;
+        stars.Add(star);
     }
 
     public IReadOnlyList<BookmarkEntry> Entries => bookmarks.Entries;
@@ -35,6 +35,11 @@ sealed class BookmarkCommands(Window owner, BookmarkList bookmarks, Func<FilePan
     public void Edit()
     {
         if (BookmarksDialog.Show(owner, bookmarks.Entries, active().CurrentPath) is not { } changed) return;
+        Replace(changed);
+    }
+
+    internal void Replace(IEnumerable<BookmarkEntry> changed)
+    {
         bookmarks.Replace(changed);
         Saved();
     }
@@ -42,6 +47,6 @@ sealed class BookmarkCommands(Window owner, BookmarkList bookmarks, Func<FilePan
     void Saved()
     {
         save();
-        foreach (var bar in bars) bar.UpdateStar();
+        foreach (var star in stars) star.UpdateStar();
     }
 }

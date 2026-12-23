@@ -13,7 +13,7 @@ namespace ByteCommander.Controls;
 /// Не знає про панель: поточний шлях бере в делегата <see cref="CurrentPath"/>, а наміри
 /// (перейти, повернути фокус у список) повідомляє подіями.
 /// </summary>
-public partial class PathBar : UserControl
+public partial class PathBar : UserControl, IBookmarkStar
 {
     /// <summary>Поточний каталог панелі; задає панель.</summary>
     public Func<string> CurrentPath { get; set; } = () => "";
