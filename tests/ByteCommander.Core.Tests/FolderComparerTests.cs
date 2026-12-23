@@ -116,7 +116,8 @@ public sealed class FolderComparerTests
     }
 
     Task<FolderEntry> Compare(bool byContent = false, Action<string>? progress = null, CancellationToken ct = default) =>
-        FolderComparer.CompareAsync(left.Source, "/", right.Source, "/", new FolderCompareOptions(byContent), StringComparer.Ordinal, progress, ct);
+        FolderComparer.CompareAsync(left.Source, "/", right.Source, "/", new FolderCompareOptions(byContent), StringComparer.Ordinal,
+            progress == null ? null : p => progress(p.Folder), ct);
 
     static IEnumerable<FolderEntry> All(FolderEntry e) => e.Children.SelectMany(c => All(c).Prepend(c));
 

@@ -69,7 +69,7 @@ public partial class App : Application
             }
             ShutdownMode = ShutdownMode.OnLastWindowClose;
             // files/dirs істинні лише якщо обидва шляхи не null (перевірено вище).
-            Window w = files ? new Compare.TextCompareWindow(paths[0]!, paths[1]!) : new Compare.FolderCompareWindow(paths[0]!, paths[1]!, new FileSources().Local, new(settings.Transfer, settings.Save));
+            Window w = files ? new Compare.TextCompareWindow(paths[0]!, paths[1]!) : new Compare.FolderCompareWindow(paths[0]!, paths[1]!, new FileSources(), new(settings.Transfer, settings.Save));
             w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             w.Show();
             return;

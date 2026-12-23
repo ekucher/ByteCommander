@@ -11,7 +11,7 @@ public sealed class FileSource : IAsyncDisposable
     readonly Func<string, CancellationToken, Task<Stream>> openRead;
     readonly Func<string, string, string> combine;
     readonly Func<string, string> display;
-    readonly IAsyncDisposable? connection;
+    readonly RemoteTreeReader? connection;
 
     /// <summary>
     /// Читання йде з сервера: вміст файлу — ціле завантаження, а втрату зв’язку видно з <see cref="ConnectionLostException"/>,
@@ -19,8 +19,14 @@ public sealed class FileSource : IAsyncDisposable
     /// </summary>
     public bool IsRemote => connection != null;
 
+    /// <summary>
+    /// Час зміни приблизний, тож різний час не доводить, що файли різні. Для сервера відомо після першого
+    /// <see cref="ListAsync"/>; на дисках час завжди точний.
+    /// </summary>
+    public bool TimeIsApproximate => connection?.TimeIsApproximate == true;
+
     FileSource(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string, string> combine,
-        Func<string, string> display, IAsyncDisposable? connection = null) =>
+        Func<string, string> display, RemoteTreeReader? connection = null) =>
         (this.reader, this.openRead, this.combine, this.display, this.connection) = (reader, openRead, combine, display, connection);
 
     /// <summary>Диски цього комп’ютера й мережеві шари. Модулі Core локальне джерело самі не створюють (AR-14), тому все приходить ззовні.</summary>

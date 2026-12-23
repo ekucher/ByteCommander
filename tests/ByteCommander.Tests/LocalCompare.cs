@@ -11,5 +11,6 @@ static class LocalCompare
 
     public static Task<FolderEntry> RunAsync(string left, string right, FolderCompareOptions options,
         Action<string>? progress = null, CancellationToken ct = default) =>
-        Task.Run(() => FolderComparer.CompareAsync(Local, left, Local, right, options, new NaturalNameComparer(), progress, ct));
+        Task.Run(() => FolderComparer.CompareAsync(Local, left, Local, right, options, new NaturalNameComparer(),
+            progress == null ? null : p => progress(p.Folder), ct));
 }

@@ -307,7 +307,13 @@ public sealed partial class FileOperation
     static bool IsSafeName(string name, Node dir)
     {
         if (IsTraversal(name) || name.Contains('\\')) return false;
-        if (dir.Remote != null) return true;
+        return dir.Remote != null || IsLocalName(name);
+    }
+
+    /// <summary>Чи може файл із таким іменем існувати на цьому комп’ютері.</summary>
+    internal static bool IsLocalName(string name)
+    {
+        if (IsTraversal(name)) return false;
         // Крапку чи пробіл у кінці Windows відкинула б, і запис пішов би в сусідній файл.
         return name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name[^1] is not ('.' or ' ') && !IsReservedName(name);
     }
