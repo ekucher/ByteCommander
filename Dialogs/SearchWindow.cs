@@ -188,7 +188,7 @@ public sealed class SearchWindow : Window
         sw.Restart();
         flush.Start();
 
-        Task.Run(() => Worker(root, masks, text, recurse, token), token).ContinueWith(t =>
+        _ = Task.Run(() => Worker(root, masks, text, recurse, token), token).ContinueWith(t =>
         {
             flush.Stop();
             Flush();

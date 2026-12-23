@@ -141,7 +141,7 @@ public abstract class SearchTraversalTests(SearchRunner engine) : IDisposable
 
     [Fact]
     public Task Root_that_is_a_file_is_an_error() =>
-        Assert.ThrowsAsync<IOException>(() => Run(Query(root: temp.File("f"))));
+        Assert.ThrowsAsync(OperatingSystem.IsWindows() ? typeof(IOException) : typeof(DirectoryNotFoundException), () => Run(Query(root: temp.File("f"))));
 
     [Trait("os", "windows")]
     [WindowsFact]
@@ -282,9 +282,11 @@ public abstract class SearchFileLinkTests(SearchRunner engine) : IDisposable
     [VfsFact, VfsNeedsFileLinks]
     public async Task Link_to_a_file_has_its_own_size_but_the_text_of_the_target()
     {
-        File.CreateSymbolicLink(temp.At("link"), temp.File("target", "голка"));
+        var target = temp.File("target", "голка");
+        File.CreateSymbolicLink(temp.At("link"), target);
         var hits = new List<SearchHit>();
         await foreach (var hit in engine.Search(new SearchQuery(temp.Root, ["link"], "голка", true), _ => { }, default)) hits.Add(hit);
-        Assert.Equal(0, Assert.Single(hits).Size);
+        // На Linux розмір посилання — довжина записаного в ньому шляху.
+        Assert.Equal(OperatingSystem.IsWindows() ? 0 : target.Length, Assert.Single(hits).Size);
     }
 }
