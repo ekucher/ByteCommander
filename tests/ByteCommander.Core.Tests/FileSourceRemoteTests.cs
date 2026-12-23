@@ -17,20 +17,25 @@ public sealed class FileSourceRemoteTests : IDisposable
     readonly FileSource source;
     /// <summary>Скільки ще з’єднань сервер прийме.</summary>
     int accepts = int.MaxValue;
+    /// <summary>Скільком наступним з’єднанням сервер відмовить.</summary>
+    int refuse;
     /// <summary>Поведінка дії з’єднання: (з’єднання, дія, шлях) → збій.</summary>
     Func<Connection, string, string, Exception?> fail = (_, _, _) => null;
+    /// <summary>FluentFTP вважає завантаження вдалим, якщо сервер устиг надіслати «226», хоч записати вміст не вдалося.</summary>
+    bool swallowWriteErrors;
+    Func<CancellationToken, Task> hang = _ => Task.CompletedTask;
 
     public FileSourceRemoteTests()
     {
         connections = new ConnectionManager((_, _, _) =>
         {
-            if (accepts-- <= 0) throw new RemoteAuthException("забагато з’єднань");
+            if (refuse-- > 0 || accepts-- <= 0) throw new RemoteAuthException("забагато з’єднань");
             var connection = new Connection(this);
             opened.Add(connection);
             return Task.FromResult<IFileProvider>(connection);
         }, new NoSecrets(), prompts, []);
         connections.Use(new ConnectionProfile { Protocol = RemoteProtocol.Sftp, Host = "one", Port = 22, User = "u" }, "s");
-        source = FileSource.Remote(connections, Server, 1000);
+        source = FileSource.Remote(connections, Server, 1000, TimeSpan.FromMilliseconds(1));
         store.CreateDirectoryAsync("/d", None).Wait();
         store.UploadAsync(new MemoryStream(Encoding.UTF8.GetBytes("вміст")), "/d/f", None).Wait();
     }
@@ -70,15 +75,21 @@ public sealed class FileSourceRemoteTests : IDisposable
         {
             Calls.Add(action + " " + path);
             if (test.fail(this, action, path) is { } error) throw error;
-            if (Dead) throw new IOException("з’єднання розірвано");
+            if (Dead) throw new ConnectionLostException("з’єднання розірвано");
             return await run();
         }
 
-        public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => Do("list", path, () => test.store.ListAsync(path, ct));
+        public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => Do("list", path, async () =>
+        {
+            await test.hang(ct);
+            return await test.store.ListAsync(path, ct);
+        });
         public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => Do("stat", path, () => test.store.StatAsync(path, ct));
         public Task DownloadAsync(string path, Stream destination, CancellationToken ct) => Do("get", path, async () =>
         {
-            await test.store.DownloadAsync(path, destination, ct);
+            try { await test.store.DownloadAsync(path, destination, ct); }
+            catch (IOException) when (test.swallowWriteErrors) { }
+            await test.hang(ct);
             return test.fail(this, "got", path) is { } error ? throw error : true;
         });
         public Task UploadAsync(Stream s, string path, CancellationToken ct) => throw new NotSupportedException();
@@ -158,25 +169,37 @@ public sealed class FileSourceRemoteTests : IDisposable
     public async Task A_connection_that_always_breaks_is_lost()
     {
         await source.ListAsync("/", None);
-        fail = (_, _, _) => new IOException("розрив");
+        fail = (_, _, _) => new ConnectionLostException("розрив");
 
         var error = await Assert.ThrowsAsync<ConnectionLostException>(() => source.ListAsync("/d", None));
 
         Assert.Equal("Зв’язок із sftp://u@one втрачено.", error.Message);
         Assert.All(opened, c => Assert.True(c.Disposed));
-        Assert.InRange(opened.Count, 3, 10);
+        Assert.Equal(6, opened.Count);
+        // Кожен наступний шлях не чекає на сервер знову.
+        Assert.Same(error, await Assert.ThrowsAsync<ConnectionLostException>(() => source.ListAsync("/", None)));
+        Assert.Equal(6, opened.Count);
     }
 
-    /// <summary>Немає доступу до одного каталогу — не обрив, навіть якщо й корінь сервера закритий.</summary>
+    /// <summary>Сервер перезапускається або ще не звільнив місця розірваного з’єднання.</summary>
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    public async Task Reconnecting_is_tried_three_times(int refusals, bool isLost)
+    {
+        await source.ListAsync("/", None);
+        opened[0].Dead = true;
+        refuse = refusals;
+        if (isLost) await Assert.ThrowsAsync<ConnectionLostException>(() => source.ListAsync("/d", None));
+        else Assert.Single(await source.ListAsync("/d", None));
+    }
+
     [Fact]
     public async Task A_denied_folder_is_not_a_lost_connection()
     {
-        await source.ListAsync("/d", None);
         var denied = new IOException("немає доступу");
-        fail = (_, _, path) => path.StartsWith("/d/", StringComparison.Ordinal) && !path.EndsWith("/secret", StringComparison.Ordinal) ? null : denied;
-
-        Assert.Same(denied, await Assert.ThrowsAsync<IOException>(() => source.ListAsync("/d/secret", None)));
-
+        fail = (_, _, _) => denied;
+        Assert.Same(denied, await Assert.ThrowsAsync<IOException>(() => source.ListAsync("/", None)));
         fail = (_, _, _) => null;
         await source.ListAsync("/d", None);
         Assert.Single(opened);
@@ -185,8 +208,8 @@ public sealed class FileSourceRemoteTests : IDisposable
     [Fact]
     public async Task The_reason_is_kept_when_nothing_could_be_read()
     {
-        fail = (_, _, _) => new IOException("немає доступу");
-        Assert.Equal("немає доступу", (await Assert.ThrowsAsync<IOException>(() => source.ListAsync("/", None))).Message);
+        fail = (_, _, _) => new ConnectionLostException("сервер мовчить");
+        Assert.Equal("сервер мовчить", (await Assert.ThrowsAsync<ConnectionLostException>(() => source.ListAsync("/", None))).Message);
     }
 
     [Fact]
@@ -241,7 +264,7 @@ public sealed class FileSourceRemoteTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.OpenReadAsync("/d/f", cancel.Token));
 
-        Assert.True(opened[0].Disposed);
+        await Closed(opened[0]);
         fail = (_, _, _) => null;
         Assert.Equal("вміст", await Text("/d/f"));
     }
@@ -250,8 +273,40 @@ public sealed class FileSourceRemoteTests : IDisposable
     public async Task A_timeout_inside_the_library_is_not_a_cancellation()
     {
         await source.ListAsync("/", None);
-        fail = (_, action, _) => action == "list" ? new TaskCanceledException() : null;
-        Assert.Equal("Сервер не відповідає.", (await Assert.ThrowsAsync<IOException>(() => source.ListAsync("/d", None))).Message);
+        fail = (connection, _, _) => connection == opened[0] ? new TaskCanceledException() : null;
+        Assert.Single(await source.ListAsync("/d", None));
+        Assert.Equal(2, opened.Count);
+    }
+
+    /// <summary>Бібліотека може не слухати скасування, поки сервер мовчить.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cancelling_does_not_wait_for_a_silent_server(bool download)
+    {
+        await source.ListAsync("/", None);
+        var silence = new TaskCompletionSource();
+        var reached = new TaskCompletionSource();
+        hang = _ =>
+        {
+            reached.TrySetResult();
+            return silence.Task;
+        };
+        using var cancel = new CancellationTokenSource();
+        Task reading = download ? source.OpenReadAsync("/d/f", cancel.Token) : source.ListAsync("/d", cancel.Token);
+        await reached.Task;
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(2)));
+        await source.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        silence.SetResult();
+        await Closed(opened[0]);
+    }
+
+    /// <summary>Після скасування з’єднання закривається у фоні.</summary>
+    static async Task Closed(Connection connection)
+    {
+        for (int i = 0; i < 200 && !connection.Disposed; i++) await Task.Delay(10);
+        Assert.True(connection.Disposed);
     }
 
     /// <summary>Файл, що не дочитується, — біда цього файлу, але з’єднанням після нього не користуються.</summary>
@@ -261,7 +316,7 @@ public sealed class FileSourceRemoteTests : IDisposable
         await source.ListAsync("/", None);
         fail = (_, action, _) => action == "got" ? new IOException("збійний сектор") : null;
         Assert.Equal("збійний сектор", (await Assert.ThrowsAsync<IOException>(() => source.OpenReadAsync("/d/f", None))).Message);
-        Assert.True(opened[0].Disposed);
+        await Closed(opened[0]);
         Assert.Single(opened);
     }
 
@@ -273,17 +328,19 @@ public sealed class FileSourceRemoteTests : IDisposable
         {
             if (action != "got" || connection != opened[0]) return null;
             connection.Dead = true;
-            return new IOException("розрив");
+            return new ConnectionLostException("розрив");
         };
         Assert.Equal("вміст", await Text("/d/f"));
         Assert.Equal(2, opened.Count);
     }
 
     [Theory]
-    [InlineData(1000, false)]
-    [InlineData(1001, true)]
-    public async Task Content_is_limited(int size, bool tooBig)
+    [InlineData(1000, false, false)]
+    [InlineData(1001, true, false)]
+    [InlineData(1001, true, true)]
+    public async Task Content_is_limited(int size, bool tooBig, bool swallowed)
     {
+        swallowWriteErrors = swallowed;
         await store.UploadAsync(new MemoryStream(new byte[size]), "/big", None);
         if (!tooBig)
         {
@@ -293,6 +350,6 @@ public sealed class FileSourceRemoteTests : IDisposable
         var error = await Assert.ThrowsAsync<IOException>(() => source.OpenReadAsync("/big", None));
         Assert.Equal("/big: файл завеликий.", error.Message);
         Assert.Single(opened);
-        Assert.True(opened[0].Disposed);
+        await Closed(opened[0]);
     }
 }

@@ -36,9 +36,13 @@ public sealed class FileSource : IAsyncDisposable
     /// </summary>
     /// <param name="server">Сервер; шляхи джерела — від «/», каталог звідси не береться.</param>
     /// <param name="maxFileSize">Вміст завантажується в пам’ять; більший файл не читається (<see cref="IOException"/>).</param>
-    public static FileSource Remote(ConnectionManager connections, VfsPath server, long maxFileSize)
+    public static FileSource Remote(ConnectionManager connections, VfsPath server, long maxFileSize) =>
+        Remote(connections, server, maxFileSize, TimeSpan.FromSeconds(1));
+
+    /// <param name="pause">Див. <see cref="RemoteTreeReader"/>.</param>
+    internal static FileSource Remote(ConnectionManager connections, VfsPath server, long maxFileSize, TimeSpan pause)
     {
-        var reader = new RemoteTreeReader(connections, server, maxFileSize);
+        var reader = new RemoteTreeReader(connections, server, maxFileSize, pause);
         return new(reader, reader.OpenReadAsync, (directory, name) => directory.TrimEnd('/') + "/" + name.TrimStart('/'), path => server.Endpoint + path, reader);
     }
 
