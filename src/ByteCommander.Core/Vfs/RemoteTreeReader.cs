@@ -136,10 +136,15 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
         {
             return true;   // відмова — теж відповідь
         }
+        catch (ConnectionLostException)
+        {
+            await CloseAsync().ConfigureAwait(false);
+            return false;
+        }
         catch (Exception ex)
         {
             Abandon();
-            if (ex is ConnectionLostException or TimeoutException || (ex is OperationCanceledException && !ct.IsCancellationRequested)) return false;
+            if (ex is TimeoutException || (ex is OperationCanceledException && !ct.IsCancellationRequested)) return false;
             throw;
         }
     }
