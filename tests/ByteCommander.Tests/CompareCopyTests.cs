@@ -37,7 +37,7 @@ public sealed class CompareCopyTests : IDisposable
     async Task<CompareCopy> Compare(bool toRight = true, params string[] names)
     {
         var tree = await LocalCompare.RunAsync(L, R, new FolderCompareOptions());
-        return new CompareCopy(new FileSources().Local, tree, names.Length == 0 ? tree.Children : tree.Children.Where(c => names.Contains(c.Name)), toRight);
+        return new CompareCopy(new FileSources(), tree, names.Length == 0 ? tree.Children : tree.Children.Where(c => names.Contains(c.Name)), toRight);
     }
 
     static (ProgressState State, string[] Errors) Run(CompareCopy copy, bool includeNewer = false)
@@ -139,7 +139,7 @@ public sealed class CompareCopyTests : IDisposable
         var bad = tree.Children.Single().Children.Single(c => c.Name == "bad");
         bad.Children.Clear();
         bad.Error = "немає доступу";
-        var copy = new CompareCopy(new FileSources().Local, tree, tree.Children, toRight: true);
+        var copy = new CompareCopy(new FileSources(), tree, tree.Children, toRight: true);
 
         Assert.Equal([@"d\bad"], copy.Plan(false).Skipped);
         Assert.Empty(Run(copy).Errors);

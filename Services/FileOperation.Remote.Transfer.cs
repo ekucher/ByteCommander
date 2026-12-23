@@ -14,13 +14,13 @@ public sealed partial class FileOperation
     internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <param name="key">Джерело; розмір -1 — невідомий (посилання).</param>
-    /// <param name="replace">Замінити наявний локальний файл.</param>
+    /// <param name="replace">Замінити наявний файл; без цього файл, що з’явився тим часом, лишається, а передавання — помилка.</param>
     /// <param name="have">Скільки байтів уже лежить на сервері у недопереданому файлі.</param>
     void CopyContent(RemoteRun run, Node src, Node target, PartialKey key, bool replace, long have, FileProgress progress)
     {
         if (src.Remote == null)
         {
-            Upload(run, () => SharedFile.OpenShared(src.Local, FileOptions.SequentialScan), target, key.ModifiedUtc, progress,
+            Upload(run, () => SharedFile.OpenShared(src.Local, FileOptions.SequentialScan), target, key.ModifiedUtc, progress, overwrite: replace,
                 partial: key.Usable ? (key, have) : null);
         }
         else if (target.Remote == null)
@@ -45,7 +45,7 @@ public sealed partial class FileOperation
                     part.Commit(relay, replace: false);
                 }
                 progress.Stage(1, 2);
-                Upload(run, () => SharedFile.OpenShared(relay, FileOptions.SequentialScan), target, key.ModifiedUtc, progress);
+                Upload(run, () => SharedFile.OpenShared(relay, FileOptions.SequentialScan), target, key.ModifiedUtc, progress, overwrite: replace);
             }
             finally
             {

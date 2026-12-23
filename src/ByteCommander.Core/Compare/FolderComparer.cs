@@ -34,11 +34,19 @@ public sealed record EntryStatusInfo(string Mark, string Text, string DirectoryT
     public static EntryStatusInfo Of(EntryStatus s) => Map[s];
 }
 
-public sealed record FolderCompareOptions(bool ByContent = false);
+public sealed record FolderCompareOptions(bool ByContent = false)
+{
+    /// <summary>
+    /// Питає, чи читати із сервера стільки файлів (перше число) і байтів (друге); лише коли їх понад 1 ГБ. Відмова лишає
+    /// решту порівняною за розміром і датою. Викликається в потоці порівняння. null — читати без запиту.
+    /// </summary>
+    public Func<int, long, bool>? ConfirmRead { get; init; }
+}
 
 /// <param name="Folder">Відносний шлях каталогу, який зараз читається.</param>
 /// <param name="Compared">Скільки елементів уже в дереві.</param>
-public readonly record struct FolderCompareProgress(string Folder, int Compared);
+/// <param name="Read">Скільки байтів вмісту отримано із сервера.</param>
+public readonly record struct FolderCompareProgress(string Folder, int Compared, long Read = 0);
 
 /// <summary>Елемент дерева порівняння каталогів: файл або каталог з одного чи обох боків.</summary>
 public sealed class FolderEntry
@@ -64,13 +72,23 @@ public sealed class FolderEntry
     public bool RightNewer { get; internal set; }
     public string? Error { get; internal set; }
     public List<FolderEntry> Children { get; } = new();
+
+    /// <summary>Статус каталогу, що є з обох боків, за його вмістом.</summary>
+    internal EntryStatus StatusByChildren()
+    {
+        bool Has(EntryStatus status) => Children.Any(c => c.Status == status);
+        if (Error != null || Has(EntryStatus.Different) || Has(EntryStatus.LeftOnly) || Has(EntryStatus.RightOnly) || Has(EntryStatus.NameConflict))
+            return EntryStatus.Different;
+        return Has(EntryStatus.Uncertain) ? EntryStatus.Uncertain : Has(EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
+    }
 }
 
 /// <summary>
 /// Рекурсивне порівняння двох каталогів. Швидкий режим — розмір і дата зміни (допуск 2 с, як у FAT/мережевих
 /// дисків); режим «за вмістом» — побайтно (дата не враховується). Символьні посилання/з’єднання не обходяться.
 /// Із сервером: ненадійний час не робить файли різними (<see cref="EntryStatus.Uncertain"/>), файли-посилання не
-/// порівнюються, глибина й кількість обмежені. Відмова щодо одного каталогу записується в нього, а
+/// порівнюються, глибина й кількість обмежені; вміст звіряється вже в готовому дереві — сумою, порахованою на сервері, або
+/// завантаженням без запису на диск. Відмова щодо одного каталогу записується в нього, а
 /// <see cref="ConnectionLostException"/> зупиняє все порівняння: недочитане дерево не можна видати за результат.
 /// </summary>
 public static class FolderComparer
@@ -97,7 +115,12 @@ public static class FolderComparer
             LeftPath = leftRoot,
             RightPath = rightRoot,
         };
-        await new Walk(left, right, options, naturalOrder, progress, ct).FillAsync(root, 0).ConfigureAwait(false);
+        bool remote = left.IsRemote || right.IsRemote;
+        // Скільки доведеться завантажити, видно лише з готового дерева.
+        var walk = new Walk(left, right, remote ? options with { ByContent = false } : options, naturalOrder, progress, ct);
+        await walk.FillAsync(root, 0).ConfigureAwait(false);
+        if (remote && options.ByContent)
+            await new RemoteContentPass(left, right, options.ConfirmRead, r => progress?.Invoke(r with { Compared = walk.Compared }), ct).RunAsync(root).ConfigureAwait(false);
         return root;
     }
 
@@ -116,6 +139,8 @@ public static class FolderComparer
 
         readonly bool remote = left.IsRemote || right.IsRemote;
         int compared;
+
+        public int Compared => compared;
 
         public async Task FillAsync(FolderEntry dir, int depth)
         {
@@ -147,15 +172,7 @@ public static class FolderComparer
                 ? (x.IsDirectory ? -1 : 1)
                 : naturalOrder.Compare(x.Name, y.Name));
 
-            if (dir.Left != null && dir.Right != null) dir.Status = StatusOf(dir);
-        }
-
-        static EntryStatus StatusOf(FolderEntry dir)
-        {
-            bool Has(EntryStatus status) => dir.Children.Any(c => c.Status == status);
-            if (dir.Error != null || Has(EntryStatus.Different) || Has(EntryStatus.LeftOnly) || Has(EntryStatus.RightOnly) || Has(EntryStatus.NameConflict))
-                return EntryStatus.Different;
-            return Has(EntryStatus.Uncertain) ? EntryStatus.Uncertain : Has(EntryStatus.NotCompared) ? EntryStatus.NotCompared : EntryStatus.Same;
+            if (dir.Left != null && dir.Right != null) dir.Status = dir.StatusByChildren();
         }
 
         /// <summary>Вміст одного боку. Відмова записується в <paramref name="dir"/>: порожній перелік сам по собі означав би порожній каталог.</summary>

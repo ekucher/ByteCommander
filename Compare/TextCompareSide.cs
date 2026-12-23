@@ -10,6 +10,11 @@ namespace ByteCommander.Compare;
 internal sealed class TextCompareSide
 {
     public required string Path { get; set; }
+    /// <summary>Адреса на сервері, якщо <see cref="Path"/> — завантажена копія: зміни в ній на сервер не потрапили б.</summary>
+    public string? Origin { get; init; }
+    public bool ReadOnly => Origin != null;
+    /// <summary>Шлях, відомий користувачеві.</summary>
+    public string Shown => Origin ?? Path;
     public TextLines Text { get; private set; } = new();
     public Encoding Encoding { get; set; } = new UTF8Encoding(false);
     /// <summary>Байти файлу, як їх прочитано (поки сторону не змінено) — для перевірки «файли однакові».</summary>
@@ -22,7 +27,7 @@ internal sealed class TextCompareSide
     /// <summary>Частину байтів (своїх чи перенесених) не вдалося прочитати: збереження записало б не їх.</summary>
     public bool Lossy { get; private set; }
 
-    public static TextCompareSide Load(string path)
+    public static TextCompareSide Load(string path, string? origin = null)
     {
         var stamp = FileStamp.Of(path);
         var bytes = File.ReadAllBytes(path);
@@ -30,6 +35,7 @@ internal sealed class TextCompareSide
         return new TextCompareSide
         {
             Path = path,
+            Origin = origin,
             Encoding = enc,
             Text = TextLines.Parse(text),
             original = bytes,

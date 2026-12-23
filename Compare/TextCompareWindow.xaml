@@ -34,8 +34,8 @@
             <Button Style="{StaticResource IconButton}" Content="&#xE70E;" ToolTip="Попередня відмінність (Shift+F8, Ctrl+P, Alt+↑)" Click="Prev_Click"/>
             <Button Style="{StaticResource IconButton}" Content="&#xE70D;" ToolTip="Наступна відмінність (F8, Ctrl+N, Alt+↓)" Click="Next_Click"/>
             <Border Width="1" Background="{DynamicResource LineBrush}" Margin="6,7"/>
-            <Button Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="Перенести блок зліва направо (Alt+→)" Click="CopyRight_Click"/>
-            <Button Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Перенести блок справа наліво (Alt+←)" Click="CopyLeft_Click"/>
+            <Button x:Name="ToRight" Style="{StaticResource IconButton}" Content="&#xE72A;" ToolTip="Перенести блок зліва направо (Alt+→)" Click="CopyRight_Click"/>
+            <Button x:Name="ToLeft" Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Перенести блок справа наліво (Alt+←)" Click="CopyLeft_Click"/>
             <Button Style="{StaticResource IconButton}" Content="&#xE74E;" ToolTip="Зберегти змінені файли (Ctrl+S)" Click="Save_Click"/>
             <Border Width="1" Background="{DynamicResource LineBrush}" Margin="6,7"/>
             <Button Style="{StaticResource IconButton}" Content="&#xE8AB;" ToolTip="Поміняти сторони місцями" Click="Swap_Click"/>

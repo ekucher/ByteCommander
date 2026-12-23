@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\FileManager.csproj" />
+    <Compile Include="..\ByteCommander.Core.Tests\VfsMemoryProvider.cs" Link="VfsMemoryProvider.cs" />
   </ItemGroup>
 
 

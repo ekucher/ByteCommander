@@ -51,6 +51,9 @@ public sealed class FolderRowTests
 
     [Theory]
     [InlineData("sftp://u@h/var/www", "/var/www", "sftp://u@h/var/www")]
+    [InlineData(" sftp://u@h/www/site ", "/www/site ", "sftp://u@h/www/site ")]
+    [InlineData("sftp://u@h/www/6\"", "/www/6\"", "sftp://u@h/www/6\"")]
+    [InlineData("\"sftp://u@h/www\" ", "/www", "sftp://u@h/www")]
     [InlineData(" \"C:\\Windows\\\" ", null, null)]
     public void Typed_side_is_a_server_or_a_local_folder(string typed, string? path, string? text)
     {
