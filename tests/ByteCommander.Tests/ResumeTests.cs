@@ -32,11 +32,25 @@ public sealed class ResumeTests(TestWorkspace ws)
         var state = new ProgressState();
         state.Control.KeepPartial = keep;
         state.Control.BytesPerSecond = 40_000_000;
-        // Без using: виклик таймера, що вже почався, може скасувати cts і після виходу; звільнений обвалив би процес тестів.
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         var op = new FileOperation(state, (_, _) => throw new InvalidOperationException());
-        using var watcher = new Timer(_ => { if (Interlocked.Read(ref state.MovedBytes) >= after) cts.Cancel(); }, null, 0, 5);
-        Assert.ThrowsAny<OperationCanceledException>(() => op.Transfer([src], dst, false, cts.Token));
+        bool finished = false;
+        // Власний потік, а не таймер: той чекає на вільний потік пулу, і на завантаженій машині копіювання встигало закінчитися.
+        var watcher = new Thread(() =>
+        {
+            while (!Volatile.Read(ref finished) && Interlocked.Read(ref state.MovedBytes) < after) Thread.Sleep(1);
+            cts.Cancel();
+        });
+        watcher.Start();
+        try
+        {
+            Assert.ThrowsAny<OperationCanceledException>(() => op.Transfer([src], dst, false, cts.Token));
+        }
+        finally
+        {
+            Volatile.Write(ref finished, true);
+            watcher.Join();
+        }
         Assert.Equal(keep ? 1 : 0, state.KeptPartials);
     }
 

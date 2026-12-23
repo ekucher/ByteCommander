@@ -27,7 +27,11 @@ function Start-Installer([string]$File, [string]$Arguments) {
     if (-not $process.WaitForExit(180000)) { $process.Kill(); throw "$File не завершився за 3 хвилини" }
     $process.ExitCode
 }
-function Install { Start-Installer $Setup "/CURRENTUSER /TASKS=desktopicon /DIR=`"$app`" /LOG=`"$work\setup.log`"" }
+# Без /NOCLOSEAPPLICATIONS тихий інсталятор сам закриває процеси, що тримають його файли. На машинах GitHub після цього
+# зависав увесь job: 5 із 20 прогонів проти 0 із 20 з ключем. Закривати тут нічого: програму вже зупинено.
+function Install { Start-Installer $Setup "/NOCLOSEAPPLICATIONS /CURRENTUSER /TASKS=desktopicon /DIR=`"$app`" /LOG=`"$work\setup.log`"" }
+# Файл, який саме видаляється, Windows ще мить показує, але доступу до нього не дає: він ще є.
+function Test-Present([string]$Path) { try { Test-Path $Path -ErrorAction Stop } catch [UnauthorizedAccessException] { $true } }
 function Uninstall { Start-Installer (Join-Path $app 'unins000.exe') '' }
 
 # Справжнє встановлення користувача тест зачепити не повинен.
@@ -58,7 +62,7 @@ try {
 
     Write-Host 'Видалення'
     Assert-That ((Uninstall) -eq 0) 'видалення успішне'
-    for ($i = 0; $i -lt 40 -and (Test-Path (Join-Path $app 'unins000.exe')); $i++) { Start-Sleep -Milliseconds 250 }
+    for ($i = 0; $i -lt 40 -and ((Test-Present (Join-Path $app 'unins000.exe')) -or (Test-Present $exe)); $i++) { Start-Sleep -Milliseconds 250 }
     Assert-That (-not (Test-Path $exe) -and -not (Test-Path $key)) 'програму прибрано'
     Assert-That (-not ($shortcuts | Where-Object { Test-Path $_ })) 'ярлики прибрано'
     Assert-That (Test-Path $bars) 'налаштування користувача лишилися'
