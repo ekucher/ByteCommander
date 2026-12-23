@@ -13,16 +13,18 @@ public sealed class CompareContentWithServerTests : IDisposable
     readonly Store server = new();
     readonly ConnectionManager connections;
     readonly List<(int Files, long Bytes)> asked = [];
-    bool hashes, agree = true;
+    Func<string, Stream> opening;
+    bool hashes, agree = true, vague;
     int connected;
     FolderCompareProgress progress;
 
     public CompareContentWithServerTests()
     {
+        opening = OpenLocal;
         connections = new ConnectionManager((_, _, _) =>
         {
             connected++;
-            return Task.FromResult<IFileProvider>(hashes ? new HashingConnection(server) : new Connection(server));
+            return Task.FromResult<IFileProvider>(hashes ? new HashingConnection(server) : vague ? new VagueConnection(server) : new Connection(server));
         }, new NoSecrets(), new NoPrompts(), []);
         connections.Use(new ConnectionProfile { Protocol = RemoteProtocol.Sftp, Host = "one", Port = 22, User = "u" }, "s");
     }
@@ -85,6 +87,11 @@ public sealed class CompareContentWithServerTests : IDisposable
         public Task SetModifiedAsync(string path, DateTime utc, CancellationToken ct) => throw new NotSupportedException();
     }
 
+    sealed class VagueConnection(Store store) : Connection(store), IApproximateTime
+    {
+        public bool IsTimeApproximate(string path) => true;
+    }
+
     sealed class HashingConnection(Store store) : Connection(store), IRemoteHasher
     {
         public Task<string?> HashAsync(string path, HashAlgorithmName algorithm, CancellationToken ct)
@@ -99,6 +106,14 @@ public sealed class CompareContentWithServerTests : IDisposable
     {
         side.UploadAsync(new MemoryStream(data), path, default).Wait();
         side.SetModifiedAsync(path, time ?? Noon, default).Wait();
+    }
+
+    Stream OpenLocal(string path)
+    {
+        var content = new MemoryStream();
+        local.DownloadAsync(path.Replace('\\', '/'), content, default).Wait();
+        content.Position = 0;
+        return content;
     }
 
     static byte[] Data(int length, int changedAt = -1)
@@ -117,13 +132,7 @@ public sealed class CompareContentWithServerTests : IDisposable
 
     async Task<FolderEntry> Compare(bool swapped = false, CancellationToken ct = default)
     {
-        var here = FileSource.Local(new Reader(local), (path, _) =>
-        {
-            var content = new MemoryStream();
-            local.DownloadAsync(path.Replace('\\', '/'), content, default).Wait();
-            content.Position = 0;
-            return Task.FromResult<Stream>(content);
-        }, p => p);
+        var here = FileSource.Local(new Reader(local), (path, _) => Task.FromResult(opening(path)), p => p);
         await using var there = FileSource.Remote(connections, VfsPath.Parse("sftp://u@one/"), 0, TimeSpan.FromMilliseconds(1));
         var (left, right) = swapped ? (there, here) : (here, there);
         return await FolderComparer.CompareAsync(left, "/", right, "/", new FolderCompareOptions(ByContent: true)
@@ -214,13 +223,7 @@ public sealed class CompareContentWithServerTests : IDisposable
 
     async Task<FolderEntry> CompareShown(long size)
     {
-        var here = FileSource.Local(new Shown(local, size), (path, _) =>
-        {
-            var content = new MemoryStream();
-            local.DownloadAsync(path.Replace('\\', '/'), content, default).Wait();
-            content.Position = 0;
-            return Task.FromResult<Stream>(content);
-        }, p => p);
+        var here = FileSource.Local(new Shown(local, size), (path, _) => Task.FromResult(opening(path)), p => p);
         await using var there = FileSource.Remote(connections, VfsPath.Parse("sftp://u@one/"), 0, TimeSpan.FromMilliseconds(1));
         return await FolderComparer.CompareAsync(here, "/", there, "/", new FolderCompareOptions(ByContent: true)
         {
@@ -310,5 +313,79 @@ public sealed class CompareContentWithServerTests : IDisposable
         };
         Both("/a", Data(10), Data(10));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Compare(ct: cts.Token)).WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>Питають лише про те, чого сервер не порахував; відмова решти сум не скасовує.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_files_without_a_hash_are_asked_about(bool allowed)
+    {
+        (hashes, agree) = (true, allowed);
+        server.Hash = (path, real) => path == "/a" ? null : real;
+        const long Big = 1100L << 20;
+        server.Shown = e => e with { Size = Big };
+        Both("/a", Data(10), Data(10, 1));
+        Both("/b", Data(10), Data(10, 1));
+        Both("/c", Data(10), Data(10), Noon.AddDays(1));
+
+        var root = await CompareShown(Big);
+
+        Assert.Equal([(1, Big)], asked);
+        Assert.Equal($"a:{(allowed ? "Different" : "Same")} b:Different c:Same", Rows(root));
+        Assert.Equal(allowed ? ["/a"] : [], server.Downloads);
+    }
+
+    [Fact]
+    public async Task Approximate_time_is_settled_by_the_contents()
+    {
+        vague = true;
+        Both("/a", Data(10), Data(10), Noon.AddDays(1));
+        Both("/b", Data(10), Data(10, 1), Noon.AddDays(1));
+        Assert.Equal("a:Same b:Different", Rows(await Compare()));
+    }
+
+    /// <summary>Бібліотека, що приймає відмову запису за вдале завершення.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Swallowed_write_error_is_never_a_match(bool broken)
+    {
+        server.Sending = async (_, data, destination) =>
+        {
+            try
+            {
+                foreach (var part in data.Chunk(50_000)) await destination.WriteAsync(part);
+            }
+            catch (IOException) when (data.Length > 10) { }
+        };
+        if (broken) opening = path => path.EndsWith('a') ? new BrokenStream(Data(5_000_000)) : OpenLocal(path);
+        Both("/a", Data(5_000_000), Data(5_000_000, broken ? -1 : 0));
+        Both("/b", Data(10), Data(10));
+
+        var root = await Compare();
+
+        Assert.Equal("a:Different b:Same", Rows(root));
+        Assert.Equal(broken ? "збійний сектор" : null, root.Children[0].Error);
+    }
+
+    sealed class BrokenStream(byte[] data) : MemoryStream(data)
+    {
+        public override int Read(Span<byte> buffer) => Position > 1_000_000 ? throw new IOException("збійний сектор") : base.Read(buffer);
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+    }
+
+    /// <summary>Закритий локальний файл — не привід входити на сервер наново.</summary>
+    [Fact]
+    public async Task Denied_local_file_keeps_the_connection()
+    {
+        opening = path => path.EndsWith('a') ? throw new UnauthorizedAccessException("немає доступу") : OpenLocal(path);
+        Both("/a", Data(10), Data(10));
+        Both("/b", Data(10), Data(10));
+
+        var root = await Compare();
+
+        Assert.Equal("a:Different b:Same", Rows(root));
+        Assert.Equal(("немає доступу", 1), (root.Children[0].Error, connected));
     }
 }

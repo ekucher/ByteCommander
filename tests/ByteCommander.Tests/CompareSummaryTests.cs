@@ -28,7 +28,15 @@ public sealed class CompareSummaryTests
         var root = Entry("", EntryStatus.Different, true);
         root.Children.Add(Entry("d", EntryStatus.Different));
         Assert.EndsWith("  ·  порівняно за вмістом", CompareSummary.Of(root, byContent: true));
+        Assert.EndsWith("вміст звірено не в усіх файлів, решту — за розміром і датою", CompareSummary.Of(root, byContent: true, refused: true));
     }
+
+    [Theory]
+    [InlineData(false, false, "порівняно за розміром і датою")]
+    [InlineData(true, false, "порівняно за вмістом")]
+    [InlineData(true, true, "вміст звірено не в усіх файлів, решту — за розміром і датою")]
+    public void Equal_folders_say_how_they_were_compared(bool byContent, bool refused, string how) =>
+        Assert.Equal("Каталоги однакові  ·  0 файлів  ·  " + how, CompareSummary.Of(Entry("", EntryStatus.Same, true), byContent, refused));
 
     [Fact]
     public void Downloaded_side_is_read_only_and_shows_its_address()

@@ -156,12 +156,15 @@ public partial class TextCompareWindow : Window
 
     void HBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => HOffset = e.NewValue;
 
+    /// <summary>Копія файлу сервера завантажена перед відкриттям; «Перечитати» її не оновлює.</summary>
+    readonly DateTime opened = DateTime.Now;
+
     void UpdateTitle() =>
         Title = $"Порівняння: {Path.GetFileName(left.Shown)} ↔ {Path.GetFileName(right.Shown)}";
 
     void UpdateHeaders()
     {
-        string Header(TextCompareSide s) => (s.Dirty ? "● " : "") + s.Shown + (s.ReadOnly ? "  (лише читання)" : "") + (binary ? "" : $"   ·   {TextEncodings.NameOf(s.Encoding)}");
+        string Header(TextCompareSide s) => (s.Dirty ? "● " : "") + s.Shown + (s.ReadOnly ? $"  (лише читання, копія від {opened:HH:mm})" : "") + (binary ? "" : $"   ·   {TextEncodings.NameOf(s.Encoding)}");
         LeftHeader.Text = Header(left);
         RightHeader.Text = Header(right);
         (ToRight.IsEnabled, ToLeft.IsEnabled) = (!right.ReadOnly, !left.ReadOnly);

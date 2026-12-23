@@ -28,7 +28,7 @@ public partial class FolderCompareWindow : Window
     /// <summary>Каталоги показаного дерева і час, коли його побудовано.</summary>
     CompareSide? comparedLeft, comparedRight;
     DateTime comparedAt;
-    bool comparedByContent;
+    bool comparedByContent, readRefused, closed;
 
     public FolderCompareWindow(string left, string right, FileSources files, TransferPreferences transfer)
     {
@@ -90,7 +90,12 @@ public partial class FolderCompareWindow : Window
         var cts = scanCts = new CancellationTokenSource();
         Title = $"Порівняння каталогів: {l.Text} ↔ {r.Text}";
         bool byContent = ByContentBox.IsChecked == true;
-        var options = new FolderCompareOptions(byContent) { ConfirmRead = (count, bytes) => byContent = Dispatcher.Invoke(() => cts == scanCts && ConfirmRead(count, bytes)) };
+        bool refused = false;
+        var options = new FolderCompareOptions(byContent)
+        {
+            // Замінене або закрите порівняння вже нічого не питає.
+            ConfirmRead = (count, bytes) => !(refused = Dispatcher.Invoke(() => cts != scanCts || cts.IsCancellationRequested || !ConfirmRead(count, bytes))),
+        };
         var progressTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         FolderCompareProgress? current = null;
         object sync = new();
@@ -112,7 +117,7 @@ public partial class FolderCompareWindow : Window
                     p => { lock (sync) current = p; }, cts.Token);
             });
             if (cts != scanCts) return;
-            (root, comparedLeft, comparedRight, comparedAt, comparedByContent) = (result, l, r, DateTime.Now, byContent);
+            (root, comparedLeft, comparedRight, comparedAt, comparedByContent, readRefused) = (result, l, r, DateTime.Now, byContent, refused);
             Rebuild();
             UpdateStatus();
             List.Focus();
@@ -198,7 +203,7 @@ public partial class FolderCompareWindow : Window
 
     void UpdateStatus()
     {
-        if (root != null) StatusText.Text = CompareSummary.Of(root, comparedByContent);
+        if (root != null) StatusText.Text = CompareSummary.Of(root, comparedByContent, readRefused);
     }
 
     // =====================================================================
@@ -349,6 +354,7 @@ public partial class FolderCompareWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        closed = true;
         requests++;
         scanCts?.Cancel();
     }

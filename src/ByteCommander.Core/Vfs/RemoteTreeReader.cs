@@ -145,9 +145,9 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
                 {
                     failure = new ConnectionLostException("Сервер не відповідає.", ex);
                 }
-                catch (IOException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Відповідь сервера про цей шлях: з’єднання справне.
+                    // Відповідь сервера про цей шлях або відмова локального файлу: з’єднання справне.
                     read = true;
                     throw;
                 }

@@ -30,24 +30,23 @@ public partial class FolderCompareWindow
         var folder = ArchiveTemp.NewDirectory();
         var copy = Path.Combine(folder, RemoteEdit.LocalName(name));
         copying = true;
+        bool shown = false;
         try
         {
             var outcome = await new OperationRunner(new ProgressPresenter(this, transfer)).RunAsync("Завантаження", (_, _) => ConflictChoice.Cancel,
                 (op, ct) => op.TransferRemote(files.Connections, [address], copy, move: false, ct));
-            if (!outcome.Completed)
-            {
-                ArchiveTemp.Delete(folder);
-                return;
-            }
+            if (!outcome.Completed || closed) return;   // вікно могли закрити, поки файл завантажувався
+            var window = new TextCompareWindow(row.LeftPath ?? copy, row.RightPath ?? copy,
+                row.LeftOnServer ? address : null, row.RightOnServer ? address : null);
+            window.Owner = this;
+            window.Closed += (_, _) => ArchiveTemp.Delete(folder);
+            window.Show();
+            shown = true;
         }
         finally
         {
             copying = false;
+            if (!shown) ArchiveTemp.Delete(folder);
         }
-        var window = new TextCompareWindow(row.LeftPath ?? copy, row.RightPath ?? copy,
-            row.LeftOnServer ? address : null, row.RightOnServer ? address : null);
-        window.Owner = this;
-        window.Closed += (_, _) => ArchiveTemp.Delete(folder);
-        window.Show();
     }
 }
