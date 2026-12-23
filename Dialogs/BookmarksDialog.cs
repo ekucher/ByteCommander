@@ -222,7 +222,7 @@ public static class BookmarksDialog
         {
             // «Копіювати як шлях» у Провіднику бере шлях у лапки.
             var entry = new BookmarkEntry(path.Text.Trim().Trim('"').Trim(), name.Text.Trim(), group.Text.Trim());
-            if (Problem(entry, others) is { } problem)
+            if (BookmarkList.Check(entry, others) is { } problem)
             {
                 Prompts.Error(w, problem);
                 return;
@@ -247,12 +247,6 @@ public static class BookmarksDialog
         w.ShowDialog();
         return result;
     }
-
-    /// <summary>Чому запис не можна зберегти; null — можна.</summary>
-    internal static string? Problem(BookmarkEntry entry, IEnumerable<BookmarkEntry> others) =>
-        entry.Path.Length == 0 ? "Вкажіть каталог."
-        : others.Any(o => Same(o.Path, entry.Path)) ? "Цей каталог уже є в переліку."
-        : null;
 
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 

@@ -50,5 +50,11 @@ public sealed class BookmarkList(List<string> items, List<BookmarkEntry> labels)
         labels.AddRange(kept.Where(e => e.Name.Length > 0 || e.Group.Length > 0));
     }
 
+    /// <summary>Чому запис не можна додати до решти; null — можна.</summary>
+    public static string? Check(BookmarkEntry entry, IEnumerable<BookmarkEntry> others) =>
+        entry.Path.Length == 0 ? "Вкажіть каталог."
+        : others.Any(o => Same(o.Path, entry.Path)) ? "Цей каталог уже є в переліку."
+        : null;
+
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

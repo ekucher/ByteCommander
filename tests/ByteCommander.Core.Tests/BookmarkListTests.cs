@@ -83,6 +83,16 @@ public sealed class BookmarkListTests
     }
 
     [Fact]
+    public void Check_NeedsAPathThatIsNotListedYet()
+    {
+        BookmarkEntry[] others = [new(@"C:\Work")];
+
+        Assert.NotNull(BookmarkList.Check(new(""), others));
+        Assert.NotNull(BookmarkList.Check(new(@"c:\work", "Інша назва"), others));
+        Assert.Null(BookmarkList.Check(new(@"C:\Other"), others));
+    }
+
+    [Fact]
     public void Replace_KeepsOrder_DropsRepeatedPath_AndStoresOnlyRealLabels()
     {
         var paths = new List<string> { @"C:\Old" };

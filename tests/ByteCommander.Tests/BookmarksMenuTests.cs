@@ -3,7 +3,7 @@ using ByteCommander.Dialogs;
 
 namespace ByteCommander.Tests;
 
-/// <summary>Швидкі каталоги: порядок рядків меню, перевірка запису, назви в палітрі команд.</summary>
+/// <summary>Швидкі каталоги: порядок рядків меню, підменю, назви в палітрі команд.</summary>
 public sealed class BookmarksMenuTests
 {
     [Fact]
@@ -32,16 +32,6 @@ public sealed class BookmarksMenuTests
 
         Assert.Contains("IsSubmenuOpen", popup.Attribute("IsOpen")?.Value);
         Assert.Contains(popup.Descendants(), e => e.Name.LocalName == "ItemsPresenter");
-    }
-
-    [Fact]
-    public void Entry_needs_a_path_that_is_not_listed_yet()
-    {
-        BookmarkEntry[] others = [new(@"C:\Work")];
-
-        Assert.NotNull(BookmarksDialog.Problem(new(""), others));
-        Assert.NotNull(BookmarksDialog.Problem(new(@"c:\work", "Інша назва"), others));
-        Assert.Null(BookmarksDialog.Problem(new(@"C:\Other"), others));
     }
 
     [Fact]

@@ -745,6 +745,7 @@ override ByteCommander.Core.Navigation.BookmarkEntry.ToString() -> string!
 static ByteCommander.Core.Navigation.BookmarkEntry.operator !=(ByteCommander.Core.Navigation.BookmarkEntry? left, ByteCommander.Core.Navigation.BookmarkEntry? right) -> bool
 static ByteCommander.Core.Navigation.BookmarkEntry.operator ==(ByteCommander.Core.Navigation.BookmarkEntry? left, ByteCommander.Core.Navigation.BookmarkEntry? right) -> bool
 ByteCommander.Core.Navigation.BookmarkList.BookmarkList(System.Collections.Generic.List<string!>! items, System.Collections.Generic.List<ByteCommander.Core.Navigation.BookmarkEntry!>! labels) -> void
+static ByteCommander.Core.Navigation.BookmarkList.Check(ByteCommander.Core.Navigation.BookmarkEntry! entry, System.Collections.Generic.IEnumerable<ByteCommander.Core.Navigation.BookmarkEntry!>! others) -> string?
 ByteCommander.Core.Navigation.BookmarkList.Entries.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Navigation.BookmarkEntry!>!
 ByteCommander.Core.Navigation.BookmarkList.Replace(System.Collections.Generic.IEnumerable<ByteCommander.Core.Navigation.BookmarkEntry!>! entries) -> void
 ByteCommander.Core.Navigation.NavigationHistory.PeekBack(int steps) -> string?
