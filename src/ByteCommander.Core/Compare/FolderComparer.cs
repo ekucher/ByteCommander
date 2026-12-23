@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ByteCommander.Core.Vfs;
 
 namespace ByteCommander.Core.Compare;
@@ -96,6 +97,7 @@ public static class FolderComparer
         public async Task FillAsync(FolderEntry dir)
         {
             ct.ThrowIfCancellationRequested();
+            RuntimeHelpers.EnsureSufficientExecutionStack(); // надто глибоке дерево — помилка порівняння, а не падіння програми
             progress?.Invoke(dir.RelativePath);
 
             var leftItems = await ListAsync(dir, left, dir.Left, dir.LeftPath).ConfigureAwait(false);

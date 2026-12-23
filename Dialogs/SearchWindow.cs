@@ -194,7 +194,8 @@ public sealed class SearchWindow : Window
             Flush();
             Finish();
             var prefix = t.IsFaulted ? "Помилка: " + ExactPath.PlainMessage(t.Exception!.GetBaseException().Message) + ". "
-                : token.IsCancellationRequested ? "Зупинено. " : "Готово. ";
+                : token.IsCancellationRequested ? "Зупинено. "
+                : t.IsCanceled ? "Помилка: система перервала читання. " : "Готово. ";
             status.Text = prefix + StatusLine();
             if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
         }, TaskScheduler.FromCurrentSynchronizationContext());
