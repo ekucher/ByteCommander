@@ -371,8 +371,8 @@ public sealed class CompareContentWithServerTests : IDisposable
 
     sealed class BrokenStream(byte[] data) : MemoryStream(data)
     {
-        public override int Read(Span<byte> buffer) => Position > 1_000_000 ? throw new IOException("збійний сектор") : base.Read(buffer);
-        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+        // Read(Span) у нащадка MemoryStream сам приходить сюди.
+        public override int Read(byte[] buffer, int offset, int count) => Position > 1_000_000 ? throw new IOException("збійний сектор") : base.Read(buffer, offset, count);
     }
 
     /// <summary>Закритий локальний файл — не привід входити на сервер наново.</summary>
