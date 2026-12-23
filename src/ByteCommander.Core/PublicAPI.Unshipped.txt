@@ -728,6 +728,25 @@ ByteCommander.Core.Vfs.SftpProvider.AppendAsync(System.IO.Stream! source, string
 ByteCommander.Core.Vfs.SftpProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Vfs.WebDavProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 const ByteCommander.Core.Operations.TransferControl.MaxThreads = 16 -> int
+ByteCommander.Core.Navigation.BookmarkEntry
+ByteCommander.Core.Navigation.BookmarkEntry.<Clone>$() -> ByteCommander.Core.Navigation.BookmarkEntry!
+ByteCommander.Core.Navigation.BookmarkEntry.BookmarkEntry(string! Path, string! Name = "", string! Group = "") -> void
+ByteCommander.Core.Navigation.BookmarkEntry.Deconstruct(out string! Path, out string! Name, out string! Group) -> void
+ByteCommander.Core.Navigation.BookmarkEntry.Equals(ByteCommander.Core.Navigation.BookmarkEntry? other) -> bool
+override ByteCommander.Core.Navigation.BookmarkEntry.Equals(object? obj) -> bool
+override ByteCommander.Core.Navigation.BookmarkEntry.GetHashCode() -> int
+ByteCommander.Core.Navigation.BookmarkEntry.Group.get -> string!
+ByteCommander.Core.Navigation.BookmarkEntry.Group.init -> void
+ByteCommander.Core.Navigation.BookmarkEntry.Name.get -> string!
+ByteCommander.Core.Navigation.BookmarkEntry.Name.init -> void
+ByteCommander.Core.Navigation.BookmarkEntry.Path.get -> string!
+ByteCommander.Core.Navigation.BookmarkEntry.Path.init -> void
+override ByteCommander.Core.Navigation.BookmarkEntry.ToString() -> string!
+static ByteCommander.Core.Navigation.BookmarkEntry.operator !=(ByteCommander.Core.Navigation.BookmarkEntry? left, ByteCommander.Core.Navigation.BookmarkEntry? right) -> bool
+static ByteCommander.Core.Navigation.BookmarkEntry.operator ==(ByteCommander.Core.Navigation.BookmarkEntry? left, ByteCommander.Core.Navigation.BookmarkEntry? right) -> bool
+ByteCommander.Core.Navigation.BookmarkList.BookmarkList(System.Collections.Generic.List<string!>! items, System.Collections.Generic.List<ByteCommander.Core.Navigation.BookmarkEntry!>! labels) -> void
+ByteCommander.Core.Navigation.BookmarkList.Entries.get -> System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Navigation.BookmarkEntry!>!
+ByteCommander.Core.Navigation.BookmarkList.Replace(System.Collections.Generic.IEnumerable<ByteCommander.Core.Navigation.BookmarkEntry!>! entries) -> void
 ByteCommander.Core.Navigation.NavigationHistory.PeekBack(int steps) -> string?
 ByteCommander.Core.Navigation.NavigationHistory.PeekForward(int steps) -> string?
 ByteCommander.Core.Vfs.IFileReader

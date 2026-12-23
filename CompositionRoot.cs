@@ -21,7 +21,11 @@ static class CompositionRoot
 
         services.AddSingleton(settings);
         services.AddSingleton(new PanelOptions { ShowHidden = settings.ShowHidden });
-        services.AddSingleton(sp => new BookmarkList(sp.GetRequiredService<AppSettings>().Bookmarks));
+        services.AddSingleton(sp =>
+        {
+            var saved = sp.GetRequiredService<AppSettings>();
+            return new BookmarkList(saved.Bookmarks, saved.BookmarkLabels);
+        });
         services.AddSingleton(sp => new CommandHistory(sp.GetRequiredService<AppSettings>().CommandHistory));
 
         services.AddSingleton(_ => new ArchiveSession(TextEncodings.OemCodePage(),

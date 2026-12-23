@@ -141,6 +141,8 @@ sealed class SettingsFile<T>(string path, IReadOnlySet<string> mergedLists, Acti
 
     static JsonArray MergeList(JsonArray ours, JsonArray old, JsonArray theirs)
     {
+        // Інше вікно списку не чіпало: беремо наш цілком, інакше загубилася б зміна порядку.
+        if (JsonNode.DeepEquals(old, theirs)) return ours.DeepClone().AsArray();
         static bool Has(JsonArray list, JsonNode? item) => list.Any(x => JsonNode.DeepEquals(x, item));
         var kept = theirs.Where(item => Has(ours, item) || !Has(old, item));
         var added = ours.Where(item => !Has(old, item) && !Has(theirs, item));

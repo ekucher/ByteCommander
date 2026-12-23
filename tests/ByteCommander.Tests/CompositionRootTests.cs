@@ -25,6 +25,8 @@ public class CompositionRootTests
         // Закладки пишуться в той самий список, що зберігається в settings.json.
         bookmarks.Toggle(@"C:\y");
         Assert.Contains(@"C:\y", settings.Bookmarks);
+        bookmarks.Replace([new(@"C:\y", "Ігрек")]);
+        Assert.Equal("Ігрек", Assert.Single(settings.BookmarkLabels).Name);
     }
 
     [Fact]

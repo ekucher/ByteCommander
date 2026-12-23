@@ -24,7 +24,7 @@
             <Button DockPanel.Dock="Right" Tag="app.palette" Click="Toolbar_Click" Focusable="False" Padding="12,6" ToolTip="Палітра команд (Ctrl+Shift+P або F1)">
                 <DockPanel Width="300" LastChildFill="False">
                     <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}"/>
-                    <TextBlock Text="Команди, закладки, диски…" Margin="9,0,0,0" Foreground="{DynamicResource TextDimBrush}"/>
+                    <TextBlock Text="Команди, каталоги, диски…" Margin="9,0,0,0" Foreground="{DynamicResource TextDimBrush}"/>
                     <Border DockPanel.Dock="Right" Background="{DynamicResource InputBrush}" CornerRadius="4" Padding="6,1">
                         <TextBlock Text="Ctrl+Shift+P" FontSize="11" Foreground="{DynamicResource TextDimBrush}"/>
                     </Border>
@@ -89,7 +89,7 @@
                     <Border Width="30" Height="1" Background="{DynamicResource LineBrush}" Margin="7,5"/>
                     <Button Style="{StaticResource MiddleButton}" Content="&#xE721;" ToolTip="Пошук файлів (Alt+F7)" Tag="search.files" Click="Toolbar_Click"/>
                     <Button Style="{StaticResource MiddleButton}" Content="&#xE7C4;" ToolTip="Порівняти файли (Ctrl+F2) / каталоги (Shift+F2)" Tag="compare.files" Click="Toolbar_Click"/>
-                    <Button Style="{StaticResource MiddleButton}" Content="&#xE734;" ToolTip="Закладки (Ctrl+D)" Tag="bookmarks.show" Click="Toolbar_Click"/>
+                    <Button Style="{StaticResource MiddleButton}" Content="&#xE734;" ToolTip="Швидкі каталоги (Ctrl+D)" Tag="bookmarks.show" Click="Toolbar_Click"/>
                     <Button Style="{StaticResource MiddleButton}" Content="&#xE7B8;" ToolTip="Запакувати в ZIP (Alt+F5)" Tag="archive.pack" Click="Toolbar_Click"/>
                     <Button Style="{StaticResource MiddleButton}" Content="&#xE8AB;" ToolTip="Поміняти панелі (Ctrl+U)" Tag="panel.swap" Click="Toolbar_Click"/>
                     <Button Style="{StaticResource MiddleButton}" x:Name="HiddenButton" Content="&#xE7B3;" ToolTip="Приховані файли (Ctrl+H)" Tag="view.hidden.toggle" Click="Toolbar_Click"/>

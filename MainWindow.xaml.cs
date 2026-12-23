@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     readonly AppSettings settings;
     CommandRegistry<Hotkey> commands = null!;
     readonly PanelOptions panelOptions;
-    readonly BookmarkList bookmarks;
+    readonly BookmarkCommands bookmarks;
     readonly DispatcherTimer toastTimer;
     FilePanel active;
     readonly CommandHistory history;
@@ -41,11 +41,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         this.settings = settings;
         this.panelOptions = panelOptions;
-        this.bookmarks = bookmarks;
         this.history = history;
         this.catalog = catalog;
         this.files = files;
         active = LeftPanel;
+        this.bookmarks = new BookmarkCommands(this, bookmarks, () => active, GoTo, ShowToast, settings.Save);
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
             ShowViewer, archives, remote, catalog, Transfer);
@@ -183,8 +183,9 @@ public partial class MainWindow : Window
             ["panel.drive.left"] = () => InPanel(LeftPanel, p => p.ShowDriveMenu()),
             ["panel.drive.right"] = () => InPanel(RightPanel, p => p.ShowDriveMenu()),
             ["nav.path.edit"] = () => active.BeginEditPath(),
-            ["bookmarks.show"] = ShowBookmarks,
-            ["bookmarks.toggle"] = ToggleBookmark,
+            ["bookmarks.show"] = () => bookmarks.Show(commands.Get("bookmarks.toggle").Gesture()),
+            ["bookmarks.toggle"] = bookmarks.Toggle,
+            ["bookmarks.edit"] = bookmarks.Edit,
             ["panel.refresh"] = () => active.Reload(),
             ["view.hidden.toggle"] = ToggleHidden,
             ["panel.filter"] = () => active.ShowFilter(),
@@ -439,21 +440,11 @@ public partial class MainWindow : Window
     void ShowPalette()
     {
         var entries = commands.All.Select(c => new PaletteEntry(c.Title, c.Gesture(), c.Glyph, c.Run)).ToList();
-        entries.AddRange(PaletteEntries.Navigation(bookmarks.Items, Drives.Roots(), GoTo, SavedConnection.From(catalog)));
+        entries.AddRange(PaletteEntries.Navigation(bookmarks.Entries, Drives.Roots(), GoTo, SavedConnection.From(catalog)));
         new PaletteWindow(this, entries).Show();
     }
 
-    void ShowBookmarks() =>
-        BookmarksMenu.Show(active, bookmarks, active.CurrentPath, commands.Get("bookmarks.toggle").Gesture(), GoTo, ToggleBookmark);
-
     void GoTo(string path) { active.Navigate(path); active.FocusList(); }
-
-    void ToggleBookmark()
-    {
-        var p = active.CurrentPath;
-        ShowToast((bookmarks.Toggle(p) == BookmarkChange.Removed ? "Закладку прибрано: " : "Закладку додано: ") + p);
-        settings.Save();
-    }
 
     // ---------- Кнопки панелі інструментів ----------
     void Toolbar_Click(object s, RoutedEventArgs e) => commands.Get((string)((FrameworkElement)s).Tag).Run();

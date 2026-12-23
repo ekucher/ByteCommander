@@ -45,8 +45,9 @@ public sealed class AppCommandTableTests
         ("panel.drive.left", "Alt+F1", "Вибір диска — ліва панель", "\uEDA2"),
         ("panel.drive.right", "Alt+F2", "Вибір диска — права панель", "\uEDA2"),
         ("nav.path.edit", "Ctrl+L", "Ввести шлях", "\uE8AC"),
-        ("bookmarks.show", "Ctrl+D", "Закладки", "\uE734"),
-        ("bookmarks.toggle", "Ctrl+Shift+D", "Додати / прибрати закладку", "\uE735"),
+        ("bookmarks.show", "Ctrl+D", "Швидкі каталоги", "\uE734"),
+        ("bookmarks.toggle", "Ctrl+Shift+D", "Додати / прибрати швидкий каталог", "\uE735"),
+        ("bookmarks.edit", "", "Налаштувати швидкі каталоги", "\uE713"),
         ("panel.refresh", "Ctrl+R", "Оновити панель", "\uE72C"),
         ("view.theme.system", "", "Тема: як у системі", "\uE706"),
         ("view.theme.dark", "", "Тема: темна", "\uE706"),
@@ -133,7 +134,7 @@ public sealed class AppCommandTableTests
         {
             ("app.palette", "Команди"), ("file.rename", "Перейм."), ("file.view", "Перегляд"), ("file.edit", "Редагув."),
             ("file.copy", "Копіювати"), ("file.move", "Перемістити"), ("file.mkdir", "Каталог"), ("file.delete", "Видалити"),
-            ("search.files", "Пошук"), ("bookmarks.show", "Закладки"),
+            ("search.files", "Пошук"), ("bookmarks.show", "Швидкі кат."),
         }, AppCommandTable.FKeyBar.ToArray());
 
     [Fact]

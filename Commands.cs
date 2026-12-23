@@ -75,7 +75,7 @@ public static class AppCommandTable
     {
         ("app.palette", "Команди"), ("file.rename", "Перейм."), ("file.view", "Перегляд"), ("file.edit", "Редагув."),
         ("file.copy", "Копіювати"), ("file.move", "Перемістити"), ("file.mkdir", "Каталог"), ("file.delete", "Видалити"),
-        ("search.files", "Пошук"), ("bookmarks.show", "Закладки"),
+        ("search.files", "Пошук"), ("bookmarks.show", "Швидкі кат."),
     });
 
     public static string ThemeId(AppTheme theme) => "view.theme." + theme.ToString().ToLowerInvariant();
@@ -132,8 +132,9 @@ public static class AppCommandTable
         A("panel.drive.left", "Вибір диска — ліва панель", "\uEDA2", null, K(Key.F1, Alt));
         A("panel.drive.right", "Вибір диска — права панель", "\uEDA2", null, K(Key.F2, Alt));
         A("nav.path.edit", "Ввести шлях", "\uE8AC", null, K(Key.L, Ctrl));
-        A("bookmarks.show", "Закладки", "\uE734", null, K(Key.D, Ctrl));
-        A("bookmarks.toggle", "Додати / прибрати закладку", "\uE735", null, K(Key.D, CtrlShift));
+        A("bookmarks.show", "Швидкі каталоги", "\uE734", null, K(Key.D, Ctrl));
+        A("bookmarks.toggle", "Додати / прибрати швидкий каталог", "\uE735", null, K(Key.D, CtrlShift));
+        A("bookmarks.edit", "Налаштувати швидкі каталоги", "\uE713", null);
         A("panel.refresh", "Оновити панель", "\uE72C", null, K(Key.R, Ctrl));
         foreach (var t in new[] { AppTheme.System, AppTheme.Dark, AppTheme.Light })
             A(ThemeId(t), "Тема: " + ThemeManager.DisplayName(t), "\uE706", null);
