@@ -51,6 +51,8 @@ public sealed class FtpDropTests : IDisposable
 
     [Theory]
     [InlineData("550 Permission denied.", true)]
+    [InlineData("226 Transfer done (but failed to open directory).", true)]
+    [InlineData("226 Directory send OK.", false)]
     [InlineData("550 No files found.", false)]
     public async Task Refused_listing_is_not_an_empty_folder(string reply, bool refused)
     {
@@ -58,6 +60,19 @@ public sealed class FtpDropTests : IDisposable
         server.ListReply = reply;
         if (refused) Assert.IsNotType<ConnectionLostException>(await Assert.ThrowsAsync<IOException>(() => ftp.ListAsync("/d", default)));
         else Assert.Empty(await ftp.ListAsync("/d", default));
+    }
+
+    /// <summary>Файл лишився під резервним іменем, і дізнатися про це можна тільки з помилки.</summary>
+    [Fact]
+    public async Task Replacing_broken_halfway_names_the_backup()
+    {
+        using var ftp = await Connect();
+        server.Files = ["f.txt", "g.txt"];
+        server.DropOnRename = 3;   // відмова замінити наявний, старий — у резерв, обрив на новому
+
+        var error = await Assert.ThrowsAnyAsync<IOException>(() => ftp.RenameAsync("/g.txt", "/f.txt", true, default));
+
+        Assert.Contains("попередній файл лишився як /f.txt.bc-old-", error.Message);
     }
 
     /// <summary>Сервер віддав усе й підтвердив «226», тож FluentFTP вважає обрізане завантаження вдалим.</summary>
@@ -104,7 +119,11 @@ public sealed class FtpDropTests : IDisposable
         public int Port => ((IPEndPoint)control.LocalEndpoint).Port;
         /// <summary>Команда, на якій зв’язок обривається.</summary>
         public string? Drop { get; set; }
-        /// <summary>Відмова замість переліку.</summary>
+        public string[] Files { get; set; } = ["f.txt"];
+        /// <summary>На якому за рахунком перейменуванні зникнути назавжди; перше сервер відхиляє.</summary>
+        public int DropOnRename { get; set; }
+        int renames;
+        /// <summary>Відмова замість переліку або, якщо це 226, — кінець порожнього переліку.</summary>
         public string? ListReply { get; set; }
         public byte[] Content { get; set; } = "вміст"u8.ToArray()[..5];
 
@@ -135,7 +154,8 @@ public sealed class FtpDropTests : IDisposable
                 while (await reader.ReadLineAsync() is { } line)
                 {
                     var command = line.Split(' ')[0].ToUpperInvariant();
-                    if (command == Drop)
+                    if (command == "RNTO" && ++renames == DropOnRename) Drop = "RNFR";
+                    if (command == Drop || (command == "RNTO" && renames == DropOnRename))
                     {
                         client.Client.LingerState = new LingerOption(true, 0);   // RST, як при зникненні сервера
                         return;
@@ -152,8 +172,11 @@ public sealed class FtpDropTests : IDisposable
                             data.Start();
                             await Reply($"229 Entering Extended Passive Mode (|||{((IPEndPoint)data.LocalEndpoint).Port}|)");
                             break;
+                        case "RNFR": await Reply("350 ready"); break;
+                        case "RNTO": await Reply(renames == 1 ? "553 exists" : "250 renamed"); break;
+                        case "LIST" when ListReply?.StartsWith("226", StringComparison.Ordinal) == true: await Send([], ListReply); break;
                         case "LIST" when ListReply != null: await Reply(ListReply); break;
-                        case "LIST": await Send(Encoding.UTF8.GetBytes($"-rw-r--r-- 1 u u {Content.Length} Jan 01 2024 f.txt\r\n")); break;
+                        case "LIST": await Send(Encoding.UTF8.GetBytes(string.Concat(Files.Select(f => $"-rw-r--r-- 1 u u {Content.Length} Jan 01 2024 {f}\r\n")))); break;
                         case "RETR": await Send(Content); break;
                         case "QUIT": await Reply("221 bye"); return;
                         default: await Reply("200 ok"); break;
@@ -165,7 +188,7 @@ public sealed class FtpDropTests : IDisposable
                 // Клієнт закрив з’єднання.
             }
 
-            async Task Send(byte[] bytes)
+            async Task Send(byte[] bytes, string done = "226 done")
             {
                 await Reply("150 sending");
                 using (var channel = await data.AcceptTcpClientAsync())
@@ -173,7 +196,7 @@ public sealed class FtpDropTests : IDisposable
                     try { await channel.GetStream().WriteAsync(bytes); }
                     catch (IOException) { /* клієнт не дочитав */ }
                 }
-                await Reply("226 done");
+                await Reply(done);
             }
         }
     }
