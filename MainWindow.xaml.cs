@@ -59,6 +59,7 @@ public partial class MainWindow : Window
             p.ConnectRequested += panel => { SetActive(panel); fileCmd.Connect(() => panel); };
             p.PathBar.SavedConnections = () => SavedConnection.From(catalog);
             p.PathBar.OtherPath = () => (p == LeftPanel ? RightPanel : LeftPanel).CurrentPath;
+            this.bookmarks.Attach(p.PathBar);
             p.RenameRequested += panel => { SetActive(panel); fileCmd.Rename(); };
             p.FilesDropped += (_, files, dir, move) => { var _t = fileCmd.Transfer(files, ExactPath.AsDirTarget(dir), move); };
         }
