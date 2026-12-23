@@ -1,33 +1,33 @@
+using System.Diagnostics;
+
 namespace ByteCommander.Core.Vfs;
 
 /// <summary>
 /// Читання дерева сервера одним власним з’єднанням, орендованим на весь обхід: панель і передавання беруть свої й не
-/// чекають. Мертве з’єднання замінюється новим, а читання повторюється. Пароль може бути запитано лише під час
+/// чекають. Обірване з’єднання замінюється новим, а читання повторюється. Пароль може бути запитано лише під час
 /// першого входу на сервер, посеред обходу — ніколи.
 /// </summary>
-sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, long maxFileSize) : IFileReader, IAsyncDisposable
+/// <param name="pause">Пауза перед другою спробою під’єднатися знову; перед третьою — удвічі довша.</param>
+sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, long maxFileSize, TimeSpan pause) : IFileReader, IAsyncDisposable
 {
-    const string PingName = "/.bytecommander-ping";
-    static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(5);
-
     /// <summary>У пулі буває до трьох вільних з’єднань, які сервер уже закрив; ще три спроби — на справжні обриви.</summary>
     const int MaxAttempts = 6;
+
+    /// <summary>Сервер, що приймає вхід, але мовчить, затримує кожну спробу на свій тайм-аут, тож після цього часу — не більше трьох.</summary>
+    static readonly TimeSpan Patience = TimeSpan.FromMinutes(1);
+
+    const int MaxReconnects = 3;
 
     /// <summary>З’єднання виконує виклики по черзі; закриття чекає на поточний.</summary>
     readonly SemaphoreSlim gate = new(1, 1);
     ConnectionLease? lease;
-    bool opened, disposed;
-    /// <summary>Останній прочитаний каталог: у ньому перевіряється з’єднання, бо корінь сервера буває закритим.</summary>
-    string? readable;
+    bool opened, read, disposed;
+    /// <summary>Втрата остаточна: інакше кожен наступний шлях знову чекав би на сервер, якого немає.</summary>
+    ConnectionLostException? lost;
 
-    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => ReadAsync(async provider =>
-    {
-        var entries = await provider.ListAsync(path, ct).ConfigureAwait(false);
-        readable = path;
-        return entries;
-    }, null, ct);
+    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => ReadAsync((p, token) => p.ListAsync(path, token), ct);
 
-    public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => ReadAsync(p => p.StatAsync(path, ct), null, ct);
+    public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => ReadAsync((p, token) => p.StatAsync(path, token), ct);
 
     public async Task DownloadAsync(string path, Stream destination, CancellationToken ct)
     {
@@ -36,56 +36,77 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
     }
 
     /// <summary>Вміст цілком у пам’яті: потоку «на вимогу» сервери не дають, а з’єднання потрібне для наступних файлів.</summary>
-    public async Task<Stream> OpenReadAsync(string path, CancellationToken ct)
+    public Task<Stream> OpenReadAsync(string path, CancellationToken ct) => ReadAsync<Stream>(async (provider, token) =>
     {
-        var content = new LimitedBuffer(path, maxFileSize);
-        await ReadAsync(async provider =>
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        // Новий на кожну спробу: покинуте читання ще може дописувати у свій.
+        var content = new LimitedBuffer(maxFileSize, stop);
+        try
         {
-            content.SetLength(0);
-            await provider.DownloadAsync(path, content, ct).ConfigureAwait(false);
-            return true;
-        }, content, ct).ConfigureAwait(false);
+            await provider.DownloadAsync(path, content, stop.Token).WaitAsync(stop.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested && (content.Overflowed || (content.Length > 0 && ex is IOException and not ConnectionLostException)))
+        {
+            // Недочитаний вміст лишився б у з’єднанні перед наступною відповіддю.
+            Abandon();
+            if (!content.Overflowed) throw;
+        }
+        // Бібліотека могла прийняти власний збій запису за вдале завершення.
+        if (content.Overflowed)
+        {
+            Abandon();
+            throw new IOException($"{path}: файл завеликий.");
+        }
         content.Position = 0;
         return content;
-    }
+    }, ct);
 
     // Поза потоком виклику: частину роботи бібліотеки роблять синхронно.
-    Task<T> ReadAsync<T>(Func<IFileProvider, Task<T>> read, LimitedBuffer? content, CancellationToken ct) => Task.Run(async () =>
+    Task<T> ReadAsync<T>(Func<IFileProvider, CancellationToken, Task<T>> action, CancellationToken ct) => Task.Run(async () =>
     {
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (lost != null) throw lost;
+            var started = Stopwatch.StartNew();
             for (int attempt = 1; ; attempt++)
             {
                 var provider = await ProviderAsync(ct).ConfigureAwait(false);
-                IOException failure;
+                Exception failure;
                 try
                 {
-                    return await read(provider).ConfigureAwait(false);
+                    var call = action(provider, ct);
+                    _ = call.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                    var result = await call.WaitAsync(ct).ConfigureAwait(false);
+                    read = true;
+                    return result;
                 }
-                catch (IOException ex) when (content is not { Overflowed: true })
+                catch (ConnectionLostException ex)
                 {
                     failure = ex;
                 }
                 catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
                 {
-                    failure = new IOException("Сервер не відповідає.", ex);
+                    failure = new ConnectionLostException("Сервер не відповідає.", ex);
+                }
+                catch (IOException)
+                {
+                    // Відповідь сервера про цей шлях: з’єднання справне.
+                    read = true;
+                    throw;
                 }
                 catch (Exception)
                 {
-                    // Перервано посеред відповіді: у якому стані з’єднання — невідомо.
-                    Discard();
+                    // Перервано посеред відповіді. Закриття теж може чекати на сервер, а виклик має завершитися одразу.
+                    Abandon();
                     throw;
                 }
-                bool alive = await IsAliveAsync(provider, ct).ConfigureAwait(false);
-                // Обірваний на півдорозі вміст міг лишити у з’єднанні свій залишок.
-                if (!alive || content is { Length: > 0 }) Discard();
+                await CloseAsync().ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                if (alive) throw failure;
-                if (attempt < MaxAttempts) continue;
+                if (attempt < MaxAttempts && (attempt < 3 || started.Elapsed < Patience)) continue;
                 // Ще нічого не прочитано: причина відмови корисніша за «зв’язок втрачено».
-                throw readable == null ? failure : Lost(failure);
+                throw lost = read ? Lost(failure) : (ConnectionLostException)failure;
             }
         }
         finally
@@ -100,40 +121,37 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
     {
         if (lease != null) return lease.Provider;
         if (!opened && !connections.IsKnown(server)) lease = await connections.RentAsync(server, ct).ConfigureAwait(false);
-        else lease = await connections.TryRentExtraAsync(server, ct).ConfigureAwait(false);
+        else
+        {
+            lease = await connections.TryRentExtraAsync(server, ct).ConfigureAwait(false);
+            // Сервер перезапускається, мережа зникла на кілька секунд або місце розірваного з’єднання ще не звільнилося.
+            for (int retry = 1; lease == null && opened && retry < MaxReconnects; retry++)
+            {
+                await Task.Delay(pause * retry, ct).ConfigureAwait(false);
+                lease = await connections.TryRentExtraAsync(server, ct).ConfigureAwait(false);
+            }
+        }
         if (lease == null)
         {
             ct.ThrowIfCancellationRequested();
-            throw opened ? Lost(null) : new ConnectionLostException(
+            throw lost = opened ? Lost(null) : new ConnectionLostException(
                 "Сервер не приймає ще одне з’єднання. Дочекайтеся завершення копіювання або закрийте зайві вкладки цього сервера.");
         }
         opened = true;
         return lease.Provider;
     }
 
-    async Task<bool> IsAliveAsync(IFileProvider provider, CancellationToken ct)
+    /// <summary>Закриває з’єднання, не повертаючи оренди: зламане не має потрапити в пул.</summary>
+    Task CloseAsync()
     {
-        if (!provider.IsConnected) return false;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(PingTimeout);
-        try
-        {
-            await provider.StatAsync(readable?.TrimEnd('/') + PingName, timeout.Token).ConfigureAwait(false);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Оренда не повертається: зламане з’єднання не має потрапити в пул.</summary>
-    void Discard()
-    {
-        lease?.Provider.Dispose();
+        var held = lease;
         lease = null;
+        return held == null ? Task.CompletedTask : Task.Run(held.Provider.Dispose);
     }
 
+    void Abandon() => _ = CloseAsync().ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+
+    /// <summary>Чекає на поточне читання, тож спершу скасуйте його.</summary>
     public async ValueTask DisposeAsync()
     {
         await gate.WaitAsync().ConfigureAwait(false);
@@ -152,15 +170,19 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
     }
 
     /// <summary>Файл міг вирости після переліку, тож межа діє на самі дані.</summary>
-    sealed class LimitedBuffer(string path, long limit) : MemoryStream
+    /// <param name="stop">Спиняє завантаження: після відмови запису бібліотека ще чекала б на решту файлу.</param>
+    sealed class LimitedBuffer(long limit, CancellationTokenSource stop) : MemoryStream
     {
-        public bool Overflowed { get; private set; }
+        volatile bool overflowed;
+
+        public bool Overflowed => overflowed;
 
         void Check(int more)
         {
             if (Position + more <= limit) return;
-            Overflowed = true;
-            throw new IOException($"{path}: файл завеликий.");
+            overflowed = true;
+            stop.Cancel();
+            throw new IOException("Файл завеликий.");
         }
 
         public override void Write(byte[] buffer, int offset, int count)

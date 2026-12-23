@@ -299,10 +299,13 @@ public sealed partial class WebDavProvider : IFileProvider, IResumableDownload
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new IOException($"{path}: сервер не відповідає.", ex);
+            throw new ConnectionLostException($"{path}: сервер не відповідає.", ex);
         }
-        catch (Exception ex) when (ex is HttpRequestException or SocketException or ObjectDisposedException
-                                       or System.Xml.XmlException)
+        catch (Exception ex) when (ConnectionLostException.IsCause(ex))
+        {
+            throw new ConnectionLostException($"{path}: {ex.InnerException?.Message ?? ex.Message}", ex);
+        }
+        catch (System.Xml.XmlException ex)
         {
             throw new IOException($"{path}: {ex.InnerException?.Message ?? ex.Message}", ex);
         }

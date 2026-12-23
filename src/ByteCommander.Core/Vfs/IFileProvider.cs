@@ -28,7 +28,8 @@ public interface IFileReader
 
 /// <summary>
 /// Віддалене джерело файлів (ADR-0001): один екземпляр — одне з’єднання, виклики по черзі.
-/// Шляхи — абсолютні шляхи на сервері з «/». Помилки — <see cref="IOException"/>.
+/// Шляхи — абсолютні шляхи на сервері з «/». Помилки — <see cref="IOException"/>, а коли це не відповідь сервера, а збій
+/// зв’язку з ним, — <see cref="ConnectionLostException"/>.
 /// </summary>
 public interface IFileProvider : IFileReader, IDisposable
 {
