@@ -14,20 +14,23 @@ namespace ByteCommander.Compare;
 /// </summary>
 public partial class FolderCompareWindow : Window
 {
-    readonly FileSource source;
+    readonly FileSources files;
     readonly TransferPreferences transfer;
     FolderEntry? root;
-    readonly Dictionary<string, bool> expanded = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, bool> expanded = new(StringComparer.Ordinal);   // на сервері «a» і «A» — різні каталоги
     List<FolderRow> rows = new();
     CancellationTokenSource? scanCts;
     int requests;
     /// <summary>Показане дерево застаріло, нове ще будується: копіювати за ним не можна.</summary>
     bool comparing;
     bool copying;
+    /// <summary>Каталоги показаного дерева і час, коли його побудовано.</summary>
+    CompareSide? comparedLeft, comparedRight;
+    DateTime comparedAt;
 
-    public FolderCompareWindow(string left, string right, FileSource source, TransferPreferences transfer)
+    public FolderCompareWindow(string left, string right, FileSources files, TransferPreferences transfer)
     {
-        this.source = source;
+        this.files = files;
         this.transfer = transfer;
         InitializeComponent();
         UiKit.ApplyWindowTheme(this);
@@ -45,11 +48,8 @@ public partial class FolderCompareWindow : Window
         _ = CompareAsync();
     }
 
-    string LeftRoot => ExactPath.NormalizeDir(LeftPath.Text);
-    string RightRoot => ExactPath.NormalizeDir(RightPath.Text);
-
     // =====================================================================
-    // Сканування
+    // Порівняння
     // =====================================================================
 
     async Task CompareAsync()
@@ -59,65 +59,122 @@ public partial class FolderCompareWindow : Window
         // і копіювання взяло б файли, яких ніхто не порівнював.
         scanCts?.Cancel();
         scanCts = null;
-        string l, r;
+        CompareSide l, r;
         try
         {
-            (l, r) = (LeftRoot, RightRoot);
+            (l, r) = (CompareSide.Parse(LeftPath.Text), CompareSide.Parse(RightPath.Text));
         }
         catch (Exception ex)
         {
             DropResult("Некоректний шлях: " + ex.Message);
             return;
         }
+        ByContentBox.IsEnabled = l.Server == null && r.Server == null;
+        if (l.Server != null && r.Server != null)
+        {
+            DropResult("Два сервери порівняти не можна: один із каталогів має бути на цьому комп’ютері.");
+            return;
+        }
+        SetComparing(true);
         StatusText.Text = "Порівняння…";
-        comparing = true;
-        var missing = !await IsFolderAsync(source, l) ? l : !await IsFolderAsync(source, r) ? r : null;
-        if (request != requests) return;   // поки перевіряли, порівняння запустили знову або вікно закрили
+        // Каталог сервера окремо не перевіряється: про відсутній чи закритий скаже перше ж читання.
+        var missing = !await ExistsAsync(l) ? l : !await ExistsAsync(r) ? r : null;
+        if (request != requests) return;   // поки перевіряли, порівняння запустили знову, зупинили або вікно закрили
         if (missing != null)
         {
-            DropResult($"Каталог не існує: {missing}");
+            DropResult($"Каталог не існує: {missing.Path}");
             return;
         }
 
         var cts = scanCts = new CancellationTokenSource();
-        Title = $"Порівняння каталогів: {l} ↔ {r}";
-        var options = new FolderCompareOptions(ByContent: ByContentBox.IsChecked == true);
+        Title = $"Порівняння каталогів: {l.Text} ↔ {r.Text}";
+        var options = new FolderCompareOptions(ByContent: ByContentBox is { IsEnabled: true, IsChecked: true });
         var progressTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        string current = "";
+        FolderCompareProgress? current = null;
+        object sync = new();
         progressTimer.Tick += (_, _) =>
         {
             // Замінене порівняння може ще чекати на диск, що не відповідає: стан нового воно не показує.
-            if (cts == scanCts) StatusText.Text = "Порівняння…  " + current;
+            if (cts != scanCts) return;
+            lock (sync)
+                if (current is { } p) StatusText.Text = $"Порівняння…  {p.Folder}  ·  порівняно: {p.Compared:N0}";
         };
         progressTimer.Start();
         try
         {
-            var result = await Task.Run(() => FolderComparer.CompareAsync(source, l, source, r, options, new NaturalNameComparer(), p => current = p, cts.Token));
+            var result = await Task.Run(async () =>
+            {
+                await using var left = Open(l);
+                await using var right = Open(r);
+                return await FolderComparer.CompareAsync(left, l.Path, right, r.Path, options, new NaturalNameComparer(),
+                    p => { lock (sync) current = p; }, cts.Token);
+            });
             if (cts != scanCts) return;
-            root = result;
+            (root, comparedLeft, comparedRight, comparedAt) = (result, l, r, DateTime.Now);
+            CopyRight.IsEnabled = CopyLeft.IsEnabled = !WithServer;
             Rebuild();
             UpdateStatus();
             List.Focus();
         }
         catch (OperationCanceledException)
         {
+            // Про зупинку вже сказано, а замінене порівняння нового не стосується.
+            if (!cts.IsCancellationRequested) DropResult("Вхід на сервер скасовано.");
+        }
+        catch (ConnectionLostException ex)
+        {
+            if (cts == scanCts) DropResult(ex.Message + (current is { Compared: > 0 } ? " Порівняння неповне." : "") + " F5 — порівняти знову.");
         }
         catch (Exception ex)
         {
-            // Помилка вже заміненого порівняння нового не стосується.
             if (cts == scanCts) DropResult("Помилка: " + ExactPath.PlainMessage(ex.Message));
         }
         finally
         {
             progressTimer.Stop();
-            if (cts == scanCts) comparing = false;
+            if (cts == scanCts)
+            {
+                scanCts = null;
+                SetComparing(false);
+            }
         }
     }
+
+    /// <summary>Вміст файлів сервера порівняння не читає, тож межа розміру нульова.</summary>
+    FileSource Open(CompareSide side) => side.Server == null ? files.Local : files.Server(side.Server, maxFileSize: 0);
+
+    async Task<bool> ExistsAsync(CompareSide side) => side.Server != null || await IsFolderAsync(files.Local, side.Path);
+
+    void SetComparing(bool on)
+    {
+        comparing = on;
+        StopButton.IsEnabled = on;
+    }
+
+    void Stop()
+    {
+        requests++;
+        scanCts?.Cancel();
+        scanCts = null;
+        SetComparing(false);
+        // Недочитане дерево не показується. Попереднє лишається, тільки якщо воно про ті самі каталоги.
+        if (root != null && IsShown(LeftPath.Text, comparedLeft) && IsShown(RightPath.Text, comparedRight))
+            StatusText.Text = $"Порівняння зупинено. Показано результат від {comparedAt:HH:mm:ss}.";
+        else DropResult("Порівняння зупинено.");
+    }
+
+    static bool IsShown(string text, CompareSide? side)
+    {
+        try { return side != null && CompareSide.Parse(text).Text == side.Text; }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or NotSupportedException) { return false; }
+    }
+
+    bool WithServer => comparedLeft?.Server != null || comparedRight?.Server != null;
 
     /// <summary>Порівняння не вдалося: попередній результат уже не відповідає шляхам у полях, тож копіювати за ним не можна.</summary>
     void DropResult(string status)
     {
-        comparing = false;
+        SetComparing(false);
         root = null;
         rows = new List<FolderRow>();
         List.ItemsSource = rows;
@@ -142,17 +199,7 @@ public partial class FolderCompareWindow : Window
 
     void UpdateStatus()
     {
-        if (root == null) return;
-        if (root.Error != null)
-        {
-            StatusText.Text = "Не вдалося прочитати: " + ExactPath.PlainMessage(root.Error);
-            return;
-        }
-        var (s, d, lo, ro, nc) = FolderComparer.Count(root);
-        StatusText.Text = root.Status == EntryStatus.Same
-            ? $"Каталоги однакові  ·  {SizeFormat.Count(s, "файл", "файли", "файлів")}"
-            : $"однакових {s}  ·  різних {d}  ·  лише зліва {lo}  ·  лише справа {ro}" + (nc > 0 ? $"  ·  не порівнювано (посилань) {nc}" : "") +
-              (ByContentBox.IsChecked == true ? "  ·  порівняно за вмістом" : "  ·  порівняно за розміром і датою");
+        if (root != null) StatusText.Text = CompareSummary.Of(root, ByContentBox is { IsEnabled: true, IsChecked: true });
     }
 
     // =====================================================================
@@ -172,7 +219,7 @@ public partial class FolderCompareWindow : Window
         {
             if (onlyDiffs && e.Status == EntryStatus.Same) return;
             bool open = e.IsDirectory && IsExpanded(e);
-            list.Add(new FolderRow { Entry = e, Depth = depth, Expanded = open });
+            list.Add(new FolderRow { Entry = e, Depth = depth, Expanded = open, LeftOnServer = comparedLeft?.Server != null, RightOnServer = comparedRight?.Server != null });
             if (open) foreach (var c in e.Children) Add(c, depth + 1);
         }
         foreach (var c in root.Children) Add(c, 0);
@@ -234,6 +281,7 @@ public partial class FolderCompareWindow : Window
     {
         if (row is { LeftPath: { } l, RightPath: { } r })
             new TextCompareWindow(l, r) { Owner = this }.Show();
+        else if (row.Entry is { Left: not null, Right: not null }) StatusText.Text = "Один із файлів на сервері: щоб порівняти вміст, спершу скопіюйте його (F5 у панелі).";
         else StatusText.Text = "Файл є лише з одного боку — порівнювати нема з чим.";
     }
 
@@ -259,7 +307,12 @@ public partial class FolderCompareWindow : Window
             StatusText.Text = "Дочекайтеся завершення порівняння.";
             return;
         }
-        var copy = new CompareCopy(source, root, List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry), toRight);
+        if (WithServer)
+        {
+            StatusText.Text = "Копіювати між сервером і цим комп’ютером з порівняння поки не можна: скористайтеся панелями.";
+            return;
+        }
+        var copy = new CompareCopy(files.Local, root, List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry), toRight);
         var plan = copy.Plan(includeNewer: false);
         if (plan.Groups.Count == 0 && plan.NewerOnTarget.Count == 0)
         {
@@ -270,7 +323,7 @@ public partial class FolderCompareWindow : Window
         copying = true;
         try
         {
-            if (CompareCopyPrompt.Ask(this, toRight, source.Display(copy.From), source.Display(copy.To), plan) is not { } includeNewer) return;
+            if (CompareCopyPrompt.Ask(this, toRight, files.Local.Display(copy.From), files.Local.Display(copy.To), plan) is not { } includeNewer) return;
             if (includeNewer) plan = copy.Plan(includeNewer: true);
             if (plan.Groups.Count == 0)
             {
@@ -300,7 +353,7 @@ public partial class FolderCompareWindow : Window
             (Key.F5, ModifierKeys.None) => () => _ = CompareAsync(),
             (Key.Right, ModifierKeys.Alt) => () => _ = CopyAsync(toRight: true),
             (Key.Left, ModifierKeys.Alt) => () => _ = CopyAsync(toRight: false),
-            (Key.Escape, ModifierKeys.None) => Close,
+            (Key.Escape, ModifierKeys.None) => comparing ? Stop : Close,
             (Key.Enter, ModifierKeys.None) when !inText && row != null => () => OpenRow(row),
             (Key.Right, ModifierKeys.None) when !inText && row is { Entry.IsDirectory: true, Expanded: false } => () => Toggle(row, true),
             (Key.Left, ModifierKeys.None) when !inText && row is { Entry.IsDirectory: true, Expanded: true } => () => Toggle(row, false),
@@ -314,6 +367,7 @@ public partial class FolderCompareWindow : Window
         scanCts?.Cancel();
     }
 
+    void Stop_Click(object sender, RoutedEventArgs e) => Stop();
     async void Compare_Click(object sender, RoutedEventArgs e) => await CompareAsync();
     async void ByContent_Click(object sender, RoutedEventArgs e) => await CompareAsync();
     void OnlyDiffs_Click(object sender, RoutedEventArgs e) => Rebuild();

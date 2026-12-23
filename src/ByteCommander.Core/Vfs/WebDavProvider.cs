@@ -7,7 +7,7 @@ namespace ByteCommander.Core.Vfs;
 /// WebDAV поверх <see cref="HttpClient"/> (ADR-0025). Символьних посилань протокол не показує, а час зміни
 /// стандартними засобами не встановлюється.
 /// </summary>
-public sealed partial class WebDavProvider : IFileProvider, IResumableDownload
+public sealed partial class WebDavProvider : IFileProvider, IResumableDownload, IApproximateTime
 {
     /// <summary>Тайм-аут запиту без передачі файлу й найбільша відповідь PROPFIND.</summary>
     internal sealed record Limits(TimeSpan Timeout, long MaxListing, int ChunkSize = 10 * 1024 * 1024);
@@ -27,6 +27,9 @@ public sealed partial class WebDavProvider : IFileProvider, IResumableDownload
     }
 
     public bool IsConnected => !disposed;
+
+    /// <summary>Після вивантаження сервер ставить час вивантаження; час джерела приймає лише Nextcloud.</summary>
+    bool IApproximateTime.IsTimeApproximate(string path) => !NextcloudAddress.TrySplit(path, out _, out _, out _);
 
     /// <param name="trustFile">Файл із відбитками сертифікатів, яким користувач довірився.</param>
     /// <exception cref="RemoteTrustException">Сертифікат не пройшов перевірку Windows і ще не прийнятий.</exception>

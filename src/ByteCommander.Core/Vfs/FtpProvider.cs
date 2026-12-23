@@ -5,7 +5,7 @@ using FluentFTP.Exceptions;
 namespace ByteCommander.Core.Vfs;
 
 /// <summary>FTP і явний FTPS через FluentFTP.</summary>
-public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableUpload
+public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableUpload, IApproximateTime
 {
     readonly AsyncFtpClient client;
 
@@ -56,6 +56,9 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
         }
         return new FtpProvider(client);
     }
+
+    /// <summary>LIST показує час без секунд, для торішніх файлів — без годин, і в поясі, якого не називає.</summary>
+    bool IApproximateTime.IsTimeApproximate(string path) => !client.Capabilities.Contains(FtpCapability.MLST);
 
     public async Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct)
     {

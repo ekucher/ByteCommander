@@ -19,6 +19,12 @@ public sealed class FileSource : IAsyncDisposable
     /// </summary>
     public bool IsRemote => connection != null;
 
+    /// <summary>
+    /// Час зміни приблизний, тож різний час не доводить, що файли різні. Для сервера відомо після першого
+    /// <see cref="ListAsync"/>; на дисках час завжди точний.
+    /// </summary>
+    public bool TimeIsApproximate => connection?.TimeIsApproximate == true;
+
     FileSource(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string, string> combine,
         Func<string, string> display, RemoteTreeReader? connection = null) =>
         (this.reader, this.openRead, this.combine, this.display, this.connection) = (reader, openRead, combine, display, connection);

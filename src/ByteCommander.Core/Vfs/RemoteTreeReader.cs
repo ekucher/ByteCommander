@@ -33,7 +33,14 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
     /// <summary>Втрата остаточна: інакше кожен наступний шлях знову чекав би на сервер, якого немає.</summary>
     ConnectionLostException? lost;
 
-    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => ReadAsync((p, token) => p.ListAsync(path, token), ct);
+    /// <summary>Відомо після першого переліку. Перепідключення цього не змінює: сервер той самий.</summary>
+    public bool TimeIsApproximate { get; private set; }
+
+    public Task<IReadOnlyList<VfsEntry>> ListAsync(string path, CancellationToken ct) => ReadAsync((p, token) =>
+    {
+        TimeIsApproximate = p is IApproximateTime time && time.IsTimeApproximate(path);
+        return p.ListAsync(path, token);
+    }, ct);
 
     public Task<VfsEntry?> StatAsync(string path, CancellationToken ct) => ReadAsync((p, token) => p.StatAsync(path, token), ct);
 

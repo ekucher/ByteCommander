@@ -143,12 +143,14 @@ static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommand
 static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
 static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
 static ByteCommander.Core.Compare.CompareCopyPlanner.PlanFiles(System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>! selected, bool includeNewerOnTarget) -> ByteCommander.Core.Compare.FileCopyPlan!
+ByteCommander.Core.Compare.CountBucket.NameConflict = 7 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.CountBucket.Uncertain = 6 -> ByteCommander.Core.Compare.CountBucket
+ByteCommander.Core.Compare.EntryStatus.NameConflict = 6 -> ByteCommander.Core.Compare.EntryStatus
+ByteCommander.Core.Compare.EntryStatus.Uncertain = 5 -> ByteCommander.Core.Compare.EntryStatus
 ByteCommander.Core.Search.SearchEngine.FileContainsAsync(ByteCommander.Core.Vfs.FileSource! source, string! path, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<bool>!
 ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Action<ByteCommander.Core.Search.SearchSkip!>! skipped, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!
-ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!
 ByteCommander.Core.Search.SearchEngine.SearchEngine(System.Collections.Generic.IReadOnlyList<System.Text.Encoding!>! legacyEncodings) -> void
 ByteCommander.Core.Search.SearchProgress
-ByteCommander.Core.Search.SearchProgress.Deconstruct(out int Scanned) -> void
 ByteCommander.Core.Search.SearchProgress.Deconstruct(out int Scanned, out string! Folder, out long Downloaded) -> void
 ByteCommander.Core.Search.SearchProgress.Downloaded.get -> long
 ByteCommander.Core.Search.SearchProgress.Downloaded.init -> void
@@ -156,7 +158,6 @@ ByteCommander.Core.Search.SearchProgress.Equals(ByteCommander.Core.Search.Search
 ByteCommander.Core.Search.SearchProgress.Scanned.get -> int
 ByteCommander.Core.Search.SearchProgress.Scanned.init -> void
 ByteCommander.Core.Search.SearchProgress.SearchProgress() -> void
-ByteCommander.Core.Search.SearchProgress.SearchProgress(int Scanned) -> void
 override ByteCommander.Core.Search.SearchProgress.GetHashCode() -> int
 static ByteCommander.Core.Search.SearchProgress.operator !=(ByteCommander.Core.Search.SearchProgress left, ByteCommander.Core.Search.SearchProgress right) -> bool
 static ByteCommander.Core.Search.SearchProgress.operator ==(ByteCommander.Core.Search.SearchProgress left, ByteCommander.Core.Search.SearchProgress right) -> bool
@@ -192,8 +193,24 @@ static ByteCommander.Core.Compare.EntryStatusInfo.operator !=(ByteCommander.Core
 static ByteCommander.Core.Compare.EntryStatusInfo.operator ==(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
 static ByteCommander.Core.Compare.FolderCompareOptions.operator !=(ByteCommander.Core.Compare.FolderCompareOptions? left, ByteCommander.Core.Compare.FolderCompareOptions? right) -> bool
 static ByteCommander.Core.Compare.FolderCompareOptions.operator ==(ByteCommander.Core.Compare.FolderCompareOptions? left, ByteCommander.Core.Compare.FolderCompareOptions? right) -> bool
+ByteCommander.Core.Compare.FolderCompareProgress
+ByteCommander.Core.Compare.FolderCompareProgress.Compared.get -> int
+ByteCommander.Core.Compare.FolderCompareProgress.Compared.init -> void
+ByteCommander.Core.Compare.FolderCompareProgress.Deconstruct(out string! Folder, out int Compared) -> void
+ByteCommander.Core.Compare.FolderCompareProgress.Equals(ByteCommander.Core.Compare.FolderCompareProgress other) -> bool
+~override ByteCommander.Core.Compare.FolderCompareProgress.Equals(object obj) -> bool
+ByteCommander.Core.Compare.FolderCompareProgress.Folder.get -> string!
+ByteCommander.Core.Compare.FolderCompareProgress.Folder.init -> void
+ByteCommander.Core.Compare.FolderCompareProgress.FolderCompareProgress() -> void
+ByteCommander.Core.Compare.FolderCompareProgress.FolderCompareProgress(string! Folder, int Compared) -> void
+override ByteCommander.Core.Compare.FolderCompareProgress.GetHashCode() -> int
+~override ByteCommander.Core.Compare.FolderCompareProgress.ToString() -> string
+static ByteCommander.Core.Compare.FolderCompareProgress.operator !=(ByteCommander.Core.Compare.FolderCompareProgress left, ByteCommander.Core.Compare.FolderCompareProgress right) -> bool
+static ByteCommander.Core.Compare.FolderCompareProgress.operator ==(ByteCommander.Core.Compare.FolderCompareProgress left, ByteCommander.Core.Compare.FolderCompareProgress right) -> bool
+static ByteCommander.Core.Compare.FolderComparer.CompareAsync(ByteCommander.Core.Vfs.FileSource! left, string! leftRoot, ByteCommander.Core.Vfs.FileSource! right, string! rightRoot, ByteCommander.Core.Compare.FolderCompareOptions! options, System.Collections.Generic.IComparer<string!>! naturalOrder, System.Action<ByteCommander.Core.Compare.FolderCompareProgress>? progress, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Compare.FolderEntry!>!
 static ByteCommander.Core.Compare.FolderComparer.CompareAsync(ByteCommander.Core.Vfs.FileSource! left, string! leftRoot, ByteCommander.Core.Vfs.FileSource! right, string! rightRoot, ByteCommander.Core.Compare.FolderCompareOptions! options, System.Collections.Generic.IComparer<string!>! naturalOrder, System.Action<string!>? progress, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Compare.FolderEntry!>!
 static ByteCommander.Core.Compare.FolderComparer.Count(ByteCommander.Core.Compare.FolderEntry! root) -> (int same, int different, int leftOnly, int rightOnly, int notCompared)
+static ByteCommander.Core.Compare.FolderComparer.CountBy(ByteCommander.Core.Compare.FolderEntry! root) -> System.Collections.Generic.IReadOnlyDictionary<ByteCommander.Core.Compare.CountBucket, int>!
 ByteCommander.Core.Vfs.ConnectionLease
 ByteCommander.Core.Vfs.ConnectionLease.Dispose() -> void
 ByteCommander.Core.Vfs.ConnectionLease.Provider.get -> ByteCommander.Core.Vfs.IFileProvider!
@@ -694,6 +711,7 @@ ByteCommander.Core.Operations.TransferPool.TransferPool(ByteCommander.Core.Opera
 ByteCommander.Core.Operations.TransferPool.WaitSlot() -> bool
 ByteCommander.Core.Vfs.ConnectionManager.TryRentExtraAsync(ByteCommander.Core.Vfs.VfsPath! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.ConnectionLease?>!
 ByteCommander.Core.Vfs.FileSource.IsRemote.get -> bool
+ByteCommander.Core.Vfs.FileSource.TimeIsApproximate.get -> bool
 ByteCommander.Core.Vfs.FtpProvider.AppendAsync(System.IO.Stream! source, string! path, long offset, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Vfs.FtpProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Vfs.IResumableDownload

@@ -13,7 +13,7 @@ sealed partial class FileCommands
     static readonly HashSet<string> NotOnServer =
     [
         "archive.pack", "archive.unpack", "clipboard.copy", "clipboard.cut", "compare.files",
-        "compare.folders", "file.properties", "panel.folder.properties", "panel.context.menu", "terminal.open", "explorer.open",
+        "file.properties", "panel.folder.properties", "panel.context.menu", "terminal.open", "explorer.open",
     ];
 
     /// <summary>Редагування, зміни з яких ще не на сервері.</summary>
@@ -31,8 +31,7 @@ sealed partial class FileCommands
             if (!NotOnServer.Contains(id)) continue;
             actions[id] = () =>
             {
-                bool blocked = IsRemote(active().CurrentPath) || (id == "compare.folders" && IsRemote(other().CurrentPath));
-                if (blocked) showToast("На сервері ця дія недоступна: спершу скопіюйте файли (F5)");
+                if (IsRemote(active().CurrentPath)) showToast("На сервері ця дія недоступна: спершу скопіюйте файли (F5)");
                 else run();
             };
         }
