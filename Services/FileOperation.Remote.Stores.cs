@@ -18,8 +18,8 @@ public sealed partial class FileOperation
         public readonly CancellationToken Ct = ct;
         public readonly string Probe = $".bcprobe.{Guid.NewGuid():N}.bctmp";
         public Node? ProbeDir;
-        /// <summary>Записане цією операцією.</summary>
-        public readonly HashSet<string> Written = new(StringComparer.Ordinal);
+        /// <summary>Записане цією операцією → каталог, з якого воно взяте.</summary>
+        public readonly Dictionary<string, string> Written = new(StringComparer.Ordinal);
         /// <summary>Вміст віддалених каталогів призначення: щоб не перелічувати їх для кожного файлу.</summary>
         public readonly Dictionary<string, Dictionary<string, VfsEntry>> Targets = new(StringComparer.Ordinal);
         public readonly Dictionary<string, bool> IgnoresCase = new(StringComparer.Ordinal);
