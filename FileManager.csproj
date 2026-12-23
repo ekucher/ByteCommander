@@ -10,7 +10,7 @@
     <RootNamespace>ByteCommander</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.6.3</Version>
+    <Version>0.6.4</Version>
     <Product>Byte Commander</Product>
     <Authors>ekucher</Authors>
     <Copyright>Copyright (c) 2026 ekucher. MIT License.</Copyright>
