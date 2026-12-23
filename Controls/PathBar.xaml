@@ -21,6 +21,10 @@
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Cursor="IBeam"
                 MouseLeftButtonDown="PathBorder_MouseLeftButtonDown" ToolTip="Клацніть, щоб ввести шлях (Ctrl+L)">
             <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
                 <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" Margin="2,0">
                     <StackPanel x:Name="CrumbPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
@@ -28,6 +32,8 @@
                 <TextBox x:Name="PathBox" Visibility="Collapsed" BorderThickness="0" Background="Transparent"
                          VerticalContentAlignment="Center" Padding="6,3"
                          KeyDown="PathBox_KeyDown" LostKeyboardFocus="PathBox_LostKeyboardFocus"/>
+                <Button x:Name="StarButton" Grid.Column="1" Style="{StaticResource CrumbButton}" Click="StarButton_Click"
+                        Focusable="False" Cursor="Hand" FontFamily="{StaticResource IconFont}"/>
             </Grid>
         </Border>
         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

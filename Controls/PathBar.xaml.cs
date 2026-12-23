@@ -27,6 +27,10 @@ public partial class PathBar : UserControl
     public event Action? FocusListRequested;
     /// <summary>У меню дисків вибрано «Підключитися до сервера».</summary>
     public event Action? ConnectRequested;
+    /// <summary>Чи є каталог серед швидких; задає вікно.</summary>
+    public Func<string, bool> IsBookmarked { get; set; } = _ => false;
+    /// <summary>Натиснуто зірочку: додати цей каталог до швидких або прибрати.</summary>
+    public event Action<string>? BookmarkToggled;
     /// <summary>Збережені підключення для меню дисків.</summary>
     public Func<IReadOnlyList<Dialogs.SavedConnection>>? SavedConnections { get; set; }
 
@@ -72,8 +76,22 @@ public partial class PathBar : UserControl
         }
         CrumbScroll.UpdateLayout();
         CrumbScroll.ScrollToRightEnd();
+        UpdateStar();
         UpdateFree();
     }
+
+    /// <summary>Зафарбована зірочка — каталог уже серед швидких.</summary>
+    public void UpdateStar()
+    {
+        bool has = IsBookmarked(CurrentPath());
+        var title = has ? "Прибрати зі швидких каталогів" : "Додати до швидких каталогів";
+        StarButton.Content = has ? "\uE735" : "\uE734";
+        StarButton.ToolTip = title + " (Ctrl+Shift+D)";
+        System.Windows.Automation.AutomationProperties.SetName(StarButton, title);
+        StarButton.SetResourceReference(ForegroundProperty, has ? ThemeKeys.AccentBrush : ThemeKeys.TextDimBrush);
+    }
+
+    void StarButton_Click(object sender, RoutedEventArgs e) => BookmarkToggled?.Invoke(CurrentPath());
 
     /// <summary>Диск, для якого показано вільне місце.</summary>
     string freeRoot = "";
