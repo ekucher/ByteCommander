@@ -421,7 +421,7 @@ public partial class MainWindow : Window
     }
 
     void OpenFolderCompare(string left, string right) =>
-        new Compare.FolderCompareWindow(left, right, Transfer) { Owner = this }.Show();
+        new Compare.FolderCompareWindow(left, right, files.Local, Transfer) { Owner = this }.Show();
 
     public void GoToFile(string path)
     {

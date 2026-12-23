@@ -193,7 +193,7 @@ public sealed class SearchWindow : Window
             flush.Stop();
             Flush();
             Finish();
-            var prefix = t.IsFaulted ? "Помилка: " + ExactPath.PlainText(t.Exception!.GetBaseException().Message) + ". "
+            var prefix = t.IsFaulted ? "Помилка: " + ExactPath.PlainMessage(t.Exception!.GetBaseException().Message) + ". "
                 : token.IsCancellationRequested ? "Зупинено. " : "Готово. ";
             status.Text = prefix + StatusLine();
             if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;

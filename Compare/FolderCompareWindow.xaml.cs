@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using ByteCommander.Core.Compare;
+using ByteCommander.Core.Vfs;
 using ByteCommander.Platform.Windows;
 using ByteCommander.Services;
 
@@ -30,7 +31,7 @@ public sealed class FolderRow : INotifyPropertyChanged
         {
             var common = ShellIcons.Get(Entry.Name, Entry.IsDirectory);
             if (Entry.IsDirectory || (Entry.Left ?? Entry.Right) is not { } file || !ShellIcons.IsPerFile(Path.GetExtension(file.Name))) return common;
-            ownIcon ??= new OwnIcon(file.FullName, () => PropertyChanged?.Invoke(this, new(nameof(Icon))), OwnIconLoader.Shared);
+            ownIcon ??= new OwnIcon((LeftPath ?? RightPath)!, () => PropertyChanged?.Invoke(this, new(nameof(Icon))), OwnIconLoader.Shared);
             return ownIcon.Image ?? common;
         }
     }
@@ -41,6 +42,10 @@ public sealed class FolderRow : INotifyPropertyChanged
     public string RightSize => Size(Entry.Right);
     public string LeftDate => Date(Entry.Left);
     public string RightDate => Date(Entry.Right);
+
+    /// <summary>Точний шлях файлу з кожного боку — для вікон і оболонки, які префікса <c>\\?\</c> самі не додають.</summary>
+    public string? LeftPath => Entry.LeftPath is { } path ? ExactPath.Exact(path) : null;
+    public string? RightPath => Entry.RightPath is { } path ? ExactPath.Exact(path) : null;
 
     public bool IsLink => Entry.IsLink;
 
@@ -57,18 +62,15 @@ public sealed class FolderRow : INotifyPropertyChanged
                 : Entry.IsDirectory ? info.DirectoryText : info.Text;
             if (Entry.Status == EntryStatus.Different && !Entry.IsDirectory)
                 text += Entry.LeftNewer ? " — лівий новіший" : Entry.RightNewer ? " — правий новіший" : "";
-            return text + (Entry.Error != null ? $" ({Entry.Error})" : "");
+            return text + (Entry.Error != null ? $" ({ExactPath.PlainMessage(Entry.Error)})" : "");
         }
     }
 
-    static string Size(FileSystemInfo? f) => f switch
-    {
-        null => "",
-        FileInfo fi => SizeFormat.FormatSize(fi.Length),
-        _ => "<DIR>",
-    };
+    static string Size(VfsEntry? f) => f == null ? "" : f.IsDirectory ? "<DIR>" : SizeFormat.FormatSize(f.Size);
 
-    static string Date(FileSystemInfo? f) => f == null ? "" : f.LastWriteTime.ToString("dd.MM.yyyy HH:mm");
+    /// <summary>Невідомий час показується початком відліку Windows — так його завжди віддавала файлова система.</summary>
+    static string Date(VfsEntry? f) => f == null ? ""
+        : (f.ModifiedUtc == default ? DateTime.FromFileTimeUtc(0) : f.ModifiedUtc).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 }
 
 /// <summary>
@@ -77,14 +79,17 @@ public sealed class FolderRow : INotifyPropertyChanged
 /// </summary>
 public partial class FolderCompareWindow : Window
 {
+    readonly FileSource source;
     readonly TransferPreferences transfer;
     FolderEntry? root;
     readonly Dictionary<string, bool> expanded = new(StringComparer.OrdinalIgnoreCase);
     List<FolderRow> rows = new();
     CancellationTokenSource? scanCts;
+    int requests;
 
-    public FolderCompareWindow(string left, string right, TransferPreferences transfer)
+    public FolderCompareWindow(string left, string right, FileSource source, TransferPreferences transfer)
     {
+        this.source = source;
         this.transfer = transfer;
         InitializeComponent();
         UiKit.ApplyWindowTheme(this);
@@ -121,13 +126,20 @@ public partial class FolderCompareWindow : Window
             StatusText.Text = "Некоректний шлях: " + ex.Message;
             return;
         }
-        if (!Directory.Exists(l) || !Directory.Exists(r))
+        int request = ++requests;
+        // Попереднє порівняння скасовано ще до перевірки каталогів: інакше його результат з'явився б під новими шляхами,
+        // і копіювання взяло б файли, яких ніхто не порівнював.
+        scanCts?.Cancel();
+        scanCts = null;
+        StatusText.Text = "Порівняння…";
+        var missing = !await IsFolderAsync(source, l) ? l : !await IsFolderAsync(source, r) ? r : null;
+        if (request != requests) return;   // поки перевіряли, порівняння запустили знову або вікно закрили
+        if (missing != null)
         {
-            StatusText.Text = $"Каталог не існує: {(Directory.Exists(l) ? r : l)}";
+            StatusText.Text = $"Каталог не існує: {missing}";
             return;
         }
 
-        scanCts?.Cancel();
         var cts = scanCts = new CancellationTokenSource();
         Title = $"Порівняння каталогів: {l} ↔ {r}";
         var options = new FolderCompareOptions(ByContent: ByContentBox.IsChecked == true);
@@ -137,7 +149,7 @@ public partial class FolderCompareWindow : Window
         progressTimer.Start();
         try
         {
-            var result = await Task.Run(() => FolderComparer.Compare(l, r, options, cts.Token, p => current = p));
+            var result = await Task.Run(() => FolderComparer.CompareAsync(source, l, source, r, options, new NaturalNameComparer(), p => current = p, cts.Token));
             if (cts != scanCts) return;
             root = result;
             Rebuild();
@@ -149,11 +161,28 @@ public partial class FolderCompareWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Помилка: " + ex.Message;
+            // Помилка вже заміненого порівняння нового не стосується.
+            if (cts == scanCts) StatusText.Text = "Помилка: " + ExactPath.PlainMessage(ex.Message);
         }
         finally
         {
             progressTimer.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Чи є такий каталог. Як і <see cref="System.IO.Directory.Exists(string)"/>, не розрізняє «немає», «немає доступу» й «це не шлях
+    /// цього джерела» (сервер без шари, sftp://): користувач бачить те саме повідомлення.
+    /// </summary>
+    internal static async Task<bool> IsFolderAsync(FileSource source, string path)
+    {
+        try
+        {
+            return await source.StatAsync(path, CancellationToken.None) is { IsDirectory: true };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
         }
     }
 
@@ -244,8 +273,8 @@ public partial class FolderCompareWindow : Window
 
     void OpenFiles(FolderRow row)
     {
-        if (row.Entry.Left is FileInfo l && row.Entry.Right is FileInfo r)
-            new TextCompareWindow(l.FullName, r.FullName) { Owner = this }.Show();
+        if (row is { LeftPath: { } l, RightPath: { } r })
+            new TextCompareWindow(l, r) { Owner = this }.Show();
         else StatusText.Text = "Файл є лише з одного боку — порівнювати нема з чим.";
     }
 
@@ -313,7 +342,11 @@ public partial class FolderCompareWindow : Window
         });
     }
 
-    void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e) => scanCts?.Cancel();
+    void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        requests++;
+        scanCts?.Cancel();
+    }
 
     async void Compare_Click(object sender, RoutedEventArgs e) => await CompareAsync();
     async void ByContent_Click(object sender, RoutedEventArgs e) => await CompareAsync();

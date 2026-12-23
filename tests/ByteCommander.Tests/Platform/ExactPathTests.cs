@@ -26,14 +26,6 @@ public sealed class ExactPathTests
     public void ParentForNewName_DriveRoot_Throws() =>
         Assert.ThrowsAny<Exception>(() => ExactPath.ParentForNewName(@"C:\"));
 
-    // ----- PlainText -----
-
-    [Theory]
-    [InlineData(@"Access to the path '\\?\C:\a.\b' is denied.", @"Access to the path 'C:\a.\b' is denied.")]
-    [InlineData(@"Шлях не знайдено. : '\\?\UNC\srv\share\d'", @"Шлях не знайдено. : '\\srv\share\d'")]
-    [InlineData("Диск не готовий.", "Диск не готовий.")]
-    public void PlainText_ShowsPathsWithoutDevicePrefix(string message, string expected) => Assert.Equal(expected, ExactPath.PlainText(message));
-
     // ----- DirectoryName -----
 
     [Theory]
@@ -87,6 +79,12 @@ public sealed class ExactPathTests
         Assert.Equal(exact, ExactPath.Exact(path));
         Assert.Equal(plain, ExactPath.Plain(path));
     }
+
+    [Theory]
+    [InlineData(@"Access to the path '\\?\C:\a.\b' is denied.", @"Access to the path 'C:\a.\b' is denied.")]
+    [InlineData(@"'\\?\UNC\srv\sh\x'; '\\?\D:\y'", @"'\\srv\sh\x'; 'D:\y'")]
+    [InlineData("Диск не готовий.", "Диск не готовий.")]
+    public void PlainMessage_NamesPathsWithoutThePrefix(string message, string shown) => Assert.Equal(shown, ExactPath.PlainMessage(message));
 
     public static TheoryData<string, bool, string, string> LongPaths()
     {

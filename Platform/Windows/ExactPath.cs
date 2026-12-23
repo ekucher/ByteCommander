@@ -38,8 +38,9 @@ public static class ExactPath
         : path.StartsWith(DevicePrefix, StringComparison.Ordinal) ? path[DevicePrefix.Length..]
         : path;
 
-    /// <summary>Повідомлення системи, у якому шляхи — без префікса <c>\\?\</c>.</summary>
-    public static string PlainText(string message) => message.Replace(UncDevicePrefix, @"\\").Replace(DevicePrefix, "");
+    /// <summary>Текст помилки системи без префікса <c>\\?\</c> у шляхах, які вона назвала: користувач такого шляху не вводив.</summary>
+    public static string PlainMessage(string message) =>
+        message.Replace(UncDevicePrefix, @"\\", StringComparison.OrdinalIgnoreCase).Replace(DevicePrefix, "", StringComparison.Ordinal);
 
     /// <summary>Каталог, у якому лежить <paramref name="path"/>, у вигляді, придатному для побудови нового імені.</summary>
     public static string ParentForNewName(string path)

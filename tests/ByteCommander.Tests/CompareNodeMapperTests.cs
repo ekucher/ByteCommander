@@ -1,11 +1,15 @@
 using ByteCommander.Compare;
 using ByteCommander.Core.Compare;
+using ByteCommander.Core.Vfs;
 
 namespace ByteCommander.Tests;
 
 public sealed class CompareNodeMapperTests
 {
-    static FolderEntry Entry(string rel, bool dir, EntryStatus status, FileSystemInfo? left, FileSystemInfo? right) => new()
+    static VfsEntry File(string name) => new(name, false, 1, default, false);
+    static VfsEntry Folder(string name) => new(name, true, 0, default, false);
+
+    static FolderEntry Entry(string rel, bool dir, EntryStatus status, VfsEntry? left, VfsEntry? right) => new()
     {
         Name = rel[(rel.LastIndexOf('\\') + 1)..],
         RelativePath = rel,
@@ -20,7 +24,7 @@ public sealed class CompareNodeMapperTests
     [InlineData(false)]
     public void ToNode_MapsSideDependentFields(bool toRight)
     {
-        var l = new FileInfo("l.txt");
+        var l = File("l.txt");
         var e = Entry("a\\f.txt", false, EntryStatus.Different, l, null);
         e.LeftNewer = true;
         var n = CompareNodeMapper.ToNode(e, toRight);
@@ -33,10 +37,10 @@ public sealed class CompareNodeMapperTests
     [Fact]
     public void ToNode_SameAndNotCompared_DoNotDiffer_AndErrorMarksDirectoryIncomplete()
     {
-        var f = new FileInfo("x");
+        var f = File("x");
         Assert.False(CompareNodeMapper.ToNode(Entry("s", false, EntryStatus.Same, f, f), true).Differs);
         Assert.False(CompareNodeMapper.ToNode(Entry("n", false, EntryStatus.NotCompared, f, f), true).Differs);
-        var d = Entry("d", true, EntryStatus.Different, new DirectoryInfo("d"), new DirectoryInfo("d"));
+        var d = Entry("d", true, EntryStatus.Different, Folder("d"), Folder("d"));
         d.Error = "denied";
         Assert.True(CompareNodeMapper.ToNode(d, true).Incomplete);
     }
@@ -44,8 +48,8 @@ public sealed class CompareNodeMapperTests
     [Fact]
     public void Plan_FromMappedSelection_PicksSourceDiffsAndDropsNested()
     {
-        var f = new FileInfo("x");
-        var dir = Entry("d", true, EntryStatus.Different, new DirectoryInfo("d"), new DirectoryInfo("d"));
+        var f = File("x");
+        var dir = Entry("d", true, EntryStatus.Different, Folder("d"), Folder("d"));
         var inner = Entry("d\\in.txt", false, EntryStatus.Different, f, f);
         dir.Children.Add(inner);
         var top = Entry("top.txt", false, EntryStatus.Different, f, null);
