@@ -11,8 +11,28 @@ public sealed record SearchQuery(string Root, string[] Masks, string Text, bool 
 /// <summary>Знайдений елемент. Форматування розміру й дати — справа інтерфейсу.</summary>
 public sealed record SearchHit(string Name, string Folder, string FullPath, bool IsDirectory, long Size, DateTime Modified);
 
-/// <summary>Поступ пошуку. <paramref name="Scanned"/> — скільки елементів уже переглянуто (не приріст).</summary>
-public readonly record struct SearchProgress(int Scanned);
+/// <summary>Поступ пошуку; числа — від початку, не приріст.</summary>
+/// <param name="Scanned">Скільки елементів уже переглянуто.</param>
+/// <param name="Folder">Каталог, який переглядається, у записі джерела.</param>
+/// <param name="Downloaded">Скільки байтів вмісту завантажено із сервера; для локального джерела — 0.</param>
+public readonly record struct SearchProgress(int Scanned, string Folder, long Downloaded);
+
+/// <summary>Чому пошук чогось не переглянув.</summary>
+public enum SearchSkipReason
+{
+    /// <summary>Каталог чи файл не вдалося прочитати.</summary>
+    Unreadable,
+    /// <summary>Файл більший за межу пошуку за вмістом.</summary>
+    TooLarge,
+    /// <summary>Посилання на каталог на сервері: пошук у нього не заходить.</summary>
+    Link,
+    /// <summary>Надто глибоко вкладений каталог.</summary>
+    TooDeep,
+}
+
+/// <summary>Непереглянуте: серед нього могли бути збіги. <paramref name="Path"/> — у записі джерела.</summary>
+/// <param name="Details">Текст помилки, якщо вона була.</param>
+public sealed record SearchSkip(string Path, SearchSkipReason Reason, string? Details = null);
 
 /// <summary>
 /// Пошук файлів і каталогів за маскою та (опційно) текстом у вмісті, без урахування регістру. Дерево й вміст читає
@@ -22,9 +42,7 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
 {
     public const long DefaultMaxContentBytes = 256L * 1024 * 1024;
 
-    const int BufferSize = 1 << 16;
-
-    /// <summary>У посилання на каталоги пошук заходить, тож цикл обмежує лише глибина.</summary>
+    /// <summary>У локальні посилання на каталоги пошук заходить, а WebDAV посилань не позначає, тож цикл обмежує лише глибина.</summary>
     const int MaxDepth = 64;
 
     /// <summary>ERROR_DIRECTORY: на місці каталогу вже файл, або туди веде посилання.</summary>
@@ -35,13 +53,15 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
 
     /// <summary>
     /// Лінивий перебір збігів: каталог за каталогом, вшир, у порядку джерела. <see cref="SearchHit.FullPath"/> — у записі джерела.
-    /// <paramref name="progress"/> викликається для кожного переглянутого елемента в потоці обходу.
-    /// Вкладений каталог, якого вже немає чи до якого немає доступу, пропускається; інша помилка читання зупиняє пошук.
+    /// <paramref name="progress"/> викликається для кожного переглянутого елемента, <paramref name="skipped"/> — для кожного
+    /// непереглянутого, обидва в потоці обходу. Вкладений каталог, якого вже немає чи до якого немає доступу, пропускається;
+    /// інша помилка читання зупиняє пошук, а на сервері — лише <see cref="ConnectionLostException"/>.
     /// </summary>
     public async IAsyncEnumerable<SearchHit> SearchAsync(FileSource source, SearchQuery query, Action<SearchProgress> progress,
-        [EnumeratorCancellation] CancellationToken ct)
+        Action<SearchSkip> skipped, [EnumeratorCancellation] CancellationToken ct)
     {
         int count = 0;
+        var content = new ContentSearch(source, legacyEncodings, query.Text, query.MaxContentBytes, skipped);
         var folders = new Queue<Folder>([new(query.Root, 0, false, false)]);
         while (folders.TryDequeue(out var folder))
         {
@@ -50,20 +70,26 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
             {
                 entries = await source.ListAsync(folder.Path, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (CanSkip(folder, ex))
+            catch (Exception ex) when (CanSkip(source, folder, ex))
             {
+                skipped(new(folder.Path, SearchSkipReason.Unreadable, ex.Message));
                 continue;
             }
             foreach (var entry in entries)
             {
                 ct.ThrowIfCancellationRequested();
-                progress(new SearchProgress(++count));
-                if (entry.IsDirectory && query.Recurse && folder.Depth < MaxDepth)
-                    folders.Enqueue(new(source.Combine(folder.Path, entry.Name), folder.Depth + 1, entry.IsLink, folder.ViaLink || folder.IsLink));
+                progress(new SearchProgress(++count, folder.Path, content.Downloaded));
+                if (entry.IsDirectory && query.Recurse)
+                {
+                    var child = new Folder(source.Combine(folder.Path, entry.Name), folder.Depth + 1, entry.IsLink, folder.ViaLink || folder.IsLink);
+                    if (entry.IsLink && source.IsRemote) skipped(new(child.Path, SearchSkipReason.Link));
+                    else if (child.Depth > MaxDepth) skipped(new(child.Path, SearchSkipReason.TooDeep));
+                    else folders.Enqueue(child);
+                }
                 if (!NameMask.MatchAny(query.Masks, entry.Name)) continue;
                 var path = source.Combine(folder.Path, entry.Name);
                 if (query.Text.Length > 0
-                    && (entry.IsDirectory || !await FileContainsAsync(source, path, query.Text, query.MaxContentBytes, ct).ConfigureAwait(false))) continue;
+                    && (entry.IsDirectory || !await content.IsInAsync(path, entry, ct).ConfigureAwait(false))) continue;
                 yield return new SearchHit(entry.Name, folder.Path, path, entry.IsDirectory, entry.Size, LocalTime(entry.ModifiedUtc));
             }
         }
@@ -73,8 +99,9 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
     readonly record struct Folder(string Path, int Depth, bool IsLink, bool ViaLink);
 
     /// <summary>Цикл посилань упирається в межу Windows раніше, ніж у <see cref="MaxDepth"/>; посилання, що веде саме на себе, — помилка.</summary>
-    static bool CanSkip(Folder folder, Exception error) =>
+    static bool CanSkip(FileSource source, Folder folder, Exception error) =>
         error is UnauthorizedAccessException
+        || (source.IsRemote && folder.Depth > 0 && error is IOException and not ConnectionLostException)
         || (folder.Depth > 0 && (error is DirectoryNotFoundException || error.HResult == NotDirectory))
         || (folder.ViaLink && error.HResult == TooManyLinks);
 
@@ -86,57 +113,5 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
     /// — ще застарілі кодування. Недоступний чи завеликий файл — <c>false</c>. Потік джерела має дозволяти довільний доступ.
     /// </summary>
     public Task<bool> FileContainsAsync(FileSource source, string path, string text, CancellationToken ct) =>
-        FileContainsAsync(source, path, text, DefaultMaxContentBytes, ct);
-
-    async Task<bool> FileContainsAsync(FileSource source, string path, string text, long maxBytes, CancellationToken ct)
-    {
-        try
-        {
-            // Розмір із переліку може бути застарілим, поки файл хтось пише.
-            if (await source.StatAsync(path, ct).ConfigureAwait(false) is not { } file || file.Size > maxBytes) return false;
-            var content = await source.OpenReadAsync(path, ct).ConfigureAwait(false);
-            await using (content.ConfigureAwait(false))
-            {
-                var (found, detected) = await ScanAsync(content, text, Encoding.UTF8, detectBom: true, ct).ConfigureAwait(false);
-                if (found) return true;
-                if (text.All(c => c < 128)) return false;
-                if (detected != null && (detected is not UTF8Encoding || await HasUtf8BomAsync(content, ct).ConfigureAwait(false))) return false;
-                foreach (var enc in legacyEncodings)
-                    if ((await ScanAsync(content, text, enc, detectBom: false, ct).ConfigureAwait(false)).Found) return true;
-            }
-        }
-        catch (OperationCanceledException) { throw; }
-        // Недоступний, заблокований чи пошкоджений файл не є збігом і не повинен зупиняти пошук.
-        catch (Exception) { return false; }
-        return false;
-    }
-
-    /// <summary>Шукає від початку потоку. <c>Detected</c> — кодування, яким файл прочитано; null, якщо тексту в ньому немає.</summary>
-    static async Task<(bool Found, Encoding? Detected)> ScanAsync(Stream content, string text, Encoding encoding, bool detectBom, CancellationToken ct)
-    {
-        content.Position = 0;
-        using var reader = new StreamReader(content, encoding, detectBom, BufferSize, leaveOpen: true);
-        var buf = new char[BufferSize];
-        string carry = "";
-        int n;
-        Encoding? detected = null;
-        while ((n = await reader.ReadAsync(buf.AsMemory(), ct).ConfigureAwait(false)) > 0)
-        {
-            ct.ThrowIfCancellationRequested();
-            // StreamReader змінює CurrentEncoding лише якщо знайшов BOM (UTF-8 з BOM, UTF-16, UTF-32).
-            detected = reader.CurrentEncoding;
-            var chunk = carry + new string(buf, 0, n);
-            if (chunk.Contains(text, StringComparison.OrdinalIgnoreCase)) return (true, detected);
-            int keep = Math.Min(chunk.Length, text.Length - 1);
-            carry = chunk[^keep..];
-        }
-        return (false, detected);
-    }
-
-    static async Task<bool> HasUtf8BomAsync(Stream content, CancellationToken ct)
-    {
-        var b = new byte[3];
-        content.Position = 0;
-        return await content.ReadAtLeastAsync(b, b.Length, throwOnEndOfStream: false, ct).ConfigureAwait(false) == 3 && b.AsSpan().SequenceEqual(Encoding.UTF8.Preamble);
-    }
+        new ContentSearch(source, legacyEncodings, text, DefaultMaxContentBytes, _ => { }).IsInAsync(path, null, ct);
 }

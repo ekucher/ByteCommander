@@ -13,6 +13,12 @@ public sealed class FileSource : IAsyncDisposable
     readonly Func<string, string> display;
     readonly IAsyncDisposable? connection;
 
+    /// <summary>
+    /// Читання йде з сервера: вміст файлу — ціле завантаження, а втрату зв’язку видно з <see cref="ConnectionLostException"/>,
+    /// тож будь-яка інша помилка стосується лише свого шляху.
+    /// </summary>
+    public bool IsRemote => connection != null;
+
     FileSource(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string, string> combine,
         Func<string, string> display, IAsyncDisposable? connection = null) =>
         (this.reader, this.openRead, this.combine, this.display, this.connection) = (reader, openRead, combine, display, connection);
