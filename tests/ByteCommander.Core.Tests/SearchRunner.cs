@@ -20,9 +20,6 @@ public abstract class SearchRunner
 
     public abstract Task<bool> FileContains(string path, string text, CancellationToken ct);
 
-    /// <summary>Скільки разів знайдеться файл поруч із посиланням на власний каталог.</summary>
-    public abstract int LoopLevels { get; }
-
     /// <summary>Правило точного шляху застосунку (<c>ExactPath.Exact</c>): префікс лише там, де без нього вийде сусідній об’єкт.</summary>
     protected static string Exact(string path) =>
         path.StartsWith(@"\\?\", StringComparison.Ordinal) || !path.Split('\\').Any(p => p.EndsWith('.') || p.EndsWith(' ')) ? path : LocalTemp.Raw(path);
@@ -31,9 +28,6 @@ public abstract class SearchRunner
 /// <summary>Рушій над <see cref="FileSource"/>. Решту — нормалізацію кореня й точний шлях збігу — робить вікно, тут це повторено.</summary>
 sealed class SourceSearch : SearchRunner
 {
-    /// <summary>На один менше: Windows не відкриває шлях, у якому понад 63 посилання.</summary>
-    public override int LoopLevels => 64;
-
     readonly SearchEngine engine = new(Legacy);
     readonly FileSource source = FileSource.Local(new LocalFileProvider(), LocalFileProvider.OpenReadAsync, p => p);
 

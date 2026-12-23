@@ -28,6 +28,15 @@ public sealed class SearchSourceTests
     }
 
     [Fact]
+    public async Task Link_to_a_folder_is_reported_as_skipped()
+    {
+        disk.Folders["r"] = () => [Dir("link") with { IsLink = true }, Dir("d")];
+        disk.Folders[At("r", "d")] = () => [File("f")];
+        Assert.Equal(["link", "d", "f"], (await Run()).Select(h => h.Name));
+        Assert.Equal([new SearchSkip(At("r", "link"), SearchSkipReason.Link)], skips);
+    }
+
+    [Fact]
     public async Task Failing_folder_stops_the_search_but_keeps_what_was_found()
     {
         var failure = new IOException("мережа зникла");
