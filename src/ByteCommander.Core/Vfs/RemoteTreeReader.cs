@@ -18,6 +18,9 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
 
     const int MaxReconnects = 3;
 
+    /// <summary>Скільки чекати на перелік кореня, щоб вважати сервер живим.</summary>
+    static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>З’єднання виконує виклики по черзі; закриття чекає на поточний.</summary>
     readonly SemaphoreSlim gate = new(1, 1);
     ConnectionLease? lease;
@@ -112,6 +115,8 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
                 await CloseAsync().ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
                 if (attempt < MaxAttempts && (attempt < 3 || started.Elapsed < Patience)) continue;
+                // Інші шляхи справний сервер ще віддасть: завеликий перелік чи пошкоджений файл не зупиняє всього обходу.
+                if (read && await AnswersAsync(ct).ConfigureAwait(false)) throw new IOException(failure.Message, failure);
                 // Ще нічого не прочитано: причина відмови корисніша за «зв’язок втрачено».
                 throw lost = read ? Lost(failure) : (ConnectionLostException)failure;
             }
@@ -121,6 +126,35 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
             gate.Release();
         }
     }, ct);
+
+    /// <summary>Чи відповідає сервер на новому з’єднанні; якщо так, воно лишається для наступних читань.</summary>
+    async Task<bool> AnswersAsync(CancellationToken ct)
+    {
+        lease = await connections.TryRentExtraAsync(server, ct).ConfigureAwait(false);
+        if (lease == null) return false;
+        try
+        {
+            var call = lease.Provider.ListAsync("/", ct);
+            _ = call.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            await call.WaitAsync(ProbeTimeout, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (IOException ex) when (ex is not ConnectionLostException)
+        {
+            return true;   // відмова — теж відповідь
+        }
+        catch (ConnectionLostException)
+        {
+            await CloseAsync().ConfigureAwait(false);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Abandon();
+            if (ex is TimeoutException || (ex is OperationCanceledException && !ct.IsCancellationRequested)) return false;
+            throw;
+        }
+    }
 
     ConnectionLostException Lost(Exception? cause) => new($"Зв’язок із {server.Endpoint} втрачено.", cause);
 

@@ -53,7 +53,7 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
 
     /// <summary>
     /// Лінивий перебір збігів: каталог за каталогом, вшир, у порядку джерела. <see cref="SearchHit.FullPath"/> — у записі джерела.
-    /// <paramref name="progress"/> викликається для кожного переглянутого елемента, <paramref name="skipped"/> — для кожного
+    /// <paramref name="progress"/> викликається для кожного переглянутого елемента, а під час пошуку за вмістом — і після каталогу, <paramref name="skipped"/> — для кожного
     /// непереглянутого, обидва в потоці обходу. Вкладений каталог, якого вже немає чи до якого немає доступу, пропускається;
     /// інша помилка читання зупиняє пошук, а на сервері — лише <see cref="ConnectionLostException"/>.
     /// </summary>
@@ -92,6 +92,7 @@ public sealed class SearchEngine(IReadOnlyList<Encoding> legacyEncodings)
                     && (entry.IsDirectory || !await content.IsInAsync(path, entry, ct).ConfigureAwait(false))) continue;
                 yield return new SearchHit(entry.Name, folder.Path, path, entry.IsDirectory, entry.Size, LocalTime(entry.ModifiedUtc));
             }
+            if (query.Text.Length > 0) progress(new SearchProgress(count, folder.Path, content.Downloaded));   // разом з останнім файлом
         }
     }
 

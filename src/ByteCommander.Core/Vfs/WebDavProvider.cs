@@ -308,7 +308,8 @@ public sealed partial class WebDavProvider : IFileProvider, IResumableDownload, 
         {
             throw new ConnectionLostException($"{path}: {ex.InnerException?.Message ?? ex.Message}", ex);
         }
-        catch (System.Xml.XmlException ex)
+        // Некоректною може бути й сама відповідь, і адреса в ній.
+        catch (Exception ex) when (ex is System.Xml.XmlException or FormatException)
         {
             throw new IOException($"{path}: {ex.InnerException?.Message ?? ex.Message}", ex);
         }

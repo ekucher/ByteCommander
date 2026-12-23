@@ -175,10 +175,27 @@ public sealed class FileSourceRemoteTests : IDisposable
 
         Assert.Equal("Зв’язок із sftp://u@one втрачено.", error.Message);
         Assert.All(opened, c => Assert.True(c.Disposed));
-        Assert.Equal(6, opened.Count);
+        Assert.Equal(7, opened.Count);   // шість спроб і перевірка, чи живий сервер
         // Кожен наступний шлях не чекає на сервер знову.
         Assert.Same(error, await Assert.ThrowsAsync<ConnectionLostException>(() => source.ListAsync("/", None)));
-        Assert.Equal(6, opened.Count);
+        Assert.Equal(7, opened.Count);
+    }
+
+    /// <summary>Сервер щоразу рве зв’язок на одному шляху: завеликий каталог, пошкоджений файл.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_path_that_always_breaks_does_not_lose_the_server(bool rootDenied)
+    {
+        await source.ListAsync("/", None);
+        fail = (_, _, path) => path == "/d" ? new ConnectionLostException("розрив") : path == "/" && rootDenied ? new IOException("відмова") : null;
+
+        var error = await Assert.ThrowsAsync<IOException>(() => source.ListAsync("/d", None));
+
+        Assert.Equal("розрив", error.Message);
+        int before = opened.Count;
+        Assert.Equal("вміст", await Text("/d/f"));
+        Assert.Equal(before, opened.Count);
     }
 
     /// <summary>Сервер перезапускається або ще не звільнив місця розірваного з’єднання.</summary>

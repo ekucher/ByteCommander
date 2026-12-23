@@ -106,12 +106,13 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
         var items = await client.GetListing(path, option | FtpListOption.AllFiles, ct).ConfigureAwait(false);
         if (items.Length == 0) items = await client.GetListing(path, option, ct).ConfigureAwait(false);
         // Відмову 550 FluentFTP перетворює на порожній перелік, а дехто з серверів так відповідає й на порожній каталог.
-        if (items.Length == 0 && client.LastReply is { Code: "550", Message: { } reason } && IsDenied(reason)) throw new IOException($"{path}: {reason}");
+        // vsftpd про каталог, який заборонено читати, каже «226 … (but failed to open directory)».
+        if (items.Length == 0 && client.LastReply is { Message: { } reason } && IsDenied(reason)) throw new IOException($"{path}: {reason}");
         return items;
     }
 
     internal static bool IsDenied(string reason) =>
-        reason.Contains("denied", StringComparison.OrdinalIgnoreCase) || reason.Contains("permi", StringComparison.OrdinalIgnoreCase);
+        reason.Contains("failed to open", StringComparison.OrdinalIgnoreCase) || reason.Contains("denied", StringComparison.OrdinalIgnoreCase) || reason.Contains("permi", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Перенос рядка в шляху дав би серверу другу команду.</summary>
     static void Check(string path)
@@ -214,7 +215,7 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
             }
             catch (Exception ex)
             {
-                throw new IOException($"{to}: заміна не вдалася, попередній файл лишився як {backup}. {ex.Message}", failure);
+                throw new ReplaceFailedException(to, backup, ex, failure);
             }
             throw;
         }
@@ -240,6 +241,10 @@ public sealed class FtpProvider : IFileProvider, IResumableDownload, IResumableU
         try
         {
             await action().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is ReplaceFailedException or ConnectionLostException)
+        {
+            throw;
         }
         // Після обриву FluentFTP звертається до вже закритого з'єднання й кидає ще й ці два.
         catch (Exception ex) when (ex is NullReferenceException or InvalidOperationException || ConnectionLostException.IsCause(ex))

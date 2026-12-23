@@ -27,4 +27,24 @@ public sealed class ResultFeedTests
         Assert.Equal(Enumerable.Range(0, count), list);
         Assert.Equal(batches, moves);
     }
+
+    /// <summary>Після завершення пошуку показувалася лише одна порція, решта губилася.</summary>
+    [Theory]
+    [InlineData(false, 7000)]
+    [InlineData(true, 4000)]
+    public async Task The_rest_is_shown_after_the_search_until_stopped(bool stop, int shown)
+    {
+        var feed = new ResultFeed<int>();
+        for (int i = 0; i < 7000; i++) feed.Enqueue(i);
+        var list = new List<int>();
+        using var cts = new CancellationTokenSource();
+
+        await ResultFeed<int>.DrainAsync(() => feed.MoveTo(list), () =>
+        {
+            if (stop) cts.Cancel();
+            return Task.CompletedTask;
+        }, cts.Token);
+
+        Assert.Equal(shown, list.Count);
+    }
 }

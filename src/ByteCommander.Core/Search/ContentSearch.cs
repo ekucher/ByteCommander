@@ -24,7 +24,7 @@ sealed class ContentSearch(FileSource source, IReadOnlyList<Encoding> legacyEnco
                 skipped(new(path, SearchSkipReason.TooLarge));
                 return false;
             }
-            if (source.IsRemote && file.Size == 0) return false;
+            // Нуль із сервера — це й порожній файл, і невідомий розмір (WebDAV без довжини, посилання на недоступне), тож читається.
             var content = await source.OpenReadAsync(path, ct).ConfigureAwait(false);
             await using (content.ConfigureAwait(false))
             {

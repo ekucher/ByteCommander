@@ -42,6 +42,12 @@ public sealed class SearchOnServerTests : IDisposable
         public Dictionary<string, IOException> Failures { get; } = [];
         public bool Lost { get; set; }
         public Action<string> Listing { get; set; } = _ => { };
+        public Action<string> Downloading { get; set; } = _ => { };
+
+        public bool HideSizes { get; set; }
+
+        async Task<IReadOnlyList<VfsEntry>> WithoutSizes(string path, CancellationToken ct) =>
+            (await ListAsync(path, ct)).Select(e => e with { Size = 0 }).ToList();
 
         void Check(string path)
         {
@@ -53,7 +59,7 @@ public sealed class SearchOnServerTests : IDisposable
         {
             Listing(path);
             Check(path);
-            return ListAsync(path, ct);
+            return HideSizes ? WithoutSizes(path, ct) : ListAsync(path, ct);
         }
 
         Task<VfsEntry?> IFileReader.StatAsync(string path, CancellationToken ct)
@@ -65,6 +71,7 @@ public sealed class SearchOnServerTests : IDisposable
         Task IFileReader.DownloadAsync(string path, Stream destination, CancellationToken ct)
         {
             Downloads.Add(path);
+            Downloading(path);
             Check(path);
             return DownloadAsync(path, destination, ct);
         }
@@ -97,7 +104,7 @@ public sealed class SearchOnServerTests : IDisposable
         Assert.Equal(new SearchProgress(3, "/d", 0), progress);
     }
 
-    /// <summary>Файл перевіряється в усіх кодуваннях за одне завантаження; порожній і завеликий не завантажуються.</summary>
+    /// <summary>Файл перевіряється в усіх кодуваннях за одне завантаження; завеликий не завантажується.</summary>
     [Fact]
     public async Task Content_is_downloaded_once_and_only_when_it_can_match()
     {
@@ -110,9 +117,36 @@ public sealed class SearchOnServerTests : IDisposable
 
         Assert.Equal(["/1"], await Run("ГОЛКА"));
 
-        Assert.Equal(["/1", "/4"], store.Downloads);
+        Assert.Equal(["/1", "/2", "/4"], store.Downloads);   // нульовий розмір може означати невідомий
         Assert.Equal([new SearchSkip("/3", SearchSkipReason.TooLarge)], skips);
-        Assert.Equal(cyrillic.Length, progress.Downloaded);   // останній поступ — перед завантаженням «/4»
+        Assert.Equal(cyrillic.Length + "інше"u8.Length, progress.Downloaded);
+    }
+
+    /// <summary>WebDAV може не повідомити довжини, а посилання на недоступне має нульову.</summary>
+    [Fact]
+    public async Task File_of_unknown_size_is_not_silently_missed()
+    {
+        store.File("/f", "голка");
+        store.File("/link", "голка");
+        store.Failures["/link"] = new IOException("немає доступу");
+        store.HideSizes = true;
+
+        Assert.Equal(["/f"], await Run("голка"));
+
+        Assert.Equal([new SearchSkip("/link", SearchSkipReason.Unreadable, "немає доступу")], skips);
+    }
+
+    /// <summary>Перерваний раз перелік повторюється цілком: ні пропусків, ні дублів.</summary>
+    [Fact]
+    public async Task A_folder_broken_once_is_read_again()
+    {
+        store.Folder("/d");
+        store.File("/d/f");
+        int left = 1;
+        store.Listing = path => { if (path == "/d" && left-- > 0) throw new ConnectionLostException("розрив"); };
+
+        Assert.Equal(["/d", "/d/f"], await Run());
+        Assert.Empty(skips);
     }
 
     [Fact]
@@ -146,7 +180,7 @@ public sealed class SearchOnServerTests : IDisposable
         store.File("/f", "голка");
         store.Folder("/d");
         store.File("/d/g", "голка");
-        store.Listing = path => store.Lost = path == "/d";
+        store.Listing = path => store.Lost |= path == "/d";
         var found = new List<string>();
 
         await Assert.ThrowsAsync<ConnectionLostException>(() => Run(text, "?", found));
@@ -161,8 +195,21 @@ public sealed class SearchOnServerTests : IDisposable
     public async Task Connection_lost_during_a_download_is_not_a_miss()
     {
         store.File("/f", "голка");
-        store.Failures["/f"] = new ConnectionLostException("розрив");
+        store.Downloading = path => store.Lost |= path == "/f";
         await Assert.ThrowsAsync<ConnectionLostException>(() => Run("голка"));
+    }
+
+    /// <summary>Сервер рве зв’язок щоразу на тому самому файлі, а решту віддає: пропуск, а не кінець пошуку.</summary>
+    [Fact]
+    public async Task File_that_always_breaks_is_skipped_and_reported()
+    {
+        store.File("/f", "голка");
+        store.File("/g", "голка");
+        store.Failures["/f"] = new ConnectionLostException("розрив");
+
+        Assert.Equal(["/g"], await Run("голка"));
+
+        Assert.Equal([new SearchSkip("/f", SearchSkipReason.Unreadable, "розрив")], skips);
     }
 
     [Fact]

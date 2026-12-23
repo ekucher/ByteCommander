@@ -213,6 +213,7 @@ public sealed class SearchWindow : Window
         flush.Start();
 
         string outcome;
+        bool failed = false;
         try
         {
             await using var source = server == null ? files.Local : files.Server(server, maxBytes);
@@ -220,14 +221,14 @@ public sealed class SearchWindow : Window
             outcome = "Готово. ";
         }
         catch (OperationCanceledException) when (server != null) { outcome = "Вхід на сервер скасовано. "; }
-        catch (ConnectionLostException ex) { outcome = ex.Message + (scanned > 0 ? " Результат неповний. " : " "); }
+        catch (ConnectionLostException ex) { failed = true; outcome = ex.Message + (scanned > 0 ? " Результат неповний. " : " "); }
         catch (OperationCanceledException) { outcome = "Помилка: система перервала читання. "; }
-        catch (Exception ex) { outcome = "Помилка: " + ExactPath.PlainMessage(ex.Message).TrimEnd('.') + ". "; }
+        catch (Exception ex) { failed = true; outcome = "Помилка: " + ExactPath.PlainMessage(ex.Message).TrimEnd('.') + ". "; }
         sw.Stop();
         flush.Stop();
         // Рушій знаходить швидше, ніж список приймає: решту дописати порціями, не зупиняючи вікна.
-        while (Flush() && !token.IsCancellationRequested) await Dispatcher.Yield(DispatcherPriority.Background);
-        if (token.IsCancellationRequested) outcome = "Зупинено. ";
+        await ResultFeed<SearchHit>.DrainAsync(Flush, async () => await Dispatcher.Yield(DispatcherPriority.Background), token);
+        if (token.IsCancellationRequested && !failed) outcome = "Зупинено. ";
         Finish();
         status.Text = outcome + StatusLine();
         if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
@@ -246,7 +247,8 @@ public sealed class SearchWindow : Window
     bool TryReadServer(string typed, out VfsPath? server, out long maxBytes)
     {
         (server, maxBytes) = (null, 0);
-        if (!int.TryParse(limit.Text, out int mb) || mb is < 1 or > MaxServerLimitMb)
+        int mb = 1;   // без шуканого тексту вміст не читається, а поле межі приховане
+        if (needle.Text.Length > 0 && (!int.TryParse(limit.Text, out mb) || mb is < 1 or > MaxServerLimitMb))
         {
             Prompts.Error(this, $"Найбільший розмір файлу — від 1 до {MaxServerLimitMb} МБ.");
             return false;
