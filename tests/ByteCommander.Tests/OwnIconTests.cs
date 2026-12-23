@@ -208,7 +208,8 @@ public sealed class OwnIconTests
         Assert.True(File.Exists(item.FullPath));
         using var raised = IconChanged(item);
 
-        Assert.Null(WithoutContext(() => item.Icon));
+        // Результату першого звернення не перевіряємо: справжнє завантаження може завершитися ще до повернення з нього.
+        WithoutContext(() => item.Icon);
 
         Assert.True(raised.Wait(Limit));
         Assert.True(item.Icon!.IsFrozen);
