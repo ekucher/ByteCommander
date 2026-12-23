@@ -23,6 +23,7 @@ internal sealed class SearchRun(SearchEngine engine, FileSource source, SearchQu
 
     readonly List<SkippedRow> skips = [];
     int scanned, skipped;
+    readonly long step = budgetStep;
     long downloaded, budget = budgetStep;
     string? listed;
     volatile string folder = "";
@@ -75,7 +76,7 @@ internal sealed class SearchRun(SearchEngine engine, FileSource source, SearchQu
         if (!next || p.Downloaded < budget) return;
         overBudget(p.Downloaded);
         ct.ThrowIfCancellationRequested();
-        budget = p.Downloaded + budgetStep;
+        budget = p.Downloaded + step;
     }
 
     void Skip(SearchSkip skip)
