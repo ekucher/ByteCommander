@@ -5,15 +5,17 @@ namespace ByteCommander.Core.Vfs;
 /// шляхи і як їх показати. Шлях — повний, у власному записі джерела; введений користувачем спершу нормалізує застосунок.
 /// Винятки читання доходять без змін, див. <see cref="IFileReader"/>.
 /// </summary>
-public sealed class FileSource
+public sealed class FileSource : IAsyncDisposable
 {
     readonly IFileReader reader;
     readonly Func<string, CancellationToken, Task<Stream>> openRead;
     readonly Func<string, string, string> combine;
     readonly Func<string, string> display;
+    readonly IAsyncDisposable? connection;
 
-    FileSource(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string, string> combine, Func<string, string> display) =>
-        (this.reader, this.openRead, this.combine, this.display) = (reader, openRead, combine, display);
+    FileSource(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string, string> combine,
+        Func<string, string> display, IAsyncDisposable? connection = null) =>
+        (this.reader, this.openRead, this.combine, this.display, this.connection) = (reader, openRead, combine, display, connection);
 
     /// <summary>Диски цього комп’ютера й мережеві шари. Модулі Core локальне джерело самі не створюють (AR-14), тому все приходить ззовні.</summary>
     /// <param name="reader">Перелік і відомості.</param>
@@ -21,6 +23,22 @@ public sealed class FileSource
     /// <param name="display">Шлях джерела у вигляді для показу.</param>
     public static FileSource Local(IFileReader reader, Func<string, CancellationToken, Task<Stream>> openRead, Func<string, string> display) =>
         new(reader, openRead, Path.Join, display);
+
+    /// <summary>
+    /// Сервер — на один обхід, з власним з’єднанням, яке відкривається з першим читанням і повертається в
+    /// <see cref="DisposeAsync"/>. Коли читати далі нема з чого, — <see cref="ConnectionLostException"/>.
+    /// </summary>
+    /// <param name="server">Сервер; шляхи джерела — від «/», каталог звідси не береться.</param>
+    /// <param name="maxFileSize">Вміст завантажується в пам’ять; більший файл не читається (<see cref="IOException"/>).</param>
+    public static FileSource Remote(ConnectionManager connections, VfsPath server, long maxFileSize) =>
+        Remote(connections, server, maxFileSize, TimeSpan.FromSeconds(1));
+
+    /// <param name="pause">Див. <see cref="RemoteTreeReader"/>.</param>
+    internal static FileSource Remote(ConnectionManager connections, VfsPath server, long maxFileSize, TimeSpan pause)
+    {
+        var reader = new RemoteTreeReader(connections, server, maxFileSize, pause);
+        return new(reader, reader.OpenReadAsync, (directory, name) => directory.TrimEnd('/') + "/" + name.TrimStart('/'), path => server.Endpoint + path, reader);
+    }
 
     /// <summary>
     /// Шлях до <paramref name="name"/> у каталозі. Ім’я на зразок «f:x» чи «\x» каталогу не скасовує, на відміну від
@@ -39,4 +57,7 @@ public sealed class FileSource
 
     /// <summary>Вміст файлу; споживач бере стільки, скільки йому треба, і сам закриває потік.</summary>
     public Task<Stream> OpenReadAsync(string path, CancellationToken ct) => openRead(path, ct);
+
+    /// <summary>Повертає з’єднання із сервером; локальному джерелу закривати нічого.</summary>
+    public ValueTask DisposeAsync() => connection?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

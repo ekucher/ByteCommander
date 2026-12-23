@@ -147,7 +147,8 @@ public sealed partial class SftpProvider : IFileProvider
         }).ConfigureAwait(false);
 
         var result = new List<VfsEntry>(files.Count);
-        foreach (var f in files) result.Add(await DescribeAsync(f.Name, f, ct).ConfigureAwait(false));
+        foreach (var f in files)
+            await Guard(path, async () => result.Add(await DescribeAsync(f.Name, f, ct).ConfigureAwait(false))).ConfigureAwait(false);
         return result;
     }
 
@@ -162,9 +163,9 @@ public sealed partial class SftpProvider : IFileProvider
                 var target = await client.GetAttributesAsync(file.FullName, ct).ConfigureAwait(false);
                 return new VfsEntry(name, target.IsDirectory, target.IsDirectory ? 0 : target.Size, target.LastWriteTimeUtc, true);
             }
-            catch (SshException)
+            catch (SftpException)
             {
-                // Ціль недоступна: показуємо саме посилання як файл.
+                // Ціль недоступна: показуємо саме посилання як файл. Обрив зв'язку сюди не належить: каталог став би файлом.
                 return new VfsEntry(name, false, 0, a.LastWriteTimeUtc, true);
             }
         }
@@ -310,7 +311,7 @@ public sealed partial class SftpProvider : IFileProvider
             }
             catch (Exception ex)
             {
-                throw new IOException($"{to}: заміна не вдалася, попередній файл лишився як {backup}. {ex.Message}", failure);
+                throw new ReplaceFailedException(to, backup, ex, failure);
             }
             throw;
         }
@@ -365,9 +366,13 @@ public sealed partial class SftpProvider : IFileProvider
         {
             await action().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is SshException or SocketException or ObjectDisposedException)
+        catch (SftpException ex)
         {
             throw new IOException($"{path}: {ex.Message}", ex);
+        }
+        catch (Exception ex) when (ex is SshException or SocketException or ObjectDisposedException)
+        {
+            throw new ConnectionLostException($"{path}: {ex.Message}", ex);
         }
     }
 

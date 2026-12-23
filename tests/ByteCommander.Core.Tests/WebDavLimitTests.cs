@@ -28,6 +28,11 @@ public sealed class WebDavLimitTests
         /// <summary>Окрема відповідь на GET: стан, заголовки, тіло.</summary>
         public (string Status, string Headers, string Body)? OnGet { get; init; }
 
+        /// <summary>Обірвати відповідь на GET посередині.</summary>
+        public bool CutBody { get; init; }
+
+        public bool Silent { get; set; }
+
         public ConnectionProfile Profile => new()
         {
             Protocol = RemoteProtocol.WebDav,
@@ -56,12 +61,12 @@ public sealed class WebDavLimitTests
                         head.Append(Encoding.UTF8.GetString(buffer, 0, read));
                     }
                     lock (Requests) Requests.Add(head.ToString());
-                    if (body == null || (answerOnly != null && !head.ToString().StartsWith(answerOnly, StringComparison.Ordinal))) continue;
+                    if (Silent || body == null || (answerOnly != null && !head.ToString().StartsWith(answerOnly, StringComparison.Ordinal))) continue;
                     var answer = head.ToString().StartsWith("GET", StringComparison.Ordinal) && OnGet is { } get ? get : (status, "", body);
                     var bytes = Encoding.UTF8.GetBytes(answer.Item3);
                     var header = $"HTTP/1.1 {answer.Item1}\r\n{answer.Item2}Content-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(header), stop.Token);
-                    await stream.WriteAsync(bytes, stop.Token);
+                    await stream.WriteAsync(CutBody && head.ToString().StartsWith("GET", StringComparison.Ordinal) ? bytes.AsMemory(0, 3) : bytes, stop.Token);
                     client.Close();
                 }
             }
@@ -100,6 +105,18 @@ public sealed class WebDavLimitTests
         Assert.Contains("не відповідає", error.Message);
     }
 
+    /// <summary>Одна зіпсована адреса — відмова щодо каталогу, а не невідома помилка, що зупинила б увесь обхід.</summary>
+    [Fact]
+    public async Task Malformed_address_in_a_listing_is_an_io_error()
+    {
+        using var server = new Server(Listing(0).Replace("<D:href>/</D:href>", "<D:href>http://[bad/</D:href>"));
+        Assert.IsNotType<ConnectionLostException>(await Assert.ThrowsAnyAsync<IOException>(async () =>
+        {
+            using var dav = await Connect(server, TimeSpan.FromSeconds(5));
+            await dav.ListAsync("/", CancellationToken.None);
+        }));
+    }
+
     [Fact]
     public async Task PropFind_is_sent_as_xml()
     {
@@ -133,7 +150,7 @@ public sealed class WebDavLimitTests
         using var provider = await Connect(server, TimeSpan.FromSeconds(3));
         using var data = new MemoryStream(upload ? new byte[32 * 1024 * 1024] : []);
 
-        var error = await Assert.ThrowsAsync<IOException>(() => upload
+        var error = await Assert.ThrowsAsync<ConnectionLostException>(() => upload
             ? provider.UploadAsync(data, "/f", CancellationToken.None)
             : provider.DownloadAsync("/f", data, CancellationToken.None)).WaitAsync(TimeSpan.FromSeconds(20));
 
@@ -175,8 +192,9 @@ public sealed class WebDavLimitTests
         using var provider = await Connect(server, TimeSpan.FromSeconds(1));
         using var source = new SlowStream(TimeSpan.FromSeconds(1.5));
 
-        // Мінімальний сервер відповідає на PUT кодом 207 — важливо, що не «не відповідає».
-        var error = await Assert.ThrowsAsync<IOException>(() => provider.UploadAsync(source, "/f", CancellationToken.None))
+        // Мінімальний сервер відповідає на PUT кодом 207, не дочитавши тіла, тож може й розірвати з’єднання (тоді помилка —
+        // нащадок IOException). Важливо, що не «не відповідає».
+        var error = await Assert.ThrowsAnyAsync<IOException>(() => provider.UploadAsync(source, "/f", CancellationToken.None))
             .WaitAsync(TimeSpan.FromSeconds(20));
 
         Assert.DoesNotContain("не відповідає", error.Message);
@@ -217,6 +235,29 @@ public sealed class WebDavLimitTests
     {
         public SecretAnswer? AskSecret(string prompt, bool retry) => null;
         public bool Trust(string question) => false;
+    }
+
+    /// <summary>Пул HttpClient після обриву просто з’єднується знову, тож відрізнити обрив від відмови може лише сам провайдер.</summary>
+    [Theory]
+    [InlineData("200 OK", true)]
+    [InlineData("403 Forbidden", false)]
+    public async Task Dropped_download_is_told_from_a_refusal(string status, bool isLost)
+    {
+        using var server = new Server(Listing(0)) { OnGet = (status, "", "вміст"), CutBody = isLost };
+        using var provider = await Connect(server, TimeSpan.FromSeconds(10));
+
+        var error = await Assert.ThrowsAnyAsync<IOException>(() => provider.DownloadAsync("/f", new MemoryStream(), CancellationToken.None));
+
+        Assert.Equal(isLost, error is ConnectionLostException);
+    }
+
+    [Fact]
+    public async Task Silent_server_is_a_lost_connection()
+    {
+        using var server = new Server(Listing(0));
+        using var provider = await Connect(server, TimeSpan.FromMilliseconds(500));
+        server.Silent = true;
+        await Assert.ThrowsAsync<ConnectionLostException>(() => provider.ListAsync("/", CancellationToken.None));
     }
 
     [Fact]
