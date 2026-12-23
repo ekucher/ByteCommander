@@ -22,7 +22,6 @@ AR-11 | Services/ThemeManager.cs#IsDark
 AR-11 | Services/ThemeManager.cs#Changed
 
 # AR-12: порожні catch (кількість у файлі)
-AR-12 | Compare/FolderCompareWindow.xaml.cs | 1
 AR-12 | Services/FileOperation.cs | 1
 AR-12 | Viewer/RowSources.cs | 1
 
