@@ -7,7 +7,7 @@ namespace ByteCommander.Dialogs;
 
 public sealed record PaletteEntry(string Title, string Hint, string Glyph, Action Run);
 
-/// <summary>Палітра команд у стилі VS Code (Ctrl+Shift+P / F1): нечіткий пошук по командах, закладках і дисках.</summary>
+/// <summary>Палітра команд у стилі VS Code (Ctrl+Shift+P / F1): нечіткий пошук по командах, швидких каталогах і дисках.</summary>
 public sealed class PaletteWindow : Window
 {
     readonly List<PaletteEntry> all;

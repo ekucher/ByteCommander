@@ -1,9 +1,11 @@
+using ByteCommander.Core.Navigation;
+
 namespace ByteCommander.Dialogs;
 
-/// <summary>Записи палітри команд для переходу: збережені підключення, закладки, потім корені дисків.</summary>
+/// <summary>Записи палітри команд для переходу: збережені підключення, швидкі каталоги, потім корені дисків.</summary>
 public static class PaletteEntries
 {
-    public static IEnumerable<PaletteEntry> Navigation(IEnumerable<string> bookmarks, IEnumerable<string> driveRoots, Action<string> goTo,
+    public static IEnumerable<PaletteEntry> Navigation(IEnumerable<BookmarkEntry> bookmarks, IEnumerable<string> driveRoots, Action<string> goTo,
         IEnumerable<SavedConnection>? connections = null)
     {
         foreach (var c in connections ?? [])
@@ -13,8 +15,9 @@ public static class PaletteEntries
         }
         foreach (var b in bookmarks)
         {
-            var path = b;
-            yield return new PaletteEntry("Перейти: " + path, "закладка", "\uE734", () => goTo(path));
+            var path = b.Path;
+            var title = b.Name.Length > 0 ? $"{b.Name} — {path}" : path;
+            yield return new PaletteEntry("Перейти: " + title, "швидкий каталог", "\uE734", () => goTo(path));
         }
         foreach (var d in driveRoots)
         {

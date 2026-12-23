@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ByteCommander.Core.Navigation;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Services;
 
@@ -273,6 +274,68 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Single(result.Shares);
         Assert.Equal([@"C:\bm"], result.Bookmarks);
         Assert.True(result.ShowHidden);
+    }
+
+    [Fact]
+    public void New_order_of_quick_folders_is_saved_with_names()
+    {
+        var settings = AppSettings.Load(File_);
+        settings.Bookmarks.AddRange([@"C:\1", @"C:\2"]);
+        settings.Save();
+
+        new BookmarkList(settings.Bookmarks, settings.BookmarkLabels).Replace([new(@"C:\2", "Другий", "Робота"), new(@"C:\1")]);
+        settings.Save();
+
+        var back = AppSettings.Load(File_);
+        Assert.Equal([new(@"C:\2", "Другий", "Робота"), new(@"C:\1")], new BookmarkList(back.Bookmarks, back.BookmarkLabels).Entries);
+    }
+
+    [Fact]
+    public void Reordering_does_not_lose_a_folder_added_in_another_window()
+    {
+        var first = AppSettings.Load(File_);
+        first.Bookmarks.AddRange([@"C:\1", @"C:\2"]);
+        first.Save();
+        var second = AppSettings.Load(File_);
+        second.Bookmarks.Add(@"C:\3");
+        second.Save();
+
+        first.Bookmarks.Reverse();
+        first.Save();
+
+        Assert.Equal([@"C:\1", @"C:\2", @"C:\3"], AppSettings.Load(File_).Bookmarks.Order());
+    }
+
+    [Fact]
+    public void Name_changed_in_two_windows_is_the_last_saved_one()
+    {
+        var first = AppSettings.Load(File_);
+        new BookmarkList(first.Bookmarks, first.BookmarkLabels).Replace([new(@"C:\1", "Стара"), new(@"C:\2", "Два")]);
+        first.Save();
+        var second = AppSettings.Load(File_);
+
+        new BookmarkList(second.Bookmarks, second.BookmarkLabels).Replace([new(@"C:\1", "Друге вікно"), new(@"C:\2", "Два-два")]);
+        second.Save();
+        new BookmarkList(first.Bookmarks, first.BookmarkLabels).Replace([new(@"c:\1", "Перше вікно"), new(@"C:\2", "Два")]);
+        first.Save();
+
+        var back = AppSettings.Load(File_);
+        Assert.Equal(["Два-два", "Перше вікно"], back.BookmarkLabels.Select(l => l.Name).Order());
+
+        // Прибрана тут назва не повертається через запис іншого вікна.
+        back.BookmarkLabels.Clear();
+        back.Save();
+        Assert.Empty(AppSettings.Load(File_).BookmarkLabels);
+    }
+
+    [Fact]
+    public void Damaged_names_of_quick_folders_do_not_break_the_rest()
+    {
+        File.WriteAllText(File_, """{ "Bookmarks": ["C:\\1"], "BookmarkLabels": [null, { "Name": "без шляху" }, { "Path": "C:\\1", "Name": "Перший", "Group": null }] }""");
+
+        var settings = AppSettings.Load(File_);
+
+        Assert.Equal([new BookmarkEntry(@"C:\1", "Перший")], new BookmarkList(settings.Bookmarks, settings.BookmarkLabels).Entries);
     }
 
     [Fact]

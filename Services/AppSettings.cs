@@ -29,7 +29,10 @@ public sealed class AppSettings
     public bool RightPanelActive { get; set; }
     public bool ShowHidden { get; set; }
     public AppTheme Theme { get; set; } = AppTheme.System;
+    /// <summary>Швидкі каталоги: шляхи в порядку меню.</summary>
     public List<string> Bookmarks { get; set; } = new();
+    /// <summary>Назви й групи швидких каталогів — окремо, щоб старіша версія прочитала шляхи (ADR-0030).</summary>
+    public List<Core.Navigation.BookmarkEntry> BookmarkLabels { get; set; } = new();
     public List<string> CommandHistory { get; set; } = new();
     public WindowBounds? Window { get; set; }
     public bool Maximized { get; set; }
@@ -66,8 +69,14 @@ public sealed class AppSettings
     static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteCommander", "settings.json");
 
-    static readonly HashSet<string> MergedLists =
-        [nameof(Connections), nameof(WebDavConnections), nameof(Shares), nameof(Bookmarks)];
+    static readonly Dictionary<string, string?> MergedLists = new()
+    {
+        [nameof(Connections)] = null,
+        [nameof(WebDavConnections)] = null,
+        [nameof(Shares)] = null,
+        [nameof(Bookmarks)] = null,
+        [nameof(BookmarkLabels)] = nameof(Core.Navigation.BookmarkEntry.Path),
+    };
 
     SettingsFile<AppSettings>? file;
 
@@ -106,6 +115,8 @@ public sealed class AppSettings
         s.Left = Panel(s.Left);
         s.Right = Panel(s.Right);
         s.Bookmarks ??= [];
+        s.BookmarkLabels = (s.BookmarkLabels ?? []).Where(l => l?.Path != null)
+            .Select(l => l with { Name = l.Name ?? "", Group = l.Group ?? "" }).ToList();
         s.CommandHistory ??= [];
         s.ToolbarOrder ??= [];
         s.Transfer ??= new();
