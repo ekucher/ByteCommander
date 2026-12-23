@@ -143,6 +143,21 @@ static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommand
 static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
 static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
 static ByteCommander.Core.Compare.CompareCopyPlanner.PlanFiles(System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Compare.CompareNode!>! selected, bool includeNewerOnTarget) -> ByteCommander.Core.Compare.FileCopyPlan!
+ByteCommander.Core.Search.SearchEngine.FileContainsAsync(ByteCommander.Core.Vfs.FileSource! source, string! path, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<bool>!
+ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!
+ByteCommander.Core.Search.SearchEngine.SearchEngine(System.Collections.Generic.IReadOnlyList<System.Text.Encoding!>! legacyEncodings) -> void
+ByteCommander.Core.Search.SearchProgress
+ByteCommander.Core.Search.SearchProgress.Deconstruct(out int Scanned) -> void
+ByteCommander.Core.Search.SearchProgress.Equals(ByteCommander.Core.Search.SearchProgress other) -> bool
+ByteCommander.Core.Search.SearchProgress.Scanned.get -> int
+ByteCommander.Core.Search.SearchProgress.Scanned.init -> void
+ByteCommander.Core.Search.SearchProgress.SearchProgress() -> void
+ByteCommander.Core.Search.SearchProgress.SearchProgress(int Scanned) -> void
+override ByteCommander.Core.Search.SearchProgress.GetHashCode() -> int
+static ByteCommander.Core.Search.SearchProgress.operator !=(ByteCommander.Core.Search.SearchProgress left, ByteCommander.Core.Search.SearchProgress right) -> bool
+static ByteCommander.Core.Search.SearchProgress.operator ==(ByteCommander.Core.Search.SearchProgress left, ByteCommander.Core.Search.SearchProgress right) -> bool
+~override ByteCommander.Core.Search.SearchProgress.Equals(object obj) -> bool
+~override ByteCommander.Core.Search.SearchProgress.ToString() -> string
 static ByteCommander.Core.Compare.EntryStatusInfo.Of(ByteCommander.Core.Compare.EntryStatus s) -> ByteCommander.Core.Compare.EntryStatusInfo!
 static ByteCommander.Core.Compare.EntryStatusInfo.operator !=(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
 static ByteCommander.Core.Compare.EntryStatusInfo.operator ==(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
@@ -666,3 +681,6 @@ ByteCommander.Core.Vfs.Local.LocalFileProvider.DownloadAsync(string! path, Syste
 ByteCommander.Core.Vfs.Local.LocalFileProvider.ListAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ByteCommander.Core.Vfs.VfsEntry!>!>!
 static ByteCommander.Core.Vfs.Local.LocalFileProvider.OpenReadAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 ByteCommander.Core.Vfs.Local.LocalFileProvider.StatAsync(string! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.VfsEntry?>!
+*REMOVED*ByteCommander.Core.Search.SearchEngine.FileContains(string! path, string! text, System.Threading.CancellationToken ct) -> bool
+*REMOVED*ByteCommander.Core.Search.SearchEngine.Search(ByteCommander.Core.Search.SearchQuery! query, System.Action<int>! scanned, System.Threading.CancellationToken ct) -> System.Collections.Generic.IEnumerable<ByteCommander.Core.Search.SearchHit!>!
+*REMOVED*ByteCommander.Core.Search.SearchEngine.SearchEngine(System.Func<string!, string!>! exactPath, System.Func<string!, System.IO.Stream!>! openShared, System.Collections.Generic.IReadOnlyList<System.Text.Encoding!>! legacyEncodings) -> void

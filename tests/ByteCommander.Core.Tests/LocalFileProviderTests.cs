@@ -485,6 +485,55 @@ public sealed class LocalFileProviderWindowsTests : IDisposable
         Assert.False(File.Exists(path));
     }
 
+    // ----- Де читається диск -----
+
+    [Fact]
+    public async Task Outside_the_pool_the_disk_is_read_in_the_pool()
+    {
+        var read = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var caller = new Thread(() => _ = LocalFileProvider.InBackground(() => read.TrySetResult(Thread.CurrentThread.IsThreadPoolThread), None));
+        caller.Start();
+        Assert.True(await read.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+    }
+
+    /// <summary>Контекст синхронізації означає, що потік комусь належить: чекати на диск у ньому не можна.</summary>
+    [Fact]
+    public Task Under_a_synchronization_context_the_disk_is_read_elsewhere() => Task.Run(async () =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+        try
+        {
+            Assert.Null(await LocalFileProvider.InBackground(() => SynchronizationContext.Current, None).ConfigureAwait(false));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
+    });
+
+    [Fact]
+    public Task In_the_pool_the_disk_is_read_in_place() => Task.Run(() =>
+    {
+        int caller = Environment.CurrentManagedThreadId;
+        var read = LocalFileProvider.InBackground(() => Environment.CurrentManagedThreadId, None);
+        Assert.True(read.IsCompletedSuccessfully);
+        Assert.Equal(caller, read.Result);
+    });
+
+    [Fact]
+    public Task In_the_pool_errors_and_cancellation_come_through_the_task() => Task.Run(async () =>
+    {
+        var failed = LocalFileProvider.InBackground<int>(() => throw new IOException("x"), None);
+        await Assert.ThrowsAsync<IOException>(() => failed);
+
+        using var stopped = new CancellationTokenSource();
+        stopped.Cancel();
+        bool read = false;
+        var canceled = LocalFileProvider.InBackground(() => read = true, stopped.Token);
+        Assert.True(canceled.IsCanceled);
+        Assert.False(read);
+    });
+
     sealed class Hook(Action onWrite) : MemoryStream
     {
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)

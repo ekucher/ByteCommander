@@ -84,7 +84,7 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 
 **Реалізовано (ADR-28):** `LocalFileProvider : IFileReader` — лише читання: перелік, відомості з атрибутами Windows, вміст (цілком або потоком `OpenReadAsync`). Шлях — повний у записі
 системи, береться дослівно (кінцеві крапки, `\\?\`, UNC); посилання позначаються й не розкриваються; немає доступу — `UnauthorizedAccessException`.
-У застосунку його створює лише `Services/FileSources` (AR-15). Споживачів ще не переведено (C1, C3); панель — пізніше (B2 відкладено). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
+У застосунку його створює лише `Services/FileSources` (AR-15). Споживачі — пошук (`SearchWindow`) і порівняння каталогів (`FolderCompareWindow`); панель — пізніше (B2 відкладено). Зміни на локальному диску робить лише `FileOperation`; запис, кошик і порти з таблиці — ціль G6.
 
 ## Navigation
 
@@ -141,8 +141,8 @@ public sealed record OperationResult(int Done, int Skipped, IReadOnlyList<ItemEr
 |---|---|
 | Відповідальність | Обхід дерева, фільтри (маски, текст; пізніше дати, розмір, regex), потокові результати. |
 | Звідки | `SearchWindow.Worker`, `SearchWindow.FileContains` |
-| Є в коді (G2a, `Core/Search`) | `SearchEngine` (конструктор: `exactPath`, `openShared`, `legacyEncodings`), `SearchQuery`, `SearchHit`; `Search(query, Action<int> scanned, ct) → IEnumerable<SearchHit>`, `FileContains`. **Проміжний синхронний API**: контракт `ISearchEngine`/`IAsyncEnumerable` нижче — на G5. Підключено в `SearchWindow` (`engine = new SearchEngine(...)`, CONFIRMED). |
-| Публічний API | `ISearchEngine.SearchAsync(root, SearchQuery, ct) → IAsyncEnumerable<SearchHit>` |
+| Є в коді (`Core/Search`) | `SearchEngine(legacyEncodings)`: `SearchAsync(FileSource, SearchQuery, Action<SearchProgress>, ct) → IAsyncEnumerable<SearchHit>`, `FileContainsAsync`. Дерево й вміст читає через `FileSource` (ADR-0028); обхід вшир у порядку джерела, до 64 рівнів, у посилання на каталоги заходить. Споживач — `SearchWindow`. |
+| Публічний API | `SearchEngine.SearchAsync`, `FileContainsAsync`; інтерфейсу немає, доки реалізація одна |
 | Залежності | Common, Vfs, Text |
 | Обмеження | ліміт розміру файла для пошуку вмісту (зараз 256 МБ) — параметр запиту |
 | Безпека | пропускати файли-заглушки хмарних сховищ (F-13) за замовчуванням; не слідувати symlink-циклам |

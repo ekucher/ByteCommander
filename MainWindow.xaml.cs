@@ -369,7 +369,7 @@ public partial class MainWindow : Window
         ShellProcesses.OpenExplorer(active.CurrentPath, it == null || it.IsParent ? null : it.FullPath);
     }
 
-    void ShowSearch() => new SearchWindow(this, active.CurrentPath, GoToFile).Show();
+    void ShowSearch() => new SearchWindow(this, files.Local, active.CurrentPath, GoToFile).Show();
 
     // =====================================================================
     // Порівняння

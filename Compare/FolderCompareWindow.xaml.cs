@@ -149,7 +149,11 @@ public partial class FolderCompareWindow : Window
         var options = new FolderCompareOptions(ByContent: ByContentBox.IsChecked == true);
         var progressTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         string current = "";
-        progressTimer.Tick += (_, _) => StatusText.Text = "Порівняння…  " + current;
+        progressTimer.Tick += (_, _) =>
+        {
+            // Замінене порівняння може ще чекати на диск, що не відповідає: стан нового воно не показує.
+            if (cts == scanCts) StatusText.Text = "Порівняння…  " + current;
+        };
         progressTimer.Start();
         try
         {
