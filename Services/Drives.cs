@@ -48,6 +48,17 @@ public static class Drives
     public static IReadOnlyList<DriveEntry> List() => DriveInfo.GetDrives().Select(d => new DriveEntry(d.Name, d.DriveType)).ToList();
 
     /// <summary>
+    /// Куди веде вибір диска: у каталог сусідньої панелі, якщо вона на цьому ж диску, інакше в корінь.
+    /// Якщо панель уже в тому самому каталозі, що й сусідня, — теж у корінь.
+    /// </summary>
+    public static string Target(string root, string current, string other)
+    {
+        static string Bare(string path) => ExactPath.Plain(path).TrimEnd('\\');
+        bool sameDrive = string.Equals(Path.GetPathRoot(ExactPath.Plain(other)), root, StringComparison.OrdinalIgnoreCase);
+        return sameDrive && !string.Equals(Bare(other), Bare(current), StringComparison.OrdinalIgnoreCase) ? other : root;
+    }
+
+    /// <summary>
     /// Мітка, вільне місце й (для мережевого диска) UNC-шлях. Може чекати носій або мережу десятки секунд,
     /// тому викликається лише у фоні. Для неготового чи недоступного диска підпис містить тип (і «не готовий»).
     /// </summary>

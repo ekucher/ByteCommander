@@ -16,6 +16,19 @@ public sealed class DrivesTests
     public void TypeName_MapsDriveType(DriveType type, string expected) =>
         Assert.Equal(expected, Drives.TypeName(type));
 
+    [Theory]
+    [InlineData(@"D:\", @"C:\Projects\App", @"C:\Projects\App")]           // сусідня на цьому диску
+    [InlineData(@"C:\Windows", @"C:\Projects\App", @"C:\Projects\App")]    // обидві на ньому, каталоги різні
+    [InlineData(@"C:\Projects\App", @"c:\projects\app\", @"C:\")]         // уже там — у корінь
+    [InlineData(@"C:\Windows", @"C:\", @"C:\")]
+    [InlineData(@"C:\Windows", @"D:\Data", @"C:\")]
+    [InlineData(@"D:\", @"\\?\C:\Projects", @"\\?\C:\Projects")]
+    [InlineData(@"D:\", @"\\server\C\Data", @"C:\")]
+    [InlineData(@"D:\", "sftp://user@host/C:/x", @"C:\")]
+    [InlineData(@"D:\", "", @"C:\")]
+    public void Target_FollowsOtherPanel_OnSameDrive(string current, string other, string expected) =>
+        Assert.Equal(expected, Drives.Target(@"C:\", current, other));
+
     [Fact]
     public void Roots_ContainSystemDriveRoot_AndMatchList()
     {
