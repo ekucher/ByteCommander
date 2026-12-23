@@ -265,6 +265,20 @@ public sealed class FileSourceRemoteTests : IDisposable
         Assert.Single(opened);
     }
 
+    [Fact]
+    public async Task A_download_broken_halfway_starts_again_from_nothing()
+    {
+        await source.ListAsync("/", None);
+        fail = (connection, action, _) =>
+        {
+            if (action != "got" || connection != opened[0]) return null;
+            connection.Dead = true;
+            return new IOException("розрив");
+        };
+        Assert.Equal("вміст", await Text("/d/f"));
+        Assert.Equal(2, opened.Count);
+    }
+
     [Theory]
     [InlineData(1000, false)]
     [InlineData(1001, true)]
