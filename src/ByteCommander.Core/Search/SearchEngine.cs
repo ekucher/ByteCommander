@@ -37,7 +37,12 @@ public enum SearchSkipReason
 public sealed record SearchSkip(string Path, SearchSkipReason Reason, string? Details = null)
 {
     internal static SearchSkip Failed(string path, Exception error) =>
-        new(path, error is UnauthorizedAccessException ? SearchSkipReason.NoAccess : SearchSkipReason.Unreadable, error.Message);
+        new(path, error switch
+        {
+            UnauthorizedAccessException or RemoteAccessDeniedException => SearchSkipReason.NoAccess,
+            RemoteFileTooLargeException => SearchSkipReason.TooLarge,
+            _ => SearchSkipReason.Unreadable,
+        }, error.Message);
 }
 
 /// <summary>

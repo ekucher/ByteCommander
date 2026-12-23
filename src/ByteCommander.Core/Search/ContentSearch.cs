@@ -9,7 +9,7 @@ sealed class ContentSearch(FileSource source, IReadOnlyList<Encoding> legacyEnco
     const int BufferSize = 1 << 16;
 
     /// <summary>Скільки байтів завантажено із сервера.</summary>
-    public long Downloaded { get; private set; }
+    public long Downloaded => source.Received;
 
     /// <param name="listed">Запис із переліку. Сервер окремо про розмір не питають: це ще один обмін на кожен файл.</param>
     public async Task<bool> IsInAsync(string path, VfsEntry? listed, CancellationToken ct)
@@ -28,7 +28,6 @@ sealed class ContentSearch(FileSource source, IReadOnlyList<Encoding> legacyEnco
             var content = await source.OpenReadAsync(path, ct).ConfigureAwait(false);
             await using (content.ConfigureAwait(false))
             {
-                if (source.IsRemote) Downloaded += content.Length;
                 return await IsInAsync(content, ct).ConfigureAwait(false);
             }
         }

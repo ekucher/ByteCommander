@@ -45,6 +45,7 @@ public sealed class SearchWindow : Window
     CancellationTokenSource? cts;
     /// <summary>Поточний або останній пошук.</summary>
     SearchRun? run;
+    string summary = "";
 
     /// <param name="owner">Головне вікно; до нього прив’язується власник і активація після переходу.</param>
     /// <param name="files">Джерела, у яких шукати.</param>
@@ -172,12 +173,12 @@ public sealed class SearchWindow : Window
             case Key.F5:
                 e.Handled = true;
                 Owner?.Activate();
-                copy(SelectedPaths());
+                copy(Outermost(SelectedPaths()));
                 break;
             case Key.C when Keyboard.Modifiers == ModifierKeys.Control:
                 e.Handled = true;
                 if (FileClipboard.TrySetText(string.Join(Environment.NewLine, SelectedPaths().Select(ExactPath.Plain))) && cts == null)
-                    status.Text = $"Скопійовано шляхів: {results.SelectedItems.Count:N0}";
+                    status.Text = $"Скопійовано шляхів: {results.SelectedItems.Count:N0}  ·  {summary}";
                 break;
         }
     }
@@ -187,6 +188,18 @@ public sealed class SearchWindow : Window
     {
         var selected = results.SelectedItems.Cast<SearchHit>().ToHashSet();
         return hits.Where(selected.Contains).Select(h => h.FullPath).ToList();
+    }
+
+    /// <summary>Без того, що лежить у каталогах із цього ж списку: каталог копіюється разом з усім вмістом.</summary>
+    internal static List<string> Outermost(IReadOnlyList<string> paths)
+    {
+        var all = paths.ToHashSet(StringComparer.Ordinal);
+        return paths.Where(p =>
+        {
+            for (int i = p.LastIndexOfAny(['\\', '/']); i > 0; i = p.LastIndexOfAny(['\\', '/'], i - 1))
+                if (all.Contains(p[..i])) return false;
+            return true;
+        }).ToList();
     }
 
     void ShowSkipped()
@@ -261,7 +274,7 @@ public sealed class SearchWindow : Window
         await ResultFeed<SearchHit>.DrainAsync(Flush, async () => await Dispatcher.Yield(DispatcherPriority.Background), token);
         if (token.IsCancellationRequested && !failed) outcome = "Зупинено. Результат неповний. ";
         Finish();
-        status.Text = outcome + StatusLine(finished: true);
+        status.Text = summary = outcome + StatusLine(finished: true);
         if (hits.Count > 0 && results.SelectedIndex < 0) results.SelectedIndex = 0;
     }
 

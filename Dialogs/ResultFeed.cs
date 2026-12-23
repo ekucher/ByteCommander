@@ -12,8 +12,6 @@ internal sealed class ResultFeed<T>
 
     public void Enqueue(T item) => queue.Enqueue(item);
 
-    public void Clear() => queue.Clear();
-
     /// <summary>Переносить не більш як <see cref="Batch"/> елементів у порядку знаходження.</summary>
     /// <returns>true — у черзі ще щось є.</returns>
     public bool MoveTo(ICollection<T> list)

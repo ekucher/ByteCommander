@@ -23,6 +23,11 @@ public sealed class SearchRootTests
     public void Name_on_the_server_keeps_its_end(string typed, string expected) => Assert.Equal(expected, SearchWindow.Unquoted(typed));
 
     [Fact]
+    public void Contents_of_a_found_folder_are_copied_once() => Assert.Equal(
+        ["sftp://h/a", "sftp://h/ab/c", @"C:\x"],
+        SearchWindow.Outermost(["sftp://h/a", "sftp://h/a/b", "sftp://h/ab/c", @"C:\x", @"C:\x\y\z.txt"]));
+
+    [Fact]
     public void Relative_root_starts_from_the_current_folder() =>
         Assert.Equal(Path.Join(Environment.CurrentDirectory, "a"), SearchWindow.FullRoot("a"));
 }

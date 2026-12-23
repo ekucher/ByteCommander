@@ -11,6 +11,12 @@ public sealed class ConflictPromptTests
         => Assert.Equal("Файл уже існує:\nC:\\d\\a.txt\n\nНовий:        1 КБ\nІснуючий:   2 КБ",
             ConflictPrompt.Message("C:\\d\\a.txt", "1 КБ", "2 КБ"));
 
+    [Theory]
+    [InlineData("sftp://h/a.txt", "", "sftp://h/a.txt")]
+    [InlineData(@"C:\s\a.txt", "1 КБ", "C:\\s\\a.txt\n                    1 КБ")]
+    public void Source_is_named_even_when_nothing_is_known_about_it(string src, string info, string expected)
+        => Assert.Equal(expected, ConflictPrompt.From(src, info));
+
     [Fact]
     public void Message_WithoutSourceInfo_OmitsNewLine()
         => Assert.Equal("Файл уже існує:\nC:\\d\\a.txt\n\nІснуючий:   2 КБ",

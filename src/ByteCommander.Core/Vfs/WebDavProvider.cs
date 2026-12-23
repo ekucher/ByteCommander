@@ -272,10 +272,10 @@ public sealed partial class WebDavProvider : IFileProvider, IResumableDownload
         }).ConfigureAwait(false);
     }
 
-    static IOException Failed(string path, HttpResponseMessage response) => new(path + ": " + response.StatusCode switch
+    static IOException Failed(string path, HttpResponseMessage response) => response.StatusCode == HttpStatusCode.Forbidden
+        ? new RemoteAccessDeniedException(path + ": доступ заборонено.") : new IOException(path + ": " + response.StatusCode switch
     {
         HttpStatusCode.Unauthorized => "сервер вимагає вхід.",
-        HttpStatusCode.Forbidden => "доступ заборонено.",
         HttpStatusCode.NotFound => "не існує.",
         HttpStatusCode.Conflict => "немає батьківського каталогу.",
         HttpStatusCode.MethodNotAllowed => "сервер не підтримує тут WebDAV.",

@@ -364,7 +364,7 @@ public sealed class FileSourceRemoteTests : IDisposable
             Assert.Equal(size, (await source.OpenReadAsync("/big", None)).Length);
             return;
         }
-        var error = await Assert.ThrowsAsync<IOException>(() => source.OpenReadAsync("/big", None));
+        var error = await Assert.ThrowsAsync<RemoteFileTooLargeException>(() => source.OpenReadAsync("/big", None));
         Assert.Equal("/big: файл завеликий.", error.Message);
         Assert.Single(opened);
         await Closed(opened[0]);
