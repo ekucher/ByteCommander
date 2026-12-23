@@ -12,7 +12,7 @@ sealed partial class FileCommands
     /// <summary>Дії, яким потрібен локальний файл або оболонка Windows.</summary>
     static readonly HashSet<string> NotOnServer =
     [
-        "archive.pack", "archive.unpack", "clipboard.copy", "clipboard.cut", "search.files", "compare.files",
+        "archive.pack", "archive.unpack", "clipboard.copy", "clipboard.cut", "compare.files",
         "compare.folders", "file.properties", "panel.folder.properties", "panel.context.menu", "terminal.open", "explorer.open",
     ];
 
@@ -83,6 +83,10 @@ sealed partial class FileCommands
     }
 
     enum RemoteOpen { View, Edit, Run }
+
+    /// <summary>Переглянути чи редагувати файл сервера, якого в панелі немає (результат пошуку).</summary>
+    public void OpenFromServer(string path, ViewerMode mode) =>
+        _ = OpenFromServer(new FileItem { Name = VfsPath.Parse(path).Name, FullPath = path }, mode == ViewerMode.Edit ? RemoteOpen.Edit : RemoteOpen.View);
 
     async Task OpenFromServer(FileItem item, RemoteOpen mode)
     {

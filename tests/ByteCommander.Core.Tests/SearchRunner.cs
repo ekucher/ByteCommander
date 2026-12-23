@@ -38,7 +38,7 @@ sealed class SourceSearch : SearchRunner
     readonly FileSource source = FileSource.Local(new LocalFileProvider(), LocalFileProvider.OpenReadAsync, p => p);
 
     public override IAsyncEnumerable<SearchHit> Search(SearchQuery query, Action<int> scanned, CancellationToken ct) =>
-        engine.SearchAsync(source, query with { Root = Path.TrimEndingDirectorySeparator(query.Root) }, p => scanned(p.Scanned), ct)
+        engine.SearchAsync(source, query with { Root = Path.TrimEndingDirectorySeparator(query.Root) }, p => scanned(p.Scanned), _ => { }, ct)
             .Select(h => h with { FullPath = Exact(h.FullPath) });
 
     public override Task<bool> FileContains(string path, string text, CancellationToken ct) => engine.FileContainsAsync(source, path, text, ct);

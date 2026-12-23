@@ -125,10 +125,14 @@ static ByteCommander.Core.Archives.ArchivePasswordAnswer.operator ==(ByteCommand
 static ByteCommander.Core.Archives.ArchivePath.IsArchiveName(string! name) -> bool
 static ByteCommander.Core.Archives.ArchivePath.TrySplit(string! path, System.Func<string!, bool>! fileExists, System.Func<string!, bool>! directoryExists, out string! archive, out string! inner) -> bool
 ByteCommander.Core.Search.SearchEngine.FileContainsAsync(ByteCommander.Core.Vfs.FileSource! source, string! path, string! text, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<bool>!
+ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Action<ByteCommander.Core.Search.SearchSkip!>! skipped, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!
 ByteCommander.Core.Search.SearchEngine.SearchAsync(ByteCommander.Core.Vfs.FileSource! source, ByteCommander.Core.Search.SearchQuery! query, System.Action<ByteCommander.Core.Search.SearchProgress>! progress, System.Threading.CancellationToken ct) -> System.Collections.Generic.IAsyncEnumerable<ByteCommander.Core.Search.SearchHit!>!
 ByteCommander.Core.Search.SearchEngine.SearchEngine(System.Collections.Generic.IReadOnlyList<System.Text.Encoding!>! legacyEncodings) -> void
 ByteCommander.Core.Search.SearchProgress
 ByteCommander.Core.Search.SearchProgress.Deconstruct(out int Scanned) -> void
+ByteCommander.Core.Search.SearchProgress.Deconstruct(out int Scanned, out string! Folder, out long Downloaded) -> void
+ByteCommander.Core.Search.SearchProgress.Downloaded.get -> long
+ByteCommander.Core.Search.SearchProgress.Downloaded.init -> void
 ByteCommander.Core.Search.SearchProgress.Equals(ByteCommander.Core.Search.SearchProgress other) -> bool
 ByteCommander.Core.Search.SearchProgress.Scanned.get -> int
 ByteCommander.Core.Search.SearchProgress.Scanned.init -> void
@@ -138,7 +142,31 @@ override ByteCommander.Core.Search.SearchProgress.GetHashCode() -> int
 static ByteCommander.Core.Search.SearchProgress.operator !=(ByteCommander.Core.Search.SearchProgress left, ByteCommander.Core.Search.SearchProgress right) -> bool
 static ByteCommander.Core.Search.SearchProgress.operator ==(ByteCommander.Core.Search.SearchProgress left, ByteCommander.Core.Search.SearchProgress right) -> bool
 ~override ByteCommander.Core.Search.SearchProgress.Equals(object obj) -> bool
+ByteCommander.Core.Search.SearchProgress.Folder.get -> string!
+ByteCommander.Core.Search.SearchProgress.Folder.init -> void
+ByteCommander.Core.Search.SearchProgress.SearchProgress(int Scanned, string! Folder, long Downloaded) -> void
 ~override ByteCommander.Core.Search.SearchProgress.ToString() -> string
+ByteCommander.Core.Search.SearchSkip
+ByteCommander.Core.Search.SearchSkip.<Clone>$() -> ByteCommander.Core.Search.SearchSkip!
+ByteCommander.Core.Search.SearchSkip.Deconstruct(out string! Path, out ByteCommander.Core.Search.SearchSkipReason Reason, out string? Details) -> void
+ByteCommander.Core.Search.SearchSkip.Details.get -> string?
+ByteCommander.Core.Search.SearchSkip.Details.init -> void
+ByteCommander.Core.Search.SearchSkip.Equals(ByteCommander.Core.Search.SearchSkip? other) -> bool
+override ByteCommander.Core.Search.SearchSkip.Equals(object? obj) -> bool
+override ByteCommander.Core.Search.SearchSkip.GetHashCode() -> int
+ByteCommander.Core.Search.SearchSkip.Path.get -> string!
+ByteCommander.Core.Search.SearchSkip.Path.init -> void
+ByteCommander.Core.Search.SearchSkip.Reason.get -> ByteCommander.Core.Search.SearchSkipReason
+ByteCommander.Core.Search.SearchSkip.Reason.init -> void
+ByteCommander.Core.Search.SearchSkip.SearchSkip(string! Path, ByteCommander.Core.Search.SearchSkipReason Reason, string? Details = null) -> void
+override ByteCommander.Core.Search.SearchSkip.ToString() -> string!
+static ByteCommander.Core.Search.SearchSkip.operator !=(ByteCommander.Core.Search.SearchSkip? left, ByteCommander.Core.Search.SearchSkip? right) -> bool
+static ByteCommander.Core.Search.SearchSkip.operator ==(ByteCommander.Core.Search.SearchSkip? left, ByteCommander.Core.Search.SearchSkip? right) -> bool
+ByteCommander.Core.Search.SearchSkipReason
+ByteCommander.Core.Search.SearchSkipReason.Link = 2 -> ByteCommander.Core.Search.SearchSkipReason
+ByteCommander.Core.Search.SearchSkipReason.TooDeep = 3 -> ByteCommander.Core.Search.SearchSkipReason
+ByteCommander.Core.Search.SearchSkipReason.TooLarge = 1 -> ByteCommander.Core.Search.SearchSkipReason
+ByteCommander.Core.Search.SearchSkipReason.Unreadable = 0 -> ByteCommander.Core.Search.SearchSkipReason
 static ByteCommander.Core.Compare.EntryStatusInfo.Of(ByteCommander.Core.Compare.EntryStatus s) -> ByteCommander.Core.Compare.EntryStatusInfo!
 static ByteCommander.Core.Compare.EntryStatusInfo.operator !=(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
 static ByteCommander.Core.Compare.EntryStatusInfo.operator ==(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
@@ -645,6 +673,7 @@ ByteCommander.Core.Operations.TransferPool.Token.get -> System.Threading.Cancell
 ByteCommander.Core.Operations.TransferPool.TransferPool(ByteCommander.Core.Operations.TransferControl! control, System.Threading.CancellationToken ct) -> void
 ByteCommander.Core.Operations.TransferPool.WaitSlot() -> bool
 ByteCommander.Core.Vfs.ConnectionManager.TryRentExtraAsync(ByteCommander.Core.Vfs.VfsPath! path, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<ByteCommander.Core.Vfs.ConnectionLease?>!
+ByteCommander.Core.Vfs.FileSource.IsRemote.get -> bool
 ByteCommander.Core.Vfs.FtpProvider.AppendAsync(System.IO.Stream! source, string! path, long offset, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Vfs.FtpProvider.DownloadFromAsync(string! path, long offset, System.IO.Stream! destination, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task!
 ByteCommander.Core.Vfs.IResumableDownload

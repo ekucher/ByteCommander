@@ -8,9 +8,10 @@ namespace ByteCommander.Core.Tests;
 public sealed class SearchSourceTests
 {
     readonly Fake disk = new();
+    readonly List<SearchSkip> skips = [];
 
     Task<List<SearchHit>> Run(string text = "") =>
-        new SearchEngine([]).SearchAsync(FileSource.Local(disk, disk.Open, p => p), new SearchQuery("r", ["*"], text, true, 10), _ => { }, default).ToListAsync().AsTask();
+        new SearchEngine([]).SearchAsync(FileSource.Local(disk, disk.Open, p => p), new SearchQuery("r", ["*"], text, true, 10), _ => { }, skips.Add, default).ToListAsync().AsTask();
 
     static VfsEntry Dir(string name) => new(name, true, 0, DateTime.UnixEpoch, false);
     static VfsEntry File(string name, DateTime modified = default) => new(name, false, 0, modified, false);
@@ -35,7 +36,7 @@ public sealed class SearchSourceTests
         var hits = new List<string>();
         Assert.Same(failure, await Assert.ThrowsAsync<IOException>(async () =>
         {
-            await foreach (var hit in new SearchEngine([]).SearchAsync(FileSource.Local(disk, disk.Open, p => p), new SearchQuery("r", ["*"], "", true), _ => { }, default))
+            await foreach (var hit in new SearchEngine([]).SearchAsync(FileSource.Local(disk, disk.Open, p => p), new SearchQuery("r", ["*"], "", true), _ => { }, skips.Add, default))
                 hits.Add(hit.Name);
         }));
         Assert.Equal(["bad", "d"], hits);
