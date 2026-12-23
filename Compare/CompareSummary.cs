@@ -21,6 +21,7 @@ internal static class CompareSummary
             + Extra(CountBucket.Uncertain, "не визначено (час на сервері ненадійний)")
             + Extra(CountBucket.NameConflict, "імен, різних лише регістром:")
             + (Unread(root) is > 0 and var unread ? $"  ·  не прочитано каталогів: {unread}" : "")
+            + (Count(CountBucket.Uncertain) > 0 ? "  ·  точно — «За вмістом»" : "")
             + (byContent ? "  ·  порівняно за вмістом" : "  ·  порівняно за розміром і датою");
     }
 

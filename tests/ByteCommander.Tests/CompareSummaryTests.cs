@@ -19,6 +19,30 @@ public sealed class CompareSummaryTests
         inner.Children.Add(Entry("bad", EntryStatus.Different, true, "немає доступу"));
         root.Children.AddRange([Entry("u", EntryStatus.Uncertain), Entry("n", EntryStatus.NameConflict), inner]);
         Assert.Equal("однакових 0  ·  різних 1  ·  лише зліва 0  ·  лише справа 0  ·  не визначено (час на сервері ненадійний) 1"
-            + "  ·  імен, різних лише регістром: 1  ·  не прочитано каталогів: 1  ·  порівняно за вмістом", CompareSummary.Of(root, byContent: true));
+            + "  ·  імен, різних лише регістром: 1  ·  не прочитано каталогів: 1  ·  точно — «За вмістом»  ·  порівняно за розміром і датою", CompareSummary.Of(root, byContent: false));
+    }
+
+    [Fact]
+    public void Contents_comparison_is_named()
+    {
+        var root = Entry("", EntryStatus.Different, true);
+        root.Children.Add(Entry("d", EntryStatus.Different));
+        Assert.EndsWith("  ·  порівняно за вмістом", CompareSummary.Of(root, byContent: true));
+    }
+
+    [Fact]
+    public void Downloaded_side_is_read_only_and_shows_its_address()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var here = TextCompareSide.Load(path);
+            var there = TextCompareSide.Load(path, "sftp://h/f");
+            Assert.Equal((false, path, true, "sftp://h/f", path), (here.ReadOnly, here.Shown, there.ReadOnly, there.Shown, there.Path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

@@ -68,7 +68,7 @@
             <Button Content="Порівняти (F5)" Style="{StaticResource AccentButton}" Margin="0,0,8,0" Click="Compare_Click"/>
             <Button x:Name="StopButton" Content="Зупинити (Esc)" Margin="0,0,8,0" IsEnabled="False" Click="Stop_Click"/>
             <CheckBox x:Name="ByContentBox" Content="За вмістом (точно, повільніше)" VerticalAlignment="Center" Margin="4,0,14,0"
-                      ToolTip="Без цього — порівняння за розміром і датою зміни; із сервером поки лише так" ToolTipService.ShowOnDisabled="True" Click="ByContent_Click"/>
+                      ToolTip="Без цього — порівняння за розміром і датою зміни. На SFTP суму рахує сервер; інакше файли читаються мережею" ToolTipService.ShowOnDisabled="True" Click="ByContent_Click"/>
             <CheckBox x:Name="OnlyDiffsBox" Content="Лише відмінності" VerticalAlignment="Center" Margin="0,0,14,0" Click="OnlyDiffs_Click"/>
             <Border Width="1" Background="{DynamicResource LineBrush}" Margin="4,6,10,6"/>
             <Button x:Name="CopyRight" Content="Копіювати → (Alt+→)" Margin="0,0,6,0" ToolTip="Скопіювати відмінності з вибраного зліва направо" Click="CopyRight_Click"/>
