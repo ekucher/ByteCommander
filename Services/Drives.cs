@@ -1,4 +1,5 @@
 using ByteCommander.Core.Common;
+using ByteCommander.Core.Navigation;
 using ByteCommander.Platform.Windows;
 
 namespace ByteCommander.Services;
@@ -48,14 +49,12 @@ public static class Drives
     public static IReadOnlyList<DriveEntry> List() => DriveInfo.GetDrives().Select(d => new DriveEntry(d.Name, d.DriveType)).ToList();
 
     /// <summary>
-    /// Куди веде вибір диска: у каталог сусідньої панелі, якщо вона на цьому ж диску, інакше в корінь.
-    /// Якщо панель уже в тому самому каталозі, що й сусідня, — теж у корінь.
+    /// Куди веде вибір диска: каталог сусідньої панелі або корінь — за правилом <see cref="DriveChoice"/>.
     /// </summary>
     public static string Target(string root, string current, string other)
     {
-        static string Bare(string path) => ExactPath.Plain(path).TrimEnd('\\');
-        bool sameDrive = string.Equals(Path.GetPathRoot(ExactPath.Plain(other)), root, StringComparison.OrdinalIgnoreCase);
-        return sameDrive && !string.Equals(Bare(other), Bare(current), StringComparison.OrdinalIgnoreCase) ? other : root;
+        var plain = ExactPath.Plain(other);
+        return DriveChoice.FollowsOther(root, ExactPath.Plain(current), plain, Path.GetPathRoot(plain)) ? other : root;
     }
 
     /// <summary>
