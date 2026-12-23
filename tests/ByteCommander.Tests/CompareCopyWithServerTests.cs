@@ -230,6 +230,7 @@ public sealed class CompareCopyWithServerTests : IDisposable
     {
         foreach (var name in new[] { "a.txt", "A.txt", "con", "x:y", @"b\c", "end.", "movie.iso.0123.bcpart", "good.txt" }) Remote("n/" + name, name);
         Remote("n/aux/inside", "x");
+        foreach (var name in new[] { "a", "A", "ok" }) Remote("m/" + name, name);   // єдина причина не копіювати теку цілком
         await server.CreateLinkAsync("/www/n/good.txt", "/www/n/link", default);
 
         var copy = await Compare(toServer: false);
@@ -237,7 +238,8 @@ public sealed class CompareCopyWithServerTests : IDisposable
         Assert.Empty(Run(copy));
 
         Assert.Equal(["good.txt"], Directory.GetFileSystemEntries(Path.Combine(local, "n")).Select(Path.GetFileName));
-        Assert.Equal(9, skipped.Count);
+        Assert.Equal(["ok"], Directory.GetFileSystemEntries(Path.Combine(local, "m")).Select(Path.GetFileName));
+        Assert.Equal(11, skipped.Count);
     }
 
     [Theory]
