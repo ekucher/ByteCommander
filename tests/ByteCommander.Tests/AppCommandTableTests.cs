@@ -44,6 +44,7 @@ public sealed class AppCommandTableTests
         ("nav.root", "Ctrl+\\", "У корінь диска", "\uE80F"),
         ("panel.drive.left", "Alt+F1", "Вибір диска — ліва панель", "\uEDA2"),
         ("panel.drive.right", "Alt+F2", "Вибір диска — права панель", "\uEDA2"),
+        ("panel.drive.active", "Alt+F3", "Вибір диска — активна панель", "\uEDA2"),
         ("nav.path.edit", "Ctrl+L", "Ввести шлях", "\uE8AC"),
         ("bookmarks.show", "Ctrl+D", "Швидкі каталоги", "\uE734"),
         ("bookmarks.toggle", "Ctrl+Shift+D", "Додати / прибрати швидкий каталог", "\uE735"),

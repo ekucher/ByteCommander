@@ -194,6 +194,7 @@ CI на GitHub Actions (`windows-latest`) збирає застосунок, п�
 | Alt+← / Alt+→ | Назад / вперед |
 | Ctrl+\\ | Корінь диска |
 | Alt+F1 / Alt+F2 | Диск лівої / правої панелі |
+| Alt+F3 | Диск активної панелі |
 | Ctrl+L | Ввести шлях |
 | Ctrl+N | Менеджер підключень (SFTP / FTPS / FTP / WebDAV / Nextcloud / SMB) |
 | Ctrl+= | Той самий каталог в іншій панелі |

@@ -292,6 +292,7 @@ public sealed partial class PanelNavigationLocalTests
     [InlineData("panel.switch", false)]
     [InlineData("panel.tab.next", false)]
     [InlineData("panel.drive.left", false)]
+    [InlineData("panel.drive.active", false)]
     public void Commands_OverTheOldList_WaitForTheNavigation(string id, bool blocked)
     {
         int runs = 0;
