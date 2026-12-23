@@ -70,6 +70,13 @@ public sealed class FileSource : IAsyncDisposable
     /// <summary>Вміст файлу; споживач бере стільки, скільки йому треба, і сам закриває потік.</summary>
     public Task<Stream> OpenReadAsync(string path, CancellationToken ct) => openRead(path, ct);
 
+    /// <inheritdoc cref="RemoteTreeReader.HashAsync"/>
+    internal Task<string?> RemoteHashAsync(string path, CancellationToken ct) => connection!.HashAsync(path, ct);
+
+    /// <inheritdoc cref="RemoteTreeReader.MatchesAsync"/>
+    internal Task<bool> RemoteMatchesAsync(string path, FileSource other, string otherPath, Action<int> count, CancellationToken ct) =>
+        connection!.MatchesAsync(path, token => other.OpenReadAsync(otherPath, token), count, ct);
+
     /// <summary>Повертає з’єднання із сервером; локальному джерелу закривати нічого.</summary>
     public ValueTask DisposeAsync() => connection?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

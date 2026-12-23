@@ -190,19 +190,25 @@ ByteCommander.Core.Search.SearchSkipReason.Unreadable = 0 -> ByteCommander.Core.
 static ByteCommander.Core.Compare.EntryStatusInfo.Of(ByteCommander.Core.Compare.EntryStatus s) -> ByteCommander.Core.Compare.EntryStatusInfo!
 static ByteCommander.Core.Compare.EntryStatusInfo.operator !=(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
 static ByteCommander.Core.Compare.EntryStatusInfo.operator ==(ByteCommander.Core.Compare.EntryStatusInfo? left, ByteCommander.Core.Compare.EntryStatusInfo? right) -> bool
+ByteCommander.Core.Compare.FolderCompareOptions.ConfirmRead.get -> System.Func<int, long, bool>?
+ByteCommander.Core.Compare.FolderCompareOptions.ConfirmRead.init -> void
 static ByteCommander.Core.Compare.FolderCompareOptions.operator !=(ByteCommander.Core.Compare.FolderCompareOptions? left, ByteCommander.Core.Compare.FolderCompareOptions? right) -> bool
 static ByteCommander.Core.Compare.FolderCompareOptions.operator ==(ByteCommander.Core.Compare.FolderCompareOptions? left, ByteCommander.Core.Compare.FolderCompareOptions? right) -> bool
 ByteCommander.Core.Compare.FolderCompareProgress
 ByteCommander.Core.Compare.FolderCompareProgress.Compared.get -> int
 ByteCommander.Core.Compare.FolderCompareProgress.Compared.init -> void
 ByteCommander.Core.Compare.FolderCompareProgress.Deconstruct(out string! Folder, out int Compared) -> void
+ByteCommander.Core.Compare.FolderCompareProgress.Deconstruct(out string! Folder, out int Compared, out long Read) -> void
 ByteCommander.Core.Compare.FolderCompareProgress.Equals(ByteCommander.Core.Compare.FolderCompareProgress other) -> bool
 ~override ByteCommander.Core.Compare.FolderCompareProgress.Equals(object obj) -> bool
 ByteCommander.Core.Compare.FolderCompareProgress.Folder.get -> string!
 ByteCommander.Core.Compare.FolderCompareProgress.Folder.init -> void
 ByteCommander.Core.Compare.FolderCompareProgress.FolderCompareProgress() -> void
 ByteCommander.Core.Compare.FolderCompareProgress.FolderCompareProgress(string! Folder, int Compared) -> void
+ByteCommander.Core.Compare.FolderCompareProgress.FolderCompareProgress(string! Folder, int Compared, long Read = 0) -> void
 override ByteCommander.Core.Compare.FolderCompareProgress.GetHashCode() -> int
+ByteCommander.Core.Compare.FolderCompareProgress.Read.get -> long
+ByteCommander.Core.Compare.FolderCompareProgress.Read.init -> void
 ~override ByteCommander.Core.Compare.FolderCompareProgress.ToString() -> string
 static ByteCommander.Core.Compare.FolderCompareProgress.operator !=(ByteCommander.Core.Compare.FolderCompareProgress left, ByteCommander.Core.Compare.FolderCompareProgress right) -> bool
 static ByteCommander.Core.Compare.FolderCompareProgress.operator ==(ByteCommander.Core.Compare.FolderCompareProgress left, ByteCommander.Core.Compare.FolderCompareProgress right) -> bool
