@@ -116,13 +116,10 @@ public partial class FolderCompareWindow : Window
             UpdateStatus();
             List.Focus();
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
-        {
-            // Про зупинку вже сказано, а замінене порівняння нового не стосується.
-        }
         catch (OperationCanceledException)
         {
-            DropResult("Вхід на сервер скасовано.");
+            // Про зупинку вже сказано, а замінене порівняння нового не стосується.
+            if (!cts.IsCancellationRequested) DropResult("Вхід на сервер скасовано.");
         }
         catch (ConnectionLostException ex)
         {
