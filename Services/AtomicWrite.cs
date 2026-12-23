@@ -124,7 +124,21 @@ public static class AtomicWrite
         SetReadOnly(target);
     }
 
-    static string ContentPath(string path) => new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+    /// <summary>Файл, у якому лежить вміст: сам <paramref name="path"/> або кінцева ціль символьного посилання.</summary>
+    static string ContentPath(string path)
+    {
+        try
+        {
+            // ResolveLinkTarget для відсутнього файлу кидає виняток, а видалений зовні файл зберігається наново.
+            var file = new FileInfo(path);
+            return file.LinkTarget == null ? path : file.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ціль не визначити; якщо писати справді не можна, про це скаже сам запис.
+            return path;
+        }
+    }
 
     static void SetReadOnly(string path)
     {

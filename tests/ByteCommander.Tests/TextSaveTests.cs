@@ -132,7 +132,7 @@ public sealed class TextSaveTests : IDisposable
     {
         var item = ReadOnly("a.txt", "NEW");
         var other = Path.Combine(dir, "b.txt");
-        Assert.True(CreateHardLink(other, item.Path, 0));
+        TestWorkspace.CreateHardLink(other, item.Path);
 
         Assert.True(TextSave.Run([item], Never, NeverUtf8, confirmReadOnly: _ => true).Completed);
 
@@ -140,9 +140,6 @@ public sealed class TextSaveTests : IDisposable
         Assert.True(File.GetAttributes(other).HasFlag(FileAttributes.ReadOnly));
         File.SetAttributes(item.Path, FileAttributes.Normal);
     }
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    static extern bool CreateHardLink(string name, string existing, nint security);
 
     [Fact]
     public void DeletedOnDisk_Asks()
@@ -152,6 +149,18 @@ public sealed class TextSaveTests : IDisposable
 
         Assert.True(TextSave.Run([item], _ => false, NeverUtf8).Canceled);
         Assert.False(File.Exists(item.Path));
+    }
+
+    [Fact]
+    public void DeletedOnDisk_IsCreatedAgain()
+    {
+        var item = Loaded("a.txt", "MINE");
+        File.Delete(item.Path);
+
+        var outcome = TextSave.Run([item], _ => true, NeverUtf8, confirmReadOnly: Never);
+
+        Assert.Null(outcome.Error);
+        Assert.Equal("MINE", File.ReadAllText(item.Path));
     }
 
     [Fact]
