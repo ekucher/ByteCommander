@@ -54,10 +54,13 @@ internal class VfsMemoryProvider : IFileProvider, IResumableDownload, IResumable
         return new VfsEntry(name, isDir, isDir ? 0 : target?.Data.Length ?? 0, (target ?? node).Modified, node.Target != null);
     }
 
+    static readonly Lock Gate = new();
+
     static Task<T> Run<T>(CancellationToken ct, Func<T> action)
     {
         if (ct.IsCancellationRequested) return Task.FromCanceled<T>(ct);
-        try { return Task.FromResult(action()); }
+        // Одне дерево можуть читати й писати кілька з’єднань одразу.
+        try { lock (Gate) return Task.FromResult(action()); }
         catch (IOException ex) { return Task.FromException<T>(ex); }
     }
 

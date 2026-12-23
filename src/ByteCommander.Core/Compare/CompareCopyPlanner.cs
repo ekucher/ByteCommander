@@ -143,7 +143,7 @@ public static class CompareCopyPlanner
         }
 
         static bool IsComplete(CompareNode folder) =>
-            !folder.Incomplete && !folder.Children.Any(c => c.IsDirectory && (c.IsLink || !IsComplete(c)));
+            !folder.Incomplete && !folder.Children.Any(c => c.Incomplete || (c.IsDirectory && (c.IsLink || !IsComplete(c))));
 
         static int CountFiles(CompareNode folder) => folder.Children.Sum(c => c.IsDirectory ? CountFiles(c) : 1);
 

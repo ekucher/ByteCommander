@@ -9,6 +9,9 @@ namespace ByteCommander.Compare;
 /// <param name="Text">Той самий шлях для показу.</param>
 internal sealed record CompareSide(VfsPath? Server, string Path, string Text)
 {
+    /// <summary>Шлях джерела у вигляді, який приймають файлові операції.</summary>
+    public string Full(string path) => Server == null ? ExactPath.Exact(path) : Server.Endpoint + path;
+
     /// <exception cref="FormatException">Адреса сервера некоректна.</exception>
     public static CompareSide Parse(string typed)
     {
