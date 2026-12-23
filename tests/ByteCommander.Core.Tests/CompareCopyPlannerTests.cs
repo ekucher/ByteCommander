@@ -177,4 +177,77 @@ public sealed class CompareCopyPlannerTests
         var inner = new CompareNode("d\\i", true, true, true, false, NoChildren, Incomplete: true);
         Assert.Equal(["d\\i"], CompareCopyPlanner.Plan([Dir("d", inner)]).UnverifiedOnTarget);
     }
+
+    // ----- PlanFiles -----
+
+    static CompareNode Both(CompareNode node) => node with { OnTarget = true };
+
+    static IEnumerable<string> Sources(FileCopyPlan plan) => plan.Groups.SelectMany(g => g.RelativeSources);
+
+    [Fact]
+    public void Files_OfAFolderOnBothSides_OnlyDifferences()
+    {
+        var plan = CompareCopyPlanner.PlanFiles([Both(Dir("d", Both(File("d\\same", differs: false)), Both(File("d\\diff")), File("d\\new"),
+            File("d\\theirs", onSource: false)))], false);
+
+        var group = Assert.Single(plan.Groups);
+        Assert.Equal("d", group.RelativeDir);
+        Assert.Equal(["d\\diff", "d\\new"], group.RelativeSources);
+        Assert.Equal(1, plan.NewFiles);
+        Assert.Equal(["d\\diff"], plan.Replaced);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Files_NewerOnTarget_NeedPermission(bool allowed)
+    {
+        var plan = CompareCopyPlanner.PlanFiles([Both(File("a", targetNewer: true))], allowed);
+
+        Assert.Equal(["a"], plan.NewerOnTarget);
+        Assert.Equal(allowed ? ["a"] : [], Sources(plan));
+        Assert.Equal(allowed ? ["a"] : [], plan.Replaced);
+    }
+
+    [Fact]
+    public void Files_NewFolder_IsCopiedWhole()
+    {
+        var plan = CompareCopyPlanner.PlanFiles([Dir("n", File("n\\a"), Dir("n\\s", File("n\\s\\b")), Dir("n\\empty"))], false);
+
+        Assert.Equal(["n"], Sources(plan));
+        Assert.Equal((2, 1), (plan.NewFiles, plan.NewFolders));
+    }
+
+    [Fact]
+    public void Files_NewFolderWithSomethingUnreadOrALinkInside_IsCopiedByParts()
+    {
+        var plan = CompareCopyPlanner.PlanFiles([Dir("n", File("n\\a"), Dir("n\\bad") with { Incomplete = true }, Dir("n\\link") with { IsLink = true }, Dir("n\\s"))], false);
+
+        Assert.Equal(["n\\a", "n\\s"], Sources(plan));
+        Assert.Equal(["n\\bad", "n\\link"], plan.Skipped);
+    }
+
+    [Fact]
+    public void Files_LinkIsCopiedOnlyWhenPickedAndNew()
+    {
+        var link = Dir("l") with { IsLink = true };
+        Assert.Equal(["l"], Sources(CompareCopyPlanner.PlanFiles([link], false)));
+        Assert.Equal(["l"], CompareCopyPlanner.PlanFiles([Both(link)], true).Skipped);
+    }
+
+    [Fact]
+    public void Files_UnreadFile_IsSkipped()
+    {
+        var plan = CompareCopyPlanner.PlanFiles([Both(File("a")) with { Incomplete = true }], true);
+        Assert.Empty(plan.Groups);
+        Assert.Equal(["a"], plan.Skipped);
+    }
+
+    [Fact]
+    public void Files_RowInsideASelectedFolder_IsNotDuplicated()
+    {
+        var inner = Both(File("d\\x"));
+        var plan = CompareCopyPlanner.PlanFiles([inner, Both(Dir("d", inner)), Both(File("d2\\y"))], false);
+        Assert.Equal(["d\\x", "d2\\y"], Sources(plan));
+    }
 }

@@ -86,6 +86,9 @@ public partial class FolderCompareWindow : Window
     List<FolderRow> rows = new();
     CancellationTokenSource? scanCts;
     int requests;
+    /// <summary>Показане дерево застаріло, нове ще будується: копіювати за ним не можна.</summary>
+    bool comparing;
+    bool copying;
 
     public FolderCompareWindow(string left, string right, FileSource source, TransferPreferences transfer)
     {
@@ -132,10 +135,12 @@ public partial class FolderCompareWindow : Window
         scanCts?.Cancel();
         scanCts = null;
         StatusText.Text = "Порівняння…";
+        comparing = true;
         var missing = !await IsFolderAsync(source, l) ? l : !await IsFolderAsync(source, r) ? r : null;
         if (request != requests) return;   // поки перевіряли, порівняння запустили знову або вікно закрили
         if (missing != null)
         {
+            comparing = false;
             StatusText.Text = $"Каталог не існує: {missing}";
             return;
         }
@@ -167,6 +172,7 @@ public partial class FolderCompareWindow : Window
         finally
         {
             progressTimer.Stop();
+            if (cts == scanCts) comparing = false;
         }
     }
 
@@ -189,6 +195,11 @@ public partial class FolderCompareWindow : Window
     void UpdateStatus()
     {
         if (root == null) return;
+        if (root.Error != null)
+        {
+            StatusText.Text = "Не вдалося прочитати: " + ExactPath.PlainMessage(root.Error);
+            return;
+        }
         var (s, d, lo, ro, nc) = FolderComparer.Count(root);
         StatusText.Text = root.Status == EntryStatus.Same
             ? $"Каталоги однакові  ·  {SizeFormat.Count(s, "файл", "файли", "файлів")}"
@@ -294,31 +305,41 @@ public partial class FolderCompareWindow : Window
 
     async Task CopyAsync(bool toRight)
     {
-        if (root == null) return;
-        var selected = List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry).ToList();
-        var plan = CompareCopyPlanner.Plan(selected.Select(e => CompareNodeMapper.ToNode(e, toRight)).ToList());
-        var picked = plan.Groups.SelectMany(g => g.RelativeSources).ToList();
-        if (picked.Count == 0)
+        if (root == null || copying) return;
+        if (comparing)
         {
-            StatusText.Text = toRight ? "Немає вибраних відмінностей, які є зліва." : "Немає вибраних відмінностей, які є справа.";
+            StatusText.Text = "Дочекайтеся завершення порівняння.";
             return;
         }
-        string srcRoot = toRight ? LeftRoot : RightRoot, dstRoot = toRight ? RightRoot : LeftRoot;
-        var what = SizeFormat.Describe(picked);
-        if (!Prompts.Confirm(this, toRight ? "Копіювати праворуч" : "Копіювати ліворуч",
-                $"Скопіювати {what} {(toRight ? "зліва направо" : "справа наліво")}?\nНаявні файли з того боку буде замінено.", "Копіювати"))
-            return;
-
-        var outcome = await new OperationRunner(new ProgressPresenter(this, transfer)).RunAsync("Копіювання", (_, _) => ConflictChoice.Overwrite, (op, ct) =>
+        var copy = new CompareCopy(source, root, List.SelectedItems.Cast<FolderRow>().Select(r => r.Entry), toRight);
+        var plan = copy.Plan(includeNewer: false);
+        if (plan.Groups.Count == 0 && plan.NewerOnTarget.Count == 0)
         {
-            foreach (var g in plan.Groups)
+            StatusText.Text = plan.Skipped.Count > 0 ? $"Нічого копіювати: пропущено {plan.Skipped.Count} (помилки читання, посилання)."
+                : toRight ? "Немає вибраних відмінностей, які є зліва." : "Немає вибраних відмінностей, які є справа.";
+            return;
+        }
+        copying = true;
+        try
+        {
+            if (CompareCopyPrompt.Ask(this, toRight, source.Display(copy.From), source.Display(copy.To), plan) is not { } includeNewer) return;
+            if (includeNewer) plan = copy.Plan(includeNewer: true);
+            if (plan.Groups.Count == 0)
             {
-                var sources = g.RelativeSources.Select(p => Path.Combine(srcRoot, p)).ToArray();
-                op.Transfer(sources, ExactPath.AsDirTarget(ExactPath.Exact(Path.Combine(dstRoot, g.RelativeDir))), move: false, ct);
+                StatusText.Text = "Нічого не скопійовано: усі вибрані файли новіші з того боку.";
+                return;
             }
-        });
-        StatusText.Text = outcome.Canceled ? "Копіювання скасовано" : $"Скопійовано: {outcome.Summary}";
-        await CompareAsync();
+            var outcome = await new OperationRunner(new ProgressPresenter(this, transfer)).RunAsync("Копіювання", copy.Confirm, (op, ct) => copy.Run(plan, op, ct));
+            int skipped = plan.Skipped.Count + copy.Changed.Count;
+            var summary = outcome.Canceled ? "Копіювання скасовано"
+                : $"Скопійовано: {SizeFormat.Count(outcome.State.DoneFiles - copy.Changed.Count, "файл", "файли", "файлів")}" + (skipped > 0 ? $"  ·  пропущено: {skipped}" : "");
+            await CompareAsync();
+            StatusText.Text = summary + "  ·  " + StatusText.Text;
+        }
+        finally
+        {
+            copying = false;
+        }
     }
 
     // =====================================================================
