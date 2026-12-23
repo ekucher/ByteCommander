@@ -105,17 +105,18 @@
 
 ## Встановлення
 
-Завантажте архів зі сторінки [Releases](https://github.com/ekucher/ByteCommander/releases/latest) (Windows 10/11 x64):
+Завантажте файл зі сторінки [Releases](https://github.com/ekucher/ByteCommander/releases/latest) (Windows 10/11 x64):
 
 | Файл | Для кого |
 |---|---|
-| `ByteCommander-<версія>-win-x64-selfcontained.zip` | **Рекомендовано.** Розпакуйте й запустіть `ByteCommander.exe`, нічого встановлювати не треба |
+| `ByteCommander-<версія>-win-x64-setup.exe` | **Рекомендовано.** Інсталятор: усе потрібне всередині, права адміністратора не обов'язкові, нова версія ставиться поверх старої |
+| `ByteCommander-<версія>-win-x64-selfcontained.zip` | Портативна версія. Розпакуйте й запустіть `ByteCommander.exe`, нічого встановлювати не треба |
 | `ByteCommander-<версія>-win-x64.zip` | Маленький (близько 5 МБ), потрібен [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
 > **Попередження SmartScreen.** `.exe` не підписаний цифровим сертифікатом, тому при першому запуску Windows може
 > показати «Windows захистив ваш ПК». Натисніть **Докладніше → Виконати однаково**. Цілісність завантаження можна
 > перевірити за контрольними сумами з `SHA256SUMS.txt` у релізі:
-> `Get-FileHash .\ByteCommander-*.zip -Algorithm SHA256`
+> `Get-FileHash .\ByteCommander-* -Algorithm SHA256`
 
 ### Збирання з коду
 
@@ -135,7 +136,7 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Workflow `Release` прожене тести, збере обидва варіанти й опублікує реліз з архівами та контрольними сумами.
+Workflow `Release` прожене тести, збере обидва архіви й інсталятор (див. [`installer/`](installer/README.md)) і опублікує реліз із контрольними сумами.
 Теги з дефісом (`v0.2.0-beta`) публікуються як pre-release.
 
 ## Тести

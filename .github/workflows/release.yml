@@ -76,7 +76,19 @@ jobs:
           Copy-Item LICENSE out/fd/; Copy-Item LICENSE out/sc/
           Compress-Archive out/fd/* "dist/ByteCommander-$v-win-x64.zip"
           Compress-Archive out/sc/* "dist/ByteCommander-$v-win-x64-selfcontained.zip"
-          Get-ChildItem dist/*.zip | ForEach-Object {
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          ./installer/Install-InnoSetup.ps1
+          ./installer/Build-Installer.ps1 -Version $v -OutputDir dist
+          ./installer/Test-Installer.ps1 -Setup "dist/ByteCommander-$v-win-x64-setup.exe" -Version $v
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/*.zip, dist/*.exe | ForEach-Object {
             "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
 
@@ -91,7 +103,8 @@ jobs:
 
           | Файл | Для кого |
           |---|---|
-          | ``ByteCommander-$v-win-x64-selfcontained.zip`` | **Рекомендовано.** Розпакуйте й запустіть ``ByteCommander.exe`` — нічого встановлювати не треба |
+          | ``ByteCommander-$v-win-x64-setup.exe`` | **Рекомендовано.** Інсталятор: усе потрібне всередині, нова версія ставиться поверх старої |
+          | ``ByteCommander-$v-win-x64-selfcontained.zip`` | Портативна версія. Розпакуйте й запустіть ``ByteCommander.exe`` — нічого встановлювати не треба |
           | ``ByteCommander-$v-win-x64.zip`` | Маленький (близько 5 МБ), потрібен [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
           | ``SHA256SUMS.txt`` | Контрольні суми для перевірки завантаження |
 
@@ -100,5 +113,5 @@ jobs:
           "@
           $flags = @()
           if ($v.Contains('-')) { $flags += '--prerelease' }
-          gh release create '${{ github.ref_name }}' dist/*.zip dist/SHA256SUMS.txt `
+          gh release create '${{ github.ref_name }}' dist/*.exe dist/*.zip dist/SHA256SUMS.txt `
             --title "Byte Commander ${{ github.ref_name }}" --notes $notes --generate-notes @flags
