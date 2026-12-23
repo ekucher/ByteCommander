@@ -305,17 +305,37 @@ public sealed class RemoteTransferTests : IDisposable
     }
 
     /// <summary>Знайдене пошуком: однойменні файли з різних каталогів і ім’я, якого серверу не передати.</summary>
-    [Fact]
-    public void Found_files_with_one_name_are_all_kept_and_an_impossible_name_does_not_stop_them()
+    [Theory]
+    [InlineData(ConflictChoice.Overwrite, "2")]
+    [InlineData(ConflictChoice.Skip, "1")]
+    [InlineData(ConflictChoice.Rename, "1", "2")]
+    public void Found_files_with_one_name_are_a_conflict_and_an_impossible_name_does_not_stop_them(ConflictChoice choice, params string[] kept)
     {
         SA.Put("/a/x.txt", "1");
         SA.Put("/b/x.txt", "2");
 
-        var op = new FileOperation(new ProgressState(), (_, _) => ConflictChoice.Overwrite);
+        answer = choice;
         op.TransferRemote(connections, [A + "/a/x.txt", A + "/bad\nname", A + "/b/x.txt"], Local("found") + "\\", false, default);
 
         Assert.Contains("пропущено", Assert.Single(op.Errors));
-        Assert.Equal(["1", "2"], Directory.GetFiles(Local("found")).Select(File.ReadAllText).Order());
+        Assert.Equal((A + "/b/x.txt", Local(@"found\x.txt")), Assert.Single(asked));
+        Assert.Equal(kept, Directory.GetFiles(Local("found")).Select(File.ReadAllText).Order());
+    }
+
+    /// <summary>Те саме в інший бік і для вкладеного: каталоги зливаються, а однойменні файли в них — конфлікт.</summary>
+    [Fact]
+    public void Files_with_one_name_from_merged_folders_are_a_conflict_on_the_server()
+    {
+        var first = WriteLocal(@"a\d\x.txt", "1");
+        var second = WriteLocal(@"b\d\x.txt", "2");
+        WriteLocal(@"b\d\y.txt", "3");
+        answer = ConflictChoice.Skip;
+
+        op.TransferRemote(connections, [Path.GetDirectoryName(first)!, Path.GetDirectoryName(second)!], A + "/", false, default);
+
+        Assert.Empty(op.Errors);
+        Assert.Equal((second, A + "/d/x.txt"), Assert.Single(asked));
+        Assert.Equal(("1", "3"), (SA.Text("/d/x.txt"), SA.Text("/d/y.txt")));
     }
 
     [Fact]

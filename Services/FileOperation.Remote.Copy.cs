@@ -92,7 +92,7 @@ public sealed partial class FileOperation
             if (existing != null) throw;
             return null; // наприклад, інша файлова система на сервері
         }
-        Remember(run, dir, name, entry);
+        Remember(run, src, dir, name, entry);
         SkipProgress(entry.Size);
         return true;
     }
@@ -111,7 +111,7 @@ public sealed partial class FileOperation
         if (existing == null)
         {
             CreateDirectoryAt(run, target);
-            Remember(run, dir, name, entry);
+            Remember(run, src, dir, name, entry);
         }
 
         var end = new DirectoryEnd<RemoteRun>(parent, (worker, ok) => FinishDirectory(worker, src, target, entry.ModifiedUtc, ok));
@@ -173,7 +173,7 @@ public sealed partial class FileOperation
             && TargetNames(run, dir).TryGetValue(key.NameFor(name, PartialKey.Extension), out var left) && left is { IsDirectory: false, IsLink: false }
             ? left.Size : 0;
         // Ім’я зайняте вже зараз: наступний файл з таким самим не повинен його переписати.
-        Remember(run, dir, name, entry);
+        Remember(run, src, dir, name, entry);
         bool replace = existing != null && name == wanted;
 
         parent?.Add();
@@ -247,14 +247,19 @@ public sealed partial class FileOperation
 
     /// <summary>
     /// Те саме, що <see cref="ClaimTarget"/>, для призначення віддаленої операції. Записане цією ж операцією
-    /// не замінюється ніколи: інакше «a» і «A» із сервера на диску Windows стали б одним файлом.
+    /// з того самого каталогу не замінюється ніколи: інакше «a» і «A» із сервера на диску Windows стали б одним файлом.
+    /// Однойменне з іншого каталогу (знайдене пошуком) — звичайний конфлікт.
     /// </summary>
     bool ClaimRemote(RemoteRun run, Node src, Node dir, ref string name, VfsEntry existing, long skipBytes)
     {
-        if (run.Written.Contains(Key(dir.Child(existing.Name))))
+        if (run.Written.TryGetValue(Key(dir.Child(existing.Name)), out var from))
         {
-            name = FreeName(run, dir, name, false, "");
-            return true;
+            if (from == SourceFolder(src))
+            {
+                name = FreeName(run, dir, name, false, "");
+                return true;
+            }
+            run.Pool?.Drain();   // попередній однойменний може ще писатися
         }
         switch (Resolve(src.Display, dir.Child(existing.Name).Display))
         {
@@ -273,9 +278,11 @@ public sealed partial class FileOperation
 
     static string Key(Node node) => node.Remote != null ? node.Display : node.Display.ToUpperInvariant();
 
-    static void Remember(RemoteRun run, Node dir, string name, VfsEntry entry)
+    static string SourceFolder(Node src) => src.Parent is { } parent ? Key(parent) : "";
+
+    static void Remember(RemoteRun run, Node src, Node dir, string name, VfsEntry entry)
     {
-        run.Written.Add(Key(dir.Child(name)));
+        run.Written[Key(dir.Child(name))] = SourceFolder(src);
         if (run.Targets.TryGetValue(Key(dir), out var names))
             names[name] = entry with { Name = name, IsLink = false };
     }
