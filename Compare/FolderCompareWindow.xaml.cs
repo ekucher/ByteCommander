@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using ByteCommander.Core.Common;
 using ByteCommander.Core.Compare;
 using ByteCommander.Core.Vfs;
 using ByteCommander.Platform.Windows;
@@ -27,6 +28,7 @@ public partial class FolderCompareWindow : Window
     /// <summary>Каталоги показаного дерева і час, коли його побудовано.</summary>
     CompareSide? comparedLeft, comparedRight;
     DateTime comparedAt;
+    bool comparedByContent, readRefused, closed;
 
     public FolderCompareWindow(string left, string right, FileSources files, TransferPreferences transfer)
     {
@@ -69,7 +71,6 @@ public partial class FolderCompareWindow : Window
             DropResult("Некоректний шлях: " + ex.Message);
             return;
         }
-        ByContentBox.IsEnabled = l.Server == null && r.Server == null;
         if (l.Server != null && r.Server != null)
         {
             DropResult("Два сервери порівняти не можна: один із каталогів має бути на цьому комп’ютері.");
@@ -88,7 +89,13 @@ public partial class FolderCompareWindow : Window
 
         var cts = scanCts = new CancellationTokenSource();
         Title = $"Порівняння каталогів: {l.Text} ↔ {r.Text}";
-        var options = new FolderCompareOptions(ByContent: ByContentBox is { IsEnabled: true, IsChecked: true });
+        bool byContent = ByContentBox.IsChecked == true;
+        bool refused = false;
+        var options = new FolderCompareOptions(byContent)
+        {
+            // Замінене або закрите порівняння вже нічого не питає.
+            ConfirmRead = (count, bytes) => !(refused = Dispatcher.Invoke(() => cts != scanCts || cts.IsCancellationRequested || !ConfirmRead(count, bytes))),
+        };
         var progressTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         FolderCompareProgress? current = null;
         object sync = new();
@@ -97,7 +104,7 @@ public partial class FolderCompareWindow : Window
             // Замінене порівняння може ще чекати на диск, що не відповідає: стан нового воно не показує.
             if (cts != scanCts) return;
             lock (sync)
-                if (current is { } p) StatusText.Text = $"Порівняння…  {p.Folder}  ·  порівняно: {p.Compared:N0}";
+                if (current is { } p) StatusText.Text = $"Порівняння…  {p.Folder}  ·  порівняно: {p.Compared:N0}" + (p.Read > 0 ? $"  ·  прочитано: {SizeFormat.FormatSize(p.Read)}" : "");
         };
         progressTimer.Start();
         try
@@ -110,7 +117,7 @@ public partial class FolderCompareWindow : Window
                     p => { lock (sync) current = p; }, cts.Token);
             });
             if (cts != scanCts) return;
-            (root, comparedLeft, comparedRight, comparedAt) = (result, l, r, DateTime.Now);
+            (root, comparedLeft, comparedRight, comparedAt, comparedByContent, readRefused) = (result, l, r, DateTime.Now, byContent, refused);
             Rebuild();
             UpdateStatus();
             List.Focus();
@@ -139,7 +146,7 @@ public partial class FolderCompareWindow : Window
         }
     }
 
-    /// <summary>Вміст файлів сервера порівняння не читає, тож межа розміру нульова.</summary>
+    /// <summary>Вміст файлів сервера звіряється потоком, а не з пам’яті, тож межа розміру нульова.</summary>
     FileSource Open(CompareSide side) => side.Server == null ? files.Local : files.Server(side.Server, maxFileSize: 0);
 
     async Task<bool> ExistsAsync(CompareSide side) => side.Server != null || await IsFolderAsync(files.Local, side.Path);
@@ -196,7 +203,7 @@ public partial class FolderCompareWindow : Window
 
     void UpdateStatus()
     {
-        if (root != null) StatusText.Text = CompareSummary.Of(root, ByContentBox is { IsEnabled: true, IsChecked: true });
+        if (root != null) StatusText.Text = CompareSummary.Of(root, comparedByContent, readRefused);
     }
 
     // =====================================================================
@@ -271,15 +278,7 @@ public partial class FolderCompareWindow : Window
     void OpenRow(FolderRow row)
     {
         if (row.Entry.IsDirectory) Toggle(row);
-        else OpenFiles(row);
-    }
-
-    void OpenFiles(FolderRow row)
-    {
-        if (row is { LeftPath: { } l, RightPath: { } r })
-            new TextCompareWindow(l, r) { Owner = this }.Show();
-        else if (row.Entry is { Left: not null, Right: not null }) StatusText.Text = "Один із файлів на сервері: щоб порівняти вміст, спершу скопіюйте його (F5 у панелі).";
-        else StatusText.Text = "Файл є лише з одного боку — порівнювати нема з чим.";
+        else _ = OpenFilesAsync(row);
     }
 
     /// <summary>Запас під вертикальну смугу прокрутки й відступи рамки.</summary>
@@ -355,6 +354,7 @@ public partial class FolderCompareWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        closed = true;
         requests++;
         scanCts?.Cancel();
     }

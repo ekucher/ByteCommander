@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 
 namespace ByteCommander.Core.Vfs;
 
@@ -76,6 +77,50 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
         return content;
     }, ct);
 
+    /// <summary>Чи збігається вміст із файлом <paramref name="openOther"/>; читається потоком, тож розмір не обмежено.</summary>
+    /// <param name="count">Скільки ще байтів отримано, разом із повторами після обриву.</param>
+    public Task<bool> MatchesAsync(string path, Func<CancellationToken, Task<Stream>> openOther, Action<int> count, CancellationToken ct) => ReadAsync(async (provider, token) =>
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var other = await openOther(token).ConfigureAwait(false);
+        await using (other.ConfigureAwait(false))
+        {
+            bool received = false;
+            var match = new ContentMatch(other, n => { received = true; count(n); }, stop);
+            try
+            {
+                await provider.DownloadAsync(path, match, stop.Token).WaitAsync(stop.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested && (match.Stopped || (received && ex is IOException and not ConnectionLostException)))
+            {
+                // Недочитаний вміст лишився б у з’єднанні перед наступною відповіддю.
+                if (!match.Stopped)
+                {
+                    Abandon();
+                    throw;
+                }
+            }
+            // Бібліотека могла прийняти зупинку за вдале завершення.
+            if (!match.Stopped) return match.IsSame;
+            Abandon();
+            return match.Failure == null ? false : throw match.Failure;
+        }
+    }, ct);
+
+    /// <summary>SHA-256, порахована на самому сервері; null — він цього не вміє або не зміг, файл треба читати.</summary>
+    public async Task<string?> HashAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            return await ReadAsync((provider, token) => provider is IRemoteHasher hasher
+                ? hasher.HashAsync(path, HashAlgorithmName.SHA256, token) : Task.FromResult<string?>(null), ct).ConfigureAwait(false);
+        }
+        catch (IOException ex) when (ex is not ConnectionLostException)
+        {
+            return null;
+        }
+    }
+
     // Поза потоком виклику: частину роботи бібліотеки роблять синхронно.
     Task<T> ReadAsync<T>(Func<IFileProvider, CancellationToken, Task<T>> action, CancellationToken ct) => Task.Run(async () =>
     {
@@ -105,9 +150,9 @@ sealed class RemoteTreeReader(ConnectionManager connections, VfsPath server, lon
                 {
                     failure = new ConnectionLostException("Сервер не відповідає.", ex);
                 }
-                catch (IOException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Відповідь сервера про цей шлях: з’єднання справне.
+                    // Відповідь сервера про цей шлях або відмова локального файлу: з’єднання справне.
                     read = true;
                     throw;
                 }

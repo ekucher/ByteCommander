@@ -33,12 +33,13 @@ public partial class TextCompareWindow : Window
     int version, diffVersion = -1;
     double? charWidth;
 
-    public TextCompareWindow(string leftPath, string rightPath)
+    /// <param name="leftOrigin">Адреса на сервері, якщо файл — завантажена копія; така сторона лише для читання.</param>
+    public TextCompareWindow(string leftPath, string rightPath, string? leftOrigin = null, string? rightOrigin = null)
     {
         InitializeComponent();
         UiKit.ApplyWindowTheme(this);
-        left = new TextCompareSide { Path = leftPath };
-        right = new TextCompareSide { Path = rightPath };
+        left = new TextCompareSide { Path = leftPath, Origin = leftOrigin };
+        right = new TextCompareSide { Path = rightPath, Origin = rightOrigin };
         Loaded += async (_, _) => await LoadAsync();
         SizeChanged += (_, _) => UpdateHBar();
     }
@@ -53,15 +54,15 @@ public partial class TextCompareWindow : Window
         UpdateTitle();
         try
         {
-            var lp = left.Path;
-            var rp = right.Path;
+            var (lp, lo) = (left.Path, left.Origin);
+            var (rp, ro) = (right.Path, right.Origin);
             binary = await Task.Run(() => TextCompareSide.IsBinaryOrHuge(lp) || TextCompareSide.IsBinaryOrHuge(rp));
             if (binary)
             {
                 await ShowBinaryAsync();
                 return;
             }
-            (left, right) = await Task.Run(() => (TextCompareSide.Load(lp), TextCompareSide.Load(rp)));
+            (left, right) = await Task.Run(() => (TextCompareSide.Load(lp, lo), TextCompareSide.Load(rp, ro)));
             version++;
             BinaryPanel.Visibility = Visibility.Collapsed;
             TextPanel.Visibility = Visibility.Visible;
@@ -155,14 +156,18 @@ public partial class TextCompareWindow : Window
 
     void HBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => HOffset = e.NewValue;
 
+    /// <summary>Копія файлу сервера завантажена перед відкриттям; «Перечитати» її не оновлює.</summary>
+    readonly DateTime opened = DateTime.Now;
+
     void UpdateTitle() =>
-        Title = $"Порівняння: {Path.GetFileName(left.Path)} ↔ {Path.GetFileName(right.Path)}";
+        Title = $"Порівняння: {Path.GetFileName(left.Shown)} ↔ {Path.GetFileName(right.Shown)}";
 
     void UpdateHeaders()
     {
-        string Header(TextCompareSide s) => (s.Dirty ? "● " : "") + s.Path + (binary ? "" : $"   ·   {TextEncodings.NameOf(s.Encoding)}");
+        string Header(TextCompareSide s) => (s.Dirty ? "● " : "") + s.Shown + (s.ReadOnly ? $"  (лише читання, копія від {opened:HH:mm})" : "") + (binary ? "" : $"   ·   {TextEncodings.NameOf(s.Encoding)}");
         LeftHeader.Text = Header(left);
         RightHeader.Text = Header(right);
+        (ToRight.IsEnabled, ToLeft.IsEnabled) = (!right.ReadOnly, !left.ReadOnly);
         UpdateTitle();
     }
 
@@ -275,6 +280,11 @@ public partial class TextCompareWindow : Window
             return;
         }
         var (from, to) = toRight ? (left, right) : (right, left);
+        if (to.ReadOnly)
+        {
+            StatusText.Text = "Цей файл на сервері: переносити можна лише з нього.";
+            return;
+        }
         // Перевірити до перенесення, поки diff відповідає рядкам.
         bool carries = from.Lossy && TextDiff.HunkCarriesUnreadable(diff, hunk, toRight);
         TextDiff.CopyHunk(diff, hunk, left.Text, right.Text, toRight);
