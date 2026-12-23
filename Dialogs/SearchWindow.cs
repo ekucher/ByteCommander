@@ -282,7 +282,15 @@ public sealed class SearchWindow : Window
         go.Content = "Знайти";
     }
 
-    string Typed => where.Text.Trim().Trim('"');
+    string Typed => Unquoted(where.Text);
+
+    /// <summary>Пробіл чи лапка в кінці імені на сервері — частина імені: без неї шукали б у сусідньому каталозі.</summary>
+    internal static string Unquoted(string typed)
+    {
+        var text = typed.TrimStart();
+        if (text.StartsWith('"') && text.TrimEnd() is { Length: > 1 } quoted && quoted.EndsWith('"')) text = quoted[1..^1];
+        return VfsPath.IsRemote(text) ? text : typed.Trim().Trim('"');
+    }
 
     /// <returns>false — адреса чи межа розміру некоректна; про це вже повідомлено.</returns>
     bool TryReadServer(string typed, out VfsPath? server, out long maxBytes)
