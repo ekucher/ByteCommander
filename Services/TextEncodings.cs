@@ -89,21 +89,35 @@ public static class TextEncodings
     }
 
     /// <summary>Кодування за BOM; без BOM — UTF-8, якщо байти валідні як UTF-8, інакше Windows-1251.</summary>
-    /// <param name="truncated">Фрагмент обрізано — останній UTF-8 символ може бути неповним.</param>
+    /// <param name="truncated">Фрагмент обрізано — останній UTF-8 символ може бути неповним.
+    /// Неповний символ у кінці цілого файлу (лог, що дописується) терпиться, лише якщо перед ним уже є
+    /// повний багатобайтовий символ.</param>
     public static Encoding Detect(ReadOnlySpan<byte> head, bool truncated)
     {
         if (HasUtf8Bom(head)) return new UTF8Encoding(true);
         if (Utf16BomBigEndian(head) is bool bigEndian) return new UnicodeEncoding(bigEndian, true);
         try
         {
-            int len = truncated ? Math.Max(0, head.Length - 4) : head.Length;
-            new UTF8Encoding(false, true).GetCharCount(head[..len]);
+            // Без flush декодер не вважає помилкою неповний символ наприкінці, але справді невалідні байти відкидає.
+            var strict = new UTF8Encoding(false, true);
+            strict.GetDecoder().GetCharCount(head, flush: false);
+            if (!truncated && !HasMultibyteBeforeTail(head)) strict.GetCharCount(head);
             return new UTF8Encoding(false);
         }
         catch (DecoderFallbackException)
         {
             return CodePage(1251);
         }
+    }
+
+    /// <summary>
+    /// Для вже перевіреного UTF-8: чи є не-ASCII байти перед останнім початком багатобайтового символу
+    /// (тобто принаймні один такий символ є повним, навіть якщо останній обірваний).
+    /// </summary>
+    static bool HasMultibyteBeforeTail(ReadOnlySpan<byte> head)
+    {
+        int tail = head.LastIndexOfAnyInRange((byte)0xC0, (byte)0xFF);
+        return tail > 0 && head[..tail].IndexOfAnyInRange((byte)0x80, (byte)0xFF) >= 0;
     }
 
     /// <summary>Двійковий файл: є нульові байти в перших 8 КБ (UTF-16 з BOM — не двійковий).</summary>

@@ -228,7 +228,7 @@ public sealed partial class ViewerWindow : Window
     void ShowSmallText(long length)
     {
         SetContent(Display.Text, text);
-        var decoded = doc.LoadText(length);
+        var decoded = doc.LoadText();
         loading = true;
         text.Text = decoded;
         loading = false;
@@ -244,7 +244,7 @@ public sealed partial class ViewerWindow : Window
     {
         fileMissing = false;
         SetContent(Display.Large, large);
-        baseInfo = !hex ? TextEncodings.NameOf(doc.Encoding)
+        baseInfo = !hex ? TextEncodings.NameOf(doc.DetectFromContent())
             : HighlightOffset is long off ? $"HEX  ·  перша відмінність — байт {off:N0} (0x{off:X})"
             : "HEX";
         large.SetSource(hex ? new HexRowSource(doc.Path) : new TextRowSource(doc.Path, doc.Encoding));
