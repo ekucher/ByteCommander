@@ -22,7 +22,8 @@ sealed partial class FileCommands(
     Core.Archives.ArchiveSession archives,
     RemoteBrowser remote,
     Core.Vfs.ConnectionCatalog catalog,
-    TransferPreferences transfer)
+    TransferPreferences transfer,
+    OpenServerEdits serverEdits)
 {
     public void NewFile()
     {
