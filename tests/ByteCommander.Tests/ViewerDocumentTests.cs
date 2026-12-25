@@ -84,16 +84,16 @@ public sealed class ViewerDocumentTests : IDisposable
         var lossy = new ViewerDocument(Write("bad.txt", bad), edit: true);
         lossy.ChooseEncoding(new UTF8Encoding(false));
         lossy.Probe();
-        lossy.LoadText(bad.Length);
+        lossy.LoadText();
 
         var clean = new ViewerDocument(Write("ok.txt", "abc"u8.ToArray()), edit: true);
         clean.Probe();
-        clean.LoadText(3);
+        clean.LoadText();
 
         var viewer = new ViewerDocument(Write("bad2.txt", bad), edit: false);
         viewer.ChooseEncoding(new UTF8Encoding(false));
         viewer.Probe();
-        viewer.LoadText(bad.Length);
+        viewer.LoadText();
 
         Assert.True(lossy.Lossy);
         Assert.False(clean.Lossy);
@@ -107,7 +107,7 @@ public sealed class ViewerDocumentTests : IDisposable
         var doc = new ViewerDocument(p, edit: true);
         doc.Probe();
 
-        var text = doc.LoadText(3);
+        var text = doc.LoadText();
         Assert.Equal("old", text);
         Assert.Equal(FileStamp.Of(p), doc.LoadedStamp);
 
@@ -152,7 +152,7 @@ public sealed class ViewerDocumentTests : IDisposable
         var doc = new ViewerDocument(p, edit: true);
         doc.ChooseEncoding(new UTF8Encoding(false));
         doc.Probe();
-        doc.LoadText(bad.Length);
+        doc.LoadText();
         doc.MarkEdited();
         Assert.True(doc.Lossy);
 

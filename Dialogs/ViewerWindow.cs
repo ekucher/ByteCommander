@@ -228,7 +228,7 @@ public sealed class ViewerWindow : Window
     void ShowSmallText(long length)
     {
         SetContent(Display.Text, text);
-        var decoded = doc.LoadText(length);
+        var decoded = doc.LoadText();
         loading = true;
         text.Text = decoded;
         loading = false;
