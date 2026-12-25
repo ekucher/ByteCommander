@@ -77,7 +77,13 @@ public sealed partial class FileOperation
             }
             else
             {
-                var lost = CopyContent(key, dst, seen, progress, ct);
+                // Дескриптор нікому не заважає; за ним перед видаленням видно, чи за шляхом досі той самий файл.
+                using var original = move ? SharedFile.OpenShared(src) : null;
+                // Розмір і дата — з дескриптора тут: перелік був до запиту «замінити?» і міг застаріти (на SMB — і кеш).
+                var before = original == null ? default : (original.Length, ModifiedUtc: File.GetLastWriteTimeUtc(original.SafeFileHandle));
+                // Ціль посилання питаємо лише в точки повторного аналізу: деякі файлові системи цей запит відхиляють.
+                bool link = move && File.GetAttributes(src).HasFlag(FileAttributes.ReparsePoint) && new FileInfo(src).LinkTarget != null;
+                var lost = CopyContent(key, dst, seen, progress, ct, out long copied);
                 File.SetAttributes(dst, File.GetAttributes(src) & CopyableAttrs);
                 if (lost.Count > 0)
                 {
@@ -85,7 +91,7 @@ public sealed partial class FileOperation
                     progress.Finish();
                     return false;
                 }
-                if (move) AtomicWrite.WithoutReadOnly(src, () => File.Delete(src));
+                if (original != null) DeleteMovedSource(src, before, copied, original, link);
             }
             progress.Finish();
             return true;
@@ -96,14 +102,48 @@ public sealed partial class FileOperation
         }
         catch (Exception ex)
         {
-            Errors.Add($"{src}: {ex.Message}");
+            Errors.Add($"{src}: {(File.Exists(src) ? ex.Message : "файл зник або став недоступним під час передавання")}");
             progress.Finish();
             return false;
         }
     }
 
+    /// <summary>
+    /// Видаляє переміщене джерело, лише якщо це досі те, що скопійовано. Поки триває перевірка й видалення, дескриптор
+    /// без <see cref="FileShare.Write"/> не дає нікому писати у файл; відкритий кимось на запис він не відкриється.
+    /// </summary>
+    /// <param name="before">Розмір і дата файлу перед копіюванням.</param>
+    /// <param name="copied">Скільки байтів є в копії, разом із продовженою частиною.</param>
+    /// <param name="original">Файл, відкритий до копіювання.</param>
+    /// <param name="link">Символьне посилання: видаляється лише воно, вміст лишається в цілі.</param>
+    static void DeleteMovedSource(string src, (long Length, DateTime ModifiedUtc) before, long copied, FileStream original, bool link)
+    {
+        if (link && new FileInfo(src).LinkTarget != null)
+        {
+            AtomicWrite.WithoutReadOnly(src, () => File.Delete(src));
+            return;
+        }
+        FileStream guard;
+        try
+        {
+            guard = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1);
+        }
+        catch (IOException ex) when (ex.HResult == unchecked((int)0x80070020))
+        {
+            throw new IOException("файл відкритий на запис іншою програмою — джерело не видалено", ex);
+        }
+        using (guard)
+        {
+            // Порівнюємо з джерелом, не з копією; перейменування з новим файлом на місці видає ідентифікатор.
+            if (copied != before.Length || guard.Length != before.Length || File.GetLastWriteTimeUtc(guard.SafeFileHandle) != before.ModifiedUtc
+                || NativeMethods.IsSameFile(original.SafeFileHandle, src) != true)
+                throw new IOException("файл змінився під час передавання — джерело не видалено, перевірте копію");
+            AtomicWrite.WithoutReadOnly(src, () => File.Delete(src));
+        }
+    }
+
     /// <returns>Іменовані потоки, які не вдалося перенести.</returns>
-    List<string> CopyContent(PartialKey key, string dst, VfsEntry? seen, FileProgress progress, CancellationToken ct)
+    List<string> CopyContent(PartialKey key, string dst, VfsEntry? seen, FileProgress progress, CancellationToken ct, out long copied)
     {
         var src = key.Source!;
         var lost = new List<string>();
@@ -127,6 +167,7 @@ public sealed partial class FileOperation
                 part.Discard();
                 throw;
             }
+            copied = input.Position;
         }
         part.Commit(dst, replace: seen != null, tmp =>
         {
