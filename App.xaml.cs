@@ -85,8 +85,19 @@ public partial class App : Application
             services.GetRequiredService<RemoteBrowser>(),
             services.GetRequiredService<Core.Vfs.ConnectionCatalog>(),
             services.GetRequiredService<ButtonBarStore>(),
-            services.GetRequiredService<FileSources>());
+            services.GetRequiredService<FileSources>(),
+            services.GetRequiredService<OpenServerEdits>());
         MainWindow.Show();
+    }
+
+    // Вихід із Windows чи перезавантаження: після цього WPF закриває вікна, не зважаючи на e.Cancel у Closing.
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (e.Cancel) return;
+        if (services?.GetRequiredService<OpenServerEdits>().RefuseExit(MainWindow) == true
+            || !CloseGuard.MayCloseAll(Windows.Cast<Window>().Where(w => w.Owner == null)))
+            e.Cancel = true;
     }
 
     protected override void OnExit(ExitEventArgs e)

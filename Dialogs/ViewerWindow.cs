@@ -19,7 +19,7 @@ public enum ViewerMode { View, Edit, Hex }
 /// Невеликі текстові файли — у звичайному TextBox (виділення, копіювання, редагування);
 /// великі файли й hex — у віртуальному <see cref="LargeFileView"/>, який читає з диска лише видиме.
 /// </summary>
-public sealed class ViewerWindow : Window
+public sealed partial class ViewerWindow : Window
 {
     /// <summary>Що зараз показано: текстове поле, віртуальний перегляд чи зображення.</summary>
     enum Display { Text, Large, Image }
@@ -228,7 +228,7 @@ public sealed class ViewerWindow : Window
     void ShowSmallText(long length)
     {
         SetContent(Display.Text, text);
-        var decoded = doc.LoadText(length);
+        var decoded = doc.LoadText();
         loading = true;
         text.Text = decoded;
         loading = false;
@@ -244,7 +244,7 @@ public sealed class ViewerWindow : Window
     {
         fileMissing = false;
         SetContent(Display.Large, large);
-        baseInfo = !hex ? TextEncodings.NameOf(doc.Encoding)
+        baseInfo = !hex ? TextEncodings.NameOf(doc.DetectFromContent())
             : HighlightOffset is long off ? $"HEX  ·  перша відмінність — байт {off:N0} (0x{off:X})"
             : "HEX";
         large.SetSource(hex ? new HexRowSource(doc.Path) : new TextRowSource(doc.Path, doc.Encoding));
@@ -447,14 +447,6 @@ public sealed class ViewerWindow : Window
         UpdateTitle();
         info.Text = $"Збережено о {DateTime.Now:HH:mm:ss}  ·  {TextEncodings.NameOf(doc.Encoding)}  ·  {SizeFormat.FormatSize(saved.Size)}";
         return true;
-    }
-
-    void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
-    {
-        if (!doc.Dirty) return;
-        int r = Prompts.Ask(this, "Незбережені зміни", $"Зберегти зміни у «{Path.GetFileName(doc.Path)}»?",
-            new[] { "Зберегти", "Не зберігати", "Скасувати" }, 0, 2);
-        if (r == 2 || (r == 0 && !Save())) e.Cancel = true;
     }
 
     void OnKey(object sender, KeyEventArgs e)

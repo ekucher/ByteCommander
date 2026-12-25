@@ -18,6 +18,9 @@ public sealed class ViewerDocument(string path, bool edit)
     static readonly HashSet<string> ImageExt = new(StringComparer.OrdinalIgnoreCase)
         { ".png", ".jpg", ".jpeg", ".jfif", ".bmp", ".gif", ".ico", ".tif", ".tiff", ".webp" };
 
+    /// <summary>Скільки байтів з початку великого файлу читається для розпізнавання.</summary>
+    const int HeadBytes = 64 * 1024;
+
     /// <summary>До цього розміру текст відкривається в TextBox (і в редакторі); більші — віртуально.</summary>
     public const int MaxTextBoxBytes = 8 * 1024 * 1024;
 
@@ -36,7 +39,8 @@ public sealed class ViewerDocument(string path, bool edit)
     public static bool IsImage(string path) => ImageExt.Contains(System.IO.Path.GetExtension(path));
 
     /// <summary>
-    /// Розмір і початок файлу; кодування визначається, якщо його не обрано вручну.
+    /// Розмір і початок файлу. Кодування, якщо його не обрано вручну, тут визначається лише попередньо, за
+    /// початком; остаточне дає <see cref="LoadText"/> або <see cref="DetectFromContent"/>.
     /// У редакторі завеликий файл не читається взагалі.
     /// </summary>
     public ViewerProbe Probe()
@@ -44,17 +48,42 @@ public sealed class ViewerDocument(string path, bool edit)
         var length = new FileInfo(Path).Length;
         if (edit && length > MaxTextBoxBytes) return new ViewerProbe(length, [], false) { TooLargeForEditor = true };
 
-        var head = ReadHead((int)Math.Min(length, 64 * 1024));
+        var head = ReadHead((int)Math.Min(length, HeadBytes));
         if (!EncodingChosen) Encoding = TextEncodings.Detect(head, truncated: length > head.Length);
         return new ViewerProbe(length, head, TextEncodings.LooksBinary(head));
     }
 
-    /// <summary>Увесь файл як текст у поточному кодуванні; у редакторі позначає, чи все прочитано без втрат.</summary>
-    public string LoadText(long length)
+    /// <summary>
+    /// Для віртуального перегляду тексту, що вміщується в <see cref="MaxTextBoxBytes"/> (стеження за малим файлом):
+    /// кодування за всім вмістом, якщо його не обрано вручну. Більший файл лишається з визначеним за початком.
+    /// </summary>
+    public Encoding DetectFromContent()
+    {
+        if (!EncodingChosen && new FileInfo(Path).Length <= MaxTextBoxBytes)
+            Encoding = TextEncodings.Detect(ReadHead(MaxTextBoxBytes), truncated: false);
+        return Encoding;
+    }
+
+    /// <summary>
+    /// Увесь файл (яким він є зараз, навіть якщо виріс після <see cref="Probe"/>) як текст. Якщо кодування не обрано вручну,
+    /// воно визначається за прочитаним вмістом. У редакторі позначає, чи все прочитано без втрат.
+    /// </summary>
+    /// <exception cref="IOException">У редакторі: файл уже завеликий, щоб завантажити його цілком.</exception>
+    public string LoadText()
     {
         // До читання: зміна, що трапиться посеред нього, теж буде помічена під час збереження.
-        LoadedStamp = FileStamp.Of(Path);
-        var bytes = ReadHead((int)length);
+        var stamp = FileStamp.Of(Path);
+        // Один зайвий байт показує, що файл не вміщується: обрізаний текст редагувати не можна.
+        var bytes = ReadHead(MaxTextBoxBytes + 1);
+        bool truncated = bytes.Length > MaxTextBoxBytes;
+        if (truncated)
+        {
+            if (edit) throw new IOException("Файл виріс і став завеликим для вбудованого редактора.");
+            bytes = bytes[..MaxTextBoxBytes];
+        }
+        LoadedStamp = stamp;
+        // Не за початком: кирилиця в 1251 може траплятися лише далі.
+        if (!EncodingChosen) Encoding = TextEncodings.Detect(bytes, truncated);
         var text = TextEncodings.Decode(bytes, Encoding);
         Lossy = edit && !TextEncodings.IsLossless(bytes, Encoding);
         return text;
@@ -89,10 +118,12 @@ public sealed class ViewerDocument(string path, bool edit)
         Dirty = false;
     }
 
-    byte[] ReadHead(int count)
+    byte[] ReadHead(int limit)
     {
-        var buf = new byte[count];
         using var fs = SharedFile.OpenShared(Path);
+        // За розміром уже відкритого файлу: дописане пізніше змінить стан, і збереження перепитає.
+        int count = (int)Math.Min(fs.Length, limit);
+        var buf = new byte[count];
         int read = fs.ReadAtLeast(buf, count, throwOnEndOfStream: false);
         return read < count ? buf[..read] : buf;
     }

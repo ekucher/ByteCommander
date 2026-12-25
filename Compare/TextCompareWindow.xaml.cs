@@ -303,7 +303,7 @@ public partial class TextCompareWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!ConfirmDiscard()) e.Cancel = true;
+        if (!CloseGuard.MayClose(this)) e.Cancel = true;
         else computeCts?.Cancel();
     }
 
@@ -347,8 +347,13 @@ public partial class TextCompareWindow : Window
 
     async void Reload_Click(object sender, RoutedEventArgs e)
     {
-        if (!ConfirmDiscard()) return;
-        await LoadAsync();
+        // «Перечитати» питає тим самим запитанням: кінець сеансу під час нього не повинен показати друге.
+        var unsaved = (IUnsavedWindow)this;
+        unsaved.Asking = true;
+        bool reload;
+        try { reload = ConfirmDiscard(); }
+        finally { unsaved.Asking = false; }
+        if (reload) await LoadAsync();
     }
 
     void Hex_Click(object sender, RoutedEventArgs e)

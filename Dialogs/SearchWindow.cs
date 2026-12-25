@@ -138,7 +138,11 @@ public sealed class SearchWindow : Window
 
         flush = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         flush.Tick += (_, _) => Flush();
-        Closing += (_, _) => cts?.Cancel();
+        Closing += (_, e) =>
+        {
+            if (!CloseGuard.MayClose(this)) e.Cancel = true;
+            else cts?.Cancel();
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { if (cts != null) cts.Cancel(); else Close(); }
