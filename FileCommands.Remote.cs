@@ -1,6 +1,7 @@
 using System.Windows;
 using ByteCommander.Core.Archives;
 using ByteCommander.Core.Vfs;
+using ByteCommander.Dialogs;
 using ByteCommander.Models;
 using ByteCommander.Services;
 
@@ -148,9 +149,10 @@ sealed partial class FileCommands
                 return;
             }
             var name = VfsPath.Parse(edit.RemotePath).Name;
-            if (!Prompts.Confirm(owner, "Редагування на сервері", $"Зберегти зміни «{name}» на сервер?", "Зберегти"))
+            var outcome = RemoteEditPrompt.Ask(owner, name);
+            if (outcome != RemoteEditOutcome.Upload)
             {
-                keep = false;
+                keep = outcome == RemoteEditOutcome.Keep;
                 return;
             }
             if (await edit.ServerChangedAsync(Connections, CancellationToken.None)
@@ -165,7 +167,7 @@ sealed partial class FileCommands
         finally
         {
             openEdits--;
-            if (keep) Prompts.Error(owner, "Зміни НЕ завантажено на сервер. Ваша версія збережена тут:\n" + edit.LocalPath);
+            if (keep) Prompts.Ask(owner, "Редагування на сервері", "Зміни НЕ завантажено на сервер. Ваша версія збережена тут:\n" + edit.LocalPath, ["OK"], 0, 0);
             else edit.Discard();
         }
     }
