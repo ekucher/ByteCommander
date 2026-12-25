@@ -98,10 +98,36 @@ public sealed class EncodingDetectionTests : IDisposable
 
         var probe = doc.Probe();
 
+        // Probe (UI-потік, також для hex) далі 64 КБ не дивиться; остаточне кодування — з прочитаного LoadText.
         Assert.Equal(Probe, probe.Head.Length);
-        Assert.Equal("Windows-1251", TextEncodings.NameOf(doc.Encoding));
+        Assert.Equal("UTF-8", TextEncodings.NameOf(doc.Encoding));
         Assert.Equal(text, doc.LoadText());
+        Assert.Equal("Windows-1251", TextEncodings.NameOf(doc.Encoding));
         Assert.False(doc.Lossy);
+    }
+
+    [Fact]
+    public void Document_FollowedSmallFile_IsJudgedByWholeContent()
+    {
+        var doc = Document(Encoding.GetEncoding(1251).GetBytes(new string('a', Probe + 10) + "привіт"), edit: false);
+        doc.Probe();
+
+        doc.DetectFromContent();
+
+        Assert.Equal("Windows-1251", TextEncodings.NameOf(doc.Encoding));
+    }
+
+    [Fact]
+    public void Document_ChosenEncoding_IsKeptByContentDetection()
+    {
+        var doc = Document(Encoding.GetEncoding(1251).GetBytes("привіт"), edit: false);
+        doc.ChooseEncoding(new UTF8Encoding(false));
+        doc.Probe();
+
+        doc.LoadText();
+        doc.DetectFromContent();
+
+        Assert.Equal("UTF-8", TextEncodings.NameOf(doc.Encoding));
     }
 
     [Fact]
@@ -115,6 +141,7 @@ public sealed class EncodingDetectionTests : IDisposable
         var doc = Document(bytes, edit: false);
 
         var probe = doc.Probe();
+        doc.DetectFromContent();
 
         Assert.Equal(Probe, probe.Head.Length);
         Assert.Equal("UTF-8", TextEncodings.NameOf(doc.Encoding));

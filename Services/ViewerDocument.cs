@@ -39,8 +39,8 @@ public sealed class ViewerDocument(string path, bool edit)
     public static bool IsImage(string path) => ImageExt.Contains(System.IO.Path.GetExtension(path));
 
     /// <summary>
-    /// Розмір і початок файлу; кодування визначається, якщо його не обрано вручну: для файлу до
-    /// <see cref="MaxTextBoxBytes"/> — за всім вмістом, для більшого — лише за початком.
+    /// Розмір і початок файлу. Кодування, якщо його не обрано вручну, тут визначається лише попередньо, за
+    /// початком; остаточне дає <see cref="LoadText"/> або <see cref="DetectFromContent"/>.
     /// У редакторі завеликий файл не читається взагалі.
     /// </summary>
     public ViewerProbe Probe()
@@ -48,16 +48,25 @@ public sealed class ViewerDocument(string path, bool edit)
         var length = new FileInfo(Path).Length;
         if (edit && length > MaxTextBoxBytes) return new ViewerProbe(length, [], false) { TooLargeForEditor = true };
 
-        // Файл, який показується цілком, не можна судити за початком: кирилиця в 1251 може траплятися лише далі.
-        var sample = ReadHead((int)(length <= MaxTextBoxBytes && !EncodingChosen ? length : Math.Min(length, HeadBytes)));
-        if (!EncodingChosen) Encoding = TextEncodings.Detect(sample, truncated: length > sample.Length);
-        var head = sample.Length > HeadBytes ? sample[..HeadBytes] : sample;
+        var head = ReadHead((int)Math.Min(length, HeadBytes));
+        if (!EncodingChosen) Encoding = TextEncodings.Detect(head, truncated: length > head.Length);
         return new ViewerProbe(length, head, TextEncodings.LooksBinary(head));
     }
 
     /// <summary>
-    /// Увесь файл (яким він є зараз, навіть якщо виріс після <see cref="Probe"/>) як текст у поточному кодуванні;
-    /// у редакторі позначає, чи все прочитано без втрат.
+    /// Для віртуального перегляду тексту, що вміщується в <see cref="MaxTextBoxBytes"/> (стеження за малим файлом):
+    /// кодування за всім вмістом, якщо його не обрано вручну. Більший файл лишається з визначеним за початком.
+    /// </summary>
+    public Encoding DetectFromContent()
+    {
+        if (!EncodingChosen && new FileInfo(Path).Length <= MaxTextBoxBytes)
+            Encoding = TextEncodings.Detect(ReadHead(MaxTextBoxBytes), truncated: false);
+        return Encoding;
+    }
+
+    /// <summary>
+    /// Увесь файл (яким він є зараз, навіть якщо виріс після <see cref="Probe"/>) як текст. Якщо кодування не обрано вручну,
+    /// воно визначається за прочитаним вмістом. У редакторі позначає, чи все прочитано без втрат.
     /// </summary>
     /// <exception cref="IOException">У редакторі: файл уже завеликий, щоб завантажити його цілком.</exception>
     public string LoadText()
@@ -66,12 +75,15 @@ public sealed class ViewerDocument(string path, bool edit)
         var stamp = FileStamp.Of(Path);
         // Один зайвий байт показує, що файл не вміщується: обрізаний текст редагувати не можна.
         var bytes = ReadHead(MaxTextBoxBytes + 1);
-        if (bytes.Length > MaxTextBoxBytes)
+        bool truncated = bytes.Length > MaxTextBoxBytes;
+        if (truncated)
         {
             if (edit) throw new IOException("Файл виріс і став завеликим для вбудованого редактора.");
             bytes = bytes[..MaxTextBoxBytes];
         }
         LoadedStamp = stamp;
+        // Не за початком: кирилиця в 1251 може траплятися лише далі.
+        if (!EncodingChosen) Encoding = TextEncodings.Detect(bytes, truncated);
         var text = TextEncodings.Decode(bytes, Encoding);
         Lossy = edit && !TextEncodings.IsLossless(bytes, Encoding);
         return text;
