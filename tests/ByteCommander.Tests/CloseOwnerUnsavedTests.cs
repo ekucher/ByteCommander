@@ -79,6 +79,9 @@ public sealed class CloseOwnerUnsavedTests(WpfHost wpf) : IClassFixture<WpfHost>
 
     static void AllClosed(params Window[] windows) => Assert.All(windows, w => Assert.False(w.IsVisible, w.Title + " лишилося"));
 
+    /// <summary>Той самий екземпляр, що в головного вікна, створеного останнім.</summary>
+    OpenServerEdits serverEdits = null!;
+
     MainWindow Main(string settingsPath)
     {
         var settings = AppSettings.Load(settingsPath);
@@ -93,8 +96,10 @@ public sealed class CloseOwnerUnsavedTests(WpfHost wpf) : IClassFixture<WpfHost>
             services.GetRequiredService<RemoteBrowser>(),
             services.GetRequiredService<Core.Vfs.ConnectionCatalog>(),
             new ButtonBarStore(dir, dir),
-            services.GetRequiredService<FileSources>());
+            services.GetRequiredService<FileSources>(),
+            services.GetRequiredService<OpenServerEdits>());
         main.Closed += (_, _) => services.Dispose();
+        serverEdits = services.GetRequiredService<OpenServerEdits>();
         return WpfHost.Show(main);
     }
 
@@ -113,6 +118,25 @@ public sealed class CloseOwnerUnsavedTests(WpfHost wpf) : IClassFixture<WpfHost>
         Assert.Equal(["Незбережені зміни"], answers.Asked);
         Assert.False(File.Exists(settings));   // перевірка — до збереження стану й Dispose панелей
         Assert.Equal("text", File.ReadAllText(file));
+    });
+
+    /// <summary>Та сама перевірка, якою App.OnSessionEnding блокує кінець сеансу.</summary>
+    [Fact]
+    public void Open_server_editor_blocks_exit() => wpf.Run(() =>
+    {
+        var main = Main(Path.Combine(dir, "settings.json"));
+        serverEdits.Opened();
+
+        using var answers = new Answers("OK", "OK");
+        Assert.True(serverEdits.RefuseExit(main));
+        main.Close();
+        AllOpen(main);
+        Assert.Equal(["Помилка", "Помилка"], answers.Asked);
+
+        serverEdits.Closed();
+        Assert.False(serverEdits.RefuseExit(main));
+        main.Close();
+        AllClosed(main);
     });
 
     [Theory]

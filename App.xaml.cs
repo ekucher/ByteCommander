@@ -85,7 +85,8 @@ public partial class App : Application
             services.GetRequiredService<RemoteBrowser>(),
             services.GetRequiredService<Core.Vfs.ConnectionCatalog>(),
             services.GetRequiredService<ButtonBarStore>(),
-            services.GetRequiredService<FileSources>());
+            services.GetRequiredService<FileSources>(),
+            services.GetRequiredService<OpenServerEdits>());
         MainWindow.Show();
     }
 
@@ -94,7 +95,7 @@ public partial class App : Application
     {
         base.OnSessionEnding(e);
         if (e.Cancel) return;
-        if ((MainWindow as MainWindow)?.RefuseSessionEnd() == true
+        if (services?.GetRequiredService<OpenServerEdits>().RefuseExit(MainWindow) == true
             || !CloseGuard.MayCloseAll(Windows.Cast<Window>().Where(w => w.Owner == null)))
             e.Cancel = true;
     }

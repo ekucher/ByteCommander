@@ -32,6 +32,7 @@ static class CompositionRoot
             new DpapiArchivePasswordStore(DpapiArchivePasswordStore.DefaultPath), PasswordPrompt.Ask));
 
         services.AddSingleton<FileSources>();
+        services.AddSingleton<OpenServerEdits>();
         services.AddSingleton(_ => new ButtonBarStore());
         services.AddSingleton<IRemoteSecretStore, CredentialManagerSecretStore>();
         services.AddSingleton(sp => Connections(sp.GetRequiredService<AppSettings>(), sp.GetRequiredService<IRemoteSecretStore>()));

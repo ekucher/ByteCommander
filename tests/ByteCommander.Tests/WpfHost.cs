@@ -126,7 +126,7 @@ public sealed class WpfHost
 /// <summary>Відповідає на модальні запитання по черзі й запам’ятовує, скільки їх було.</summary>
 public sealed class Answers : IDisposable
 {
-    static readonly string[] Titles = ["Незбережені зміни", "Лише читання"];
+    static readonly string[] Titles = ["Незбережені зміни", "Лише читання", "Помилка"];
 
     readonly Queue<string> queue;
     readonly DispatcherTimer timer;

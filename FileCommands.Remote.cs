@@ -16,9 +16,6 @@ sealed partial class FileCommands
         "file.properties", "panel.folder.properties", "panel.context.menu", "terminal.open", "explorer.open",
     ];
 
-    /// <summary>Редагування, зміни з яких ще не на сервері.</summary>
-    int openEdits;
-
     static bool IsRemote(string path) => VfsPath.IsRemote(path);
 
     ConnectionManager Connections => remote.Connections;
@@ -73,13 +70,8 @@ sealed partial class FileCommands
         panel.FocusList();
     }
 
-    /// <returns>true — закривати застосунок не можна: є незбережені на сервер зміни (про це вже повідомлено).</returns>
-    public bool RefuseExit()
-    {
-        if (openEdits == 0) return false;
-        Prompts.Error(owner, "Спершу закрийте редактори файлів із сервера, щоб зміни встигли завантажитися.");
-        return true;
-    }
+    /// <inheritdoc cref="OpenServerEdits.RefuseExit"/>
+    public bool RefuseExit() => serverEdits.RefuseExit(owner);
 
     enum RemoteOpen { View, Edit, Run }
 
@@ -125,7 +117,7 @@ sealed partial class FileCommands
                     break;
                 default:
                     edit.Downloaded();
-                    openEdits++;
+                    serverEdits.Opened();
                     openViewer(edit.LocalPath, ViewerMode.Edit).Closed += async (_, _) => await FinishEdit(edit);
                     break;
             }
@@ -164,7 +156,7 @@ sealed partial class FileCommands
         }
         finally
         {
-            openEdits--;
+            serverEdits.Closed();
             if (keep) Prompts.Error(owner, "Зміни НЕ завантажено на сервер. Ваша версія збережена тут:\n" + edit.LocalPath);
             else edit.Discard();
         }

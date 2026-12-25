@@ -36,7 +36,8 @@ public partial class MainWindow : Window
 
     public MainWindow(AppSettings settings, PanelOptions panelOptions, BookmarkList bookmarks, CommandHistory history,
         Core.Archives.ArchiveSession archives, RemoteBrowser remote,
-        Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore, FileSources files)
+        Core.Vfs.ConnectionCatalog catalog, ButtonBarStore buttonStore, FileSources files,
+        OpenServerEdits serverEdits)
     {
         InitializeComponent();
         this.settings = settings;
@@ -48,7 +49,7 @@ public partial class MainWindow : Window
         this.bookmarks = new BookmarkCommands(this, bookmarks, () => active, GoTo, ShowToast, settings.Save);
         fileCmd = new FileCommands(this, () => active, () => Other,
             () => { LeftPanel.Refresh(); RightPanel.Refresh(); }, ShowToast,
-            ShowViewer, archives, remote, catalog, Transfer);
+            ShowViewer, archives, remote, catalog, Transfer, serverEdits);
         buttonBars = new ButtonBarCommands(this, () => active, () => Other, ShowToast, buttonStore, TopBar, SideBar);
 
         foreach (var p in new[] { LeftPanel, RightPanel })
@@ -118,9 +119,6 @@ public partial class MainWindow : Window
         LeftPanel.Dispose();
         RightPanel.Dispose();
     }
-
-    /// <summary>Редактори файлів із сервера ще не завантажили зміни — завершувати сеанс не можна.</summary>
-    internal bool RefuseSessionEnd() => fileCmd.RefuseExit();
 
     void SetActive(FilePanel p)
     {
