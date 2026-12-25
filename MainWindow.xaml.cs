@@ -105,7 +105,8 @@ public partial class MainWindow : Window
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         buttonBars.Flush();
-        if (fileCmd.RefuseExit()) { e.Cancel = true; return; }
+        // Дочірні редактори й порівняння — до збереження стану й Dispose панелей.
+        if (fileCmd.RefuseExit() || !CloseGuard.MayClose(this)) { e.Cancel = true; return; }
         settings.Left = LeftPanel.GetState();
         settings.Right = RightPanel.GetState();
         settings.RightPanelActive = active == RightPanel;
@@ -117,6 +118,9 @@ public partial class MainWindow : Window
         LeftPanel.Dispose();
         RightPanel.Dispose();
     }
+
+    /// <summary>Редактори файлів із сервера ще не завантажили зміни — завершувати сеанс не можна.</summary>
+    internal bool RefuseSessionEnd() => fileCmd.RefuseExit();
 
     void SetActive(FilePanel p)
     {

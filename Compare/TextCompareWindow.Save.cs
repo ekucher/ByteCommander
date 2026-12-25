@@ -4,8 +4,16 @@ using ByteCommander.Services;
 namespace ByteCommander.Compare;
 
 // Збереження змінених сторін: той самий клас, окремий файл (див. Compare/TextCompareWindow.xaml.cs).
-public partial class TextCompareWindow
+public partial class TextCompareWindow : IUnsavedWindow
 {
+    bool IUnsavedWindow.HasUnsavedChanges => left.Dirty || right.Dirty;
+
+    bool IUnsavedWindow.CloseConfirmed { get; set; }
+
+    bool IUnsavedWindow.Asking { get; set; }
+
+    bool IUnsavedWindow.ConfirmClose() => ConfirmDiscard();
+
     bool SaveAll()
     {
         var dirty = new[] { left, right }.Where(s => s.Dirty).ToList();

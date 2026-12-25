@@ -354,6 +354,11 @@ public partial class FolderCompareWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!CloseGuard.MayClose(this))
+        {
+            e.Cancel = true;
+            return;
+        }
         closed = true;
         requests++;
         scanCts?.Cancel();
